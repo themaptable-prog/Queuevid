@@ -1,0 +1,318 @@
+"""Local-only Queuevid web player and media services."""
+import argparse
+from dataclasses import dataclass
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import importlib.util
+import json
+import mimetypes
+import os
+from pathlib import Path
+import posixpath
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+from urllib.parse import unquote, urlsplit
+import webbrowser
+
+sys.dont_write_bytecode = True
+import media
+import remote
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE = ROOT / "queuevid" if (ROOT / "queuevid" / "index.html").exists() else ROOT
+MEDIA = set((
+    "3g2 3gp aac ac3 aif aiff amr ape asf au avi caf dts eac3 flac flv m2ts m4a m4v "
+    "hevc m4b mka mkv mov mp3 mp4 mpeg mpg mts mxf oga ogg ogv opus rm ts vob wav weba webm wma wmv wv"
+).split())
+MIMES = {
+    ".js": "text/javascript", ".mjs": "text/javascript", ".webmanifest": "application/manifest+json",
+    ".m4a": "audio/mp4", ".mkv": "video/x-matroska", ".mka": "audio/x-matroska",
+    ".webm": "video/webm", ".weba": "audio/webm", ".opus": "audio/ogg",
+    ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2",
+    ".wasm": "application/wasm", ".json": "application/json",
+}
+ASSETS = set("html js mjs css png jpg jpeg webp avif ico svg webmanifest woff woff2 ttf otf wav mp4 webm mp3 json wasm txt".split())
+WORKERS = threading.BoundedSemaphore(2)
+
+
+@dataclass(frozen=True)
+class Source:
+    path: Path
+    local: bool
+    modified: int
+
+
+def suffix(name):
+    return Path(name).suffix.lower().lstrip(".")
+
+
+def known_type(path):
+    return MIMES.get(path.suffix.lower()) or mimetypes.guess_type(str(path))[0] or "application/octet-stream"
+
+
+def birth_ms(stat):
+    seconds = getattr(stat, "st_birthtime", stat.st_ctime if os.name == "nt" else 0)
+    return int(seconds * 1000)
+
+
+def list_local(directory):
+    path = Path(directory).expanduser() if directory else Path.home()
+    if not path.is_absolute():
+        raise ValueError("Enter an absolute file or folder path.")
+    if path.is_file():
+        single = path
+        path = path.parent
+        entries = [single]
+    else:
+        entries = path.iterdir()
+    rows = []
+    for child in entries:
+        if child.name.startswith("."):
+            continue
+        try:
+            is_dir = child.is_dir()
+            if not is_dir and (suffix(child.name) not in MEDIA or not child.is_file()):
+                continue
+            stat = child.stat()
+            rows.append({"name": child.name, "directory": is_dir, "path": str(child),
+                         "size": stat.st_size, "modified": int(stat.st_mtime * 1000)})
+        except OSError:
+            continue
+    return {"directory": str(path), "parent": str(path.parent), "entries": rows}
+
+
+def reveal(path):
+    if os.name == "nt":
+        subprocess.Popen(["explorer.exe", "/select,", str(path)])
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", "-R", str(path)])
+    elif shutil.which("xdg-open") and (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):
+        subprocess.Popen(["xdg-open", str(path.parent)])
+    else:
+        return False
+    return True
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = False
+    allow_reuse_address = False
+
+    def __init__(self, port, temporary):
+        super().__init__(("127.0.0.1", port), Handler)
+        self.host = f"127.0.0.1:{self.server_port}"
+        self.origin = f"http://{self.host}"
+        self.temporary = temporary
+        self.sources = {}
+
+    def register(self, path, local=False):
+        key = secrets.token_urlsafe(24)
+        self.sources[key] = Source(path, local, path.stat().st_mtime_ns)
+        return key
+
+    def source(self, data):
+        item = self.sources.get(data["id"])
+        if not item or item.path.stat().st_mtime_ns != item.modified:
+            raise ValueError("The source changed or expired. Re-open it and try again.")
+        return item
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = 60
+
+    def log_message(self, *args):
+        # File paths, source IDs and server details stay out of logs.
+        pass
+
+    def reply(self, status, mime, length, headers=None):
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(length))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cache-Control", "no-store" if self.command == "POST" else "no-cache")
+        for name, value in (headers or {}).items():
+            self.send_header(name, str(value))
+        self.end_headers()
+
+    def respond(self, value, status=200):
+        body = json.dumps(value).encode()
+        self.reply(status, "application/json", len(body))
+        self.wfile.write(body)
+
+    def send_file(self, path, headers=None):
+        with path.open("rb") as file:
+            size = os.fstat(file.fileno()).st_size
+            if self.command == "GET":
+                if self.headers.get("Range", "").startswith("bytes="):
+                    return self.partial(file, size, known_type(path))
+                headers = {"Accept-Ranges": "bytes"}
+            self.reply(200, known_type(path), size, headers)
+            shutil.copyfileobj(file, self.wfile, 512 * 1024)
+
+    def partial(self, file, size, mime):
+        # The media element may request only the bytes near a seek target.
+        try:
+            left, right = self.headers["Range"][6:].split("-")
+            first = int(left) if left else max(0, size - int(right))
+            last = min(size - 1, int(right)) if left and right else size - 1
+            if first < 0 or first > last:
+                raise ValueError
+        except ValueError:
+            return self.reply(416, mime, 0, {"Content-Range": f"bytes */{size}"})
+        remaining = last - first + 1
+        self.reply(206, mime, remaining, {"Content-Range": f"bytes {first}-{last}/{size}",
+                                         "Accept-Ranges": "bytes"})
+        file.seek(first)
+        while remaining:
+            data = file.read(min(remaining, 512 * 1024))
+            if not data:
+                break
+            self.wfile.write(data)
+            remaining -= len(data)
+
+    def do_GET(self):
+        if self.headers.get("Host") != self.server.host:
+            return self.send_error(403)
+        location = unquote(urlsplit(self.path).path).lstrip("/") or "index.html"
+        try:
+            path = (SITE / location).resolve()
+            if (path.is_relative_to(SITE) and not path.is_relative_to(Path(__file__).parent.resolve())
+                    and suffix(path.name) in ASSETS and path.is_file()
+                    and not any(p.startswith(".") for p in path.relative_to(SITE).parts)):
+                return self.send_file(path)
+        except (BrokenPipeError, ConnectionResetError):
+            return
+        except (OSError, ValueError):
+            pass
+        self.send_error(404)
+
+    def do_POST(self):
+        if (self.headers.get("Host") != self.server.host
+                or self.headers.get("Origin") != self.server.origin
+                or self.headers.get("X-Queuevid-Request") != "1"
+                or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin"):
+            return self.respond({"error": "Open Queuevid through its local launcher."}, 403)
+        try:
+            length = int(self.headers.get("Content-Length", -1))
+            if length < 0 or self.headers.get("Transfer-Encoding"):
+                raise ValueError("Request size is required.")
+            if self.path == "/api/stage":
+                return self.stage(length)
+            if length > 131072:
+                raise ValueError("Request too large.")
+            data = json.loads(self.rfile.read(length))
+            if not isinstance(data, dict):
+                raise ValueError("Invalid request.")
+            self.route(data)
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+            return
+        except (OSError, ValueError) as error:
+            self.respond({"error": str(error)}, 400)
+        except (TypeError, OverflowError, KeyError, AttributeError):
+            self.respond({"error": "Invalid request."}, 400)
+        except Exception:
+            self.respond({"error": "The local service could not complete this request."}, 500)
+
+    def stage(self, length):
+        if not length:
+            raise ValueError("The selected file is empty.")
+        path = self.server.temporary / secrets.token_hex(20)
+        try:
+            with path.open("xb") as file:
+                while length:
+                    chunk = self.rfile.read(min(1024 * 1024, length))
+                    if not chunk:
+                        raise ValueError("Transfer interrupted.")
+                    file.write(chunk)
+                    length -= len(chunk)
+            self.respond({"id": self.server.register(path)})
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
+
+    def route(self, data):
+        api = self.path
+        if api == "/api/status":
+            self.respond({"app": "Queuevid", "version": 1, "sftp": bool(importlib.util.find_spec("paramiko"))})
+        elif api == "/api/local/list":
+            self.respond(list_local(data.get("directory", "")))
+        elif api == "/api/remote/connect":
+            self.respond(remote.connect(data["host"], int(data["port"]), data["username"],
+                                        data["password"], data.get("fingerprint", "")))
+        elif api == "/api/remote/list":
+            folder = remote.list_files(data["session"], data.get("directory") or ".")
+            base = folder["directory"]
+            folder["parent"] = posixpath.dirname(base)
+            for entry in folder["entries"]:
+                entry["path"] = posixpath.join(base, entry["name"])
+            folder["entries"] = [e for e in folder["entries"] if e["directory"] or suffix(e["name"]) in MEDIA]
+            self.respond(folder)
+        elif api == "/api/remote/close":
+            remote.close(data["session"])
+            self.respond({})
+        elif api in ("/api/remote/open", "/api/local/open"):
+            local = api == "/api/local/open"
+            if suffix(data["path"]) not in MEDIA:
+                raise ValueError("Choose an audio or video file.")
+            if local:
+                path = Path(data["path"]).expanduser()
+                if not path.is_absolute() or not path.is_file():
+                    raise ValueError("Choose a readable local file.")
+            else:
+                path = self.server.temporary / (secrets.token_hex(20) + Path(data["path"]).suffix)
+                try:
+                    remote.download(data["session"], data["path"], path)
+                except Exception:
+                    path.unlink(missing_ok=True)
+                    raise
+            info = path.stat()
+            key = self.server.register(path, local)
+            self.send_file(path, {"X-Queuevid-ID": key, "X-Queuevid-Created": birth_ms(info) if local else 0,
+                                  "X-Queuevid-Modified": int(info.st_mtime * 1000)})
+        elif api == "/api/locate":
+            source = self.server.source(data)
+            self.respond({"found": source.local and reveal(source.path)})
+        elif api == "/api/frame":
+            source = self.server.source(data)
+            with WORKERS:
+                seconds = media.frame_at(source.path, float(data["time"]), data["direction"])
+            self.respond({"time": seconds})
+        elif api == "/api/media":
+            source = self.server.source(data)
+            with tempfile.TemporaryDirectory(dir=self.server.temporary) as directory:
+                with WORKERS:
+                    result = media.render(source.path, data, Path(directory) / "output", self.connection)
+                self.send_file(result, {"X-Queuevid-Type": result.suffix})
+        else:
+            self.respond({"error": "Unknown action."}, 404)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Queuevid local player")
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--no-browser", action="store_true")
+    args = parser.parse_args()
+    if not (SITE / "index.html").is_file():
+        sys.exit("Place companion beside the queuevid folder containing index.html.")
+    with tempfile.TemporaryDirectory(prefix="queuevid-") as directory:
+        with Server(args.port, Path(directory)) as server:
+            url = server.origin + "/"
+            print(f"Queuevid   {url}\nPress Ctrl+C to stop and clear temporary media.", flush=True)
+            if not args.no_browser:
+                if shutil.which("termux-open-url"):
+                    subprocess.Popen(["termux-open-url", url])
+                else:
+                    threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                pass
+
+
+if __name__ == "__main__":
+    main()

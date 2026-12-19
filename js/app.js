@@ -1,0 +1,676 @@
+import {
+  $,
+  btn,
+  icon,
+  esc,
+  fmt,
+  toast,
+  run,
+  report,
+  modal,
+  ask,
+  popup,
+  confirmAction,
+  decorate,
+} from './ui.js'
+import * as store from './storage.js'
+import * as bridge from './bridge.js'
+import { openExport } from './export.js'
+import { player } from './player.js'
+import { queue } from './queue.js'
+import { library } from './library.js'
+import { indexer, sampleItems, setupSample, sampleFile } from './indexer.js'
+
+decorate()
+let items = [],
+  page = 'player',
+  request = 0,
+  saving,
+  deferredInstall,
+  unavailable = false
+const state = {
+  queue: [],
+  index: -1,
+  repeat: 0,
+  playlists: [],
+  bars: false,
+  rate: 1,
+  level: 0.8,
+  restore: true,
+}
+const active = () => deck.active()
+const index = indexer((item, mode) => {
+  if (active() === item) deck.refresh(true)
+  if (mode === 'thumbs') list.updateItem(item)
+  if (page !== 'player') browser.update(item)
+})
+const deck = player({
+  save,
+  ready(item) {
+    index.active(item)
+    list.updateItem(item)
+  },
+  changed,
+  connect,
+  convert,
+  ended: () => list.move(1, true),
+  stop,
+  settings,
+  open: () => run(() => pick('open')),
+  restart: () => list.goto(Math.max(0, state.index)),
+  index: (item) => index.schedule(item, 'thumbs', true),
+  note: () => note(active()),
+  repeatLabel: () => list.repeatLabel(),
+  repeat: () => list.repeat(btn('more')),
+})
+const list = queue(state, {
+  items: () => items,
+  current: active,
+  load,
+  stop,
+  playing: deck.playing,
+  menu,
+  reviewNext,
+  save,
+  library: () => view('library'),
+  restart: () => {
+    deck.seek(0, false)
+    deck.play()
+  },
+})
+const browser = library({
+  items: () => items,
+  current: active,
+  menu,
+  change: changed,
+  reviewNext,
+  exportRanges,
+  note,
+  remove,
+  toast,
+  open: list.open,
+  add: list.add,
+  index: (item) => index.schedule(item, 'thumbs', true),
+  async replayRange(item, range) {
+    await list.open(item, range.start)
+    if (active() === item) {
+      deck.range(range.start, range.end)
+      deck.setLoop(true)
+    }
+  },
+})
+let ready = false
+function commit() {
+  if (!ready || unavailable) return
+  clearTimeout(saving)
+  state.rate = deck.getSpeed()
+  state.level = deck.video.volume
+  state.stopped = !active()
+  store.save(items, state).catch(() => {
+    unavailable = true
+    toast('Session storage is unavailable. Changes will last for this tab.')
+  })
+}
+function save() {
+  clearTimeout(saving)
+  saving = setTimeout(commit, 160)
+}
+function changed() {
+  list.render()
+  save()
+}
+function view(name) {
+  page = name
+  if (name !== 'player') {
+    deck.focus(false)
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+  }
+  $('#player').hidden = name !== 'player'
+  $('#browse').hidden = name === 'player'
+  for (const button of document.querySelectorAll('nav button'))
+    button.classList.toggle('active', button.dataset.act === name)
+  if (name !== 'player') browser.show(name)
+  else {
+    list.render()
+    deck.refresh()
+  }
+  window.scrollTo(0, 0)
+}
+async function load(item, start = 0, autoplay = true) {
+  const seq = ++request
+  if (page !== 'player') view('player')
+  if (item.demo != null && !item.file) {
+    try {
+      await sampleFile(item)
+    } catch (error) {
+      report(error)
+    }
+  }
+  if (seq !== request) return
+  if (autoplay && item.file) item.opened = Date.now()
+  deck.load(item, start, autoplay)
+  changed()
+  const current = $('.qRow.current')
+  if (current) {
+    const rows = $('#rows')
+    const offset = current.getBoundingClientRect().top - rows.getBoundingClientRect().top
+    if (offset < 0 || offset + current.clientHeight > rows.clientHeight) rows.scrollTop += offset - 10
+  }
+}
+function stop() {
+  request++
+  deck.stop()
+  changed()
+}
+function fileIdentity(file, folder) {
+  return JSON.stringify([file.name, file.size, file.lastModified, folder])
+}
+function fromFile(entry) {
+  const { file, handle } = entry
+  const sourcePath = file.queuevidPath || ''
+  const folder = entry.folder || sourcePath.replace(/[/\\][^/\\]+$/, '') || ''
+  const id = fileIdentity(file, folder)
+  const known = items.find((x) => x.id === id)
+  if (known) {
+    known.file = file
+    if (handle) known.handle = handle
+    if (sourcePath) known.sourcePath = sourcePath
+    known.thumbsDone = known.detailDone = false
+    return known
+  }
+  const item = {
+    id,
+    name: file.name,
+    title: file.name.replace(/\.[^.]+$/, '') || file.name,
+    folder,
+    size: file.size,
+    type: file.type,
+    modified: file.lastModified,
+    created: file.queuevidCreated || 0,
+    opened: 0,
+    position: 0,
+    notes: [],
+    ranges: [],
+    status: 'Unreviewed',
+    file,
+    handle,
+    sourcePath,
+  }
+  items.push(item)
+  return item
+}
+function ingest(entries, mode = 'open') {
+  const valid = entries.filter((entry) => store.isMedia(entry.file))
+  if (!valid.length) {
+    if (entries.length) toast('No supported media files in this selection.')
+    return
+  }
+  const added = valid.map(fromFile)
+  if (mode === 'open') {
+    list.setQueue(added.map((x) => x.id))
+  } else if (mode === 'library') {
+    view('library')
+    toast(added.length + ' files added to the library')
+  } else {
+    if (!state.queue.length)
+      list.setQueue(
+        added.map((x) => x.id),
+        0,
+        false,
+      )
+    else list.add(added, mode)
+  }
+  added.forEach((item) => index.schedule(item))
+  if (page !== 'player') browser.render()
+  save()
+}
+async function pick(mode = 'open', folder = false) {
+  const entries = await (folder ? store.pickFolder() : store.pickFiles())
+  ingest(entries, mode)
+}
+async function connect(item) {
+  if (!item) return
+  if (item.demo != null) await sampleFile(item)
+  if (!item.file) item.file = (await store.reconnect(item)) || (await bridge.reconnect(item))
+  if (!item.file) {
+    const entries = await store.pickFiles()
+    const match = entries.find(
+      ({ file }) => file.name === item.name && file.size === item.size && file.lastModified === item.modified,
+    )
+    if (!match) return toast('Choose the matching file or open it as new media.')
+    item.file = match.file
+    item.handle = match.handle
+  }
+  item.thumbsDone = item.detailDone = false
+  list.open(item, item.position || 0)
+}
+function exportReview() {
+  const picked = browser.selected()
+  const entries = picked.length ? picked : items.filter((entry) => entry.notes.length || entry.ranges.length)
+  if (!entries.length) return toast('Select files or add notes and ranges first.')
+  const records = entries.map((item) => ({
+    file: item.name,
+    bytes: item.size,
+    modified: item.modified,
+    status: item.status,
+    audioTrack: item.track || 0,
+    notes: item.notes,
+    ranges: item.ranges,
+  }))
+  const output = { format: 'Queuevid review', version: 1, timeUnit: 'seconds', endExclusive: true, records }
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(output, null, 2)], { type: 'application/json' }))
+  link.download = 'Queuevid-Review.json'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+}
+function companionInfo() {
+  modal(
+    'Local companion',
+    '<p>Use the local edition for SFTP, full file paths and FFmpeg conversion. Extract the Queuevid package and open the companion folder.</p><p>On Windows, run <b>Queuevid.cmd</b> with Python installed. In Termux, run <b>sh companion/queuevid.sh</b> from the site directory. Open the local address shown by the launcher.</p><p>The companion guide includes the FFmpeg and Paramiko setup steps.</p><div class="actions"><button data-close>Close</button><a class="secondary" style="padding:10px;border-radius:8px" href="./assets/Companion-Setup.txt" download>Setup guide</a></div>',
+  )
+}
+async function convert(item) {
+  if (!(await bridge.available())) return companionInfo()
+  const controller = new AbortController()
+  const box = modal(
+    'Converting media',
+    '<p>Creating a compatible copy on this device…</p><div class="actions"><button data-close>Cancel</button></div>',
+  )
+  box.addEventListener('close', () => controller.abort(), { once: true })
+  try {
+    const file = await bridge.transcode(item, controller.signal)
+    ingest([{ file }])
+  } finally {
+    box.close()
+  }
+}
+async function sources() {
+  const folders = await store.getFolders().catch(() => [])
+  const local = await bridge.available()
+  const choices = [
+    ['files', 'Open files', () => pick()],
+    ['folder-open', 'Open folder', () => pick('open', true)],
+    ['folder-plus', 'Add folder to library', () => pick('library', true)],
+    [
+      'hard-drive',
+      'Browse by full path',
+      local ? async () => ingest((await bridge.pickLocal()).map((file) => ({ file }))) : companionInfo,
+    ],
+    [
+      'server',
+      'SFTP location',
+      local ? async () => ingest((await bridge.pickSFTP()).map((file) => ({ file }))) : companionInfo,
+    ],
+  ]
+  const parts = choices.map(
+    ([glyph, label], i) =>
+      '<button class="option" data-choice="' +
+      i +
+      '">' +
+      icon(glyph) +
+      esc(label) +
+      (i >= 3 && !local ? '<small style="color:var(--muted)">Local companion</small>' : '') +
+      '</button>',
+  )
+  if (folders.length) parts.push('<hr><p>Saved folders</p>')
+  folders.forEach((handle, i) =>
+    parts.push(
+      '<div class="item"><button class="option" style="width:auto" data-folder="' +
+        i +
+        '">' +
+        icon('folder') +
+        esc(handle.name) +
+        '</button><button title="Forget folder" data-forget="' +
+        i +
+        '">' +
+        icon('x') +
+        '</button></div>',
+    ),
+  )
+  const box = modal('Open media', parts.join(''))
+  box.querySelectorAll('[data-choice]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        box.close()
+        run(choices[+b.dataset.choice][2])
+      }),
+  )
+  box.querySelectorAll('[data-folder]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        box.close()
+        run(async () => ingest(await store.scanFolder(folders[+b.dataset.folder]), 'library'))
+      }),
+  )
+  box.querySelectorAll('[data-forget]').forEach(
+    (b) =>
+      (b.onclick = () =>
+        run(async () => {
+          await store.forgetFolder(folders[+b.dataset.forget])
+          sources()
+        })),
+  )
+}
+function note(item, existing = null) {
+  if (!item) return toast('Open a file first.')
+  const time = existing?.time ?? deck.video.currentTime
+  ask(existing ? 'Edit note' : 'Add note', 'Note at ' + fmt(time, true), existing?.text || '', (text) => {
+    if (existing) existing.text = text
+    else item.notes.push({ time, text })
+    item.notes.sort((a, b) => a.time - b.time)
+    deck.refresh()
+    if (page !== 'player') browser.render()
+    save()
+    toast('Note saved at ' + fmt(time))
+  })
+}
+function saveRange() {
+  const item = active()
+  if (!item?.duration) return toast('Choose media first.')
+  const { start, end } = deck.currentRange()
+  if (end <= start) return toast('Set Out after In.')
+  ask(
+    'Save range',
+    'Range name',
+    'Clip ' + (item.ranges.length + 1),
+    (name) => {
+      item.ranges.push({ start, end, name })
+      save()
+      toast('Saved to Review')
+    },
+    'Save range',
+    '<p>' + fmt(start, true) + ' – ' + fmt(end, true) + '</p>',
+  )
+}
+async function exportRanges(item, ranges) {
+  if (!item) return toast('Open a file first.')
+  if (item.demo != null) await sampleFile(item)
+  if (!item.file) return toast('Reconnect this file to export it.')
+  return openExport({ item, ranges, video: item === active() ? deck.video : null, audio: deck.audio, toast })
+}
+function clip() {
+  const item = active()
+  if (!item?.duration) return toast('Open a file first.')
+  if (item.markIn == null && item.markOut == null) {
+    return modal(
+      'Make a clip',
+      '<p>Move to the first frame and choose <b>In</b>. Move to the last frame and choose <b>Out</b>. Use A–B to preview the range, then select Clip to export.</p><div class="actions"><button data-close>Close</button><button class="primary" data-act="markIn" data-close>Mark In here</button></div>',
+    )
+  }
+  return exportRanges(item, [{ ...deck.currentRange(), name: 'Clip' }])
+}
+function reviewNext(item) {
+  if (!item) return
+  item.status = 'Reviewed'
+  const following = items.slice(items.indexOf(item) + 1).find((x) => x.status !== 'Reviewed')
+  const indexInQueue = item === active() ? state.index : state.queue.indexOf(item.id)
+  if (indexInQueue >= 0 && indexInQueue < state.queue.length - 1) list.goto(indexInQueue + 1)
+  else if (following && page === 'review') list.open(following)
+  else {
+    if (page !== 'player') browser.render()
+    toast('Review complete for this file')
+  }
+  changed()
+}
+function remove(targets) {
+  if (!targets.length) return
+  confirmAction(
+    'Remove from library?',
+    'Remove ' +
+      targets.length +
+      ' item(s), their notes, playlist entries and offline copies from Queuevid. Original files stay on disk.',
+    'Remove',
+    () => {
+      const ids = new Set(targets.map((target) => target.id))
+      const keep = (id) => !ids.has(id)
+      const before = state.queue.slice(0, state.index).filter(keep).length
+      state.queue = state.queue.filter(keep)
+      items = items.filter((item) => keep(item.id))
+      for (const saved of state.playlists) saved.ids = saved.ids.filter(keep)
+      state.index = Math.min(before, state.queue.length - 1)
+      if (ids.has(active()?.id)) stop()
+      changed()
+      browser.render()
+      commit()
+    },
+  )
+}
+async function locate(item) {
+  if (item.sourcePath && (await bridge.locate(item))) return
+  view('library')
+  browser.locate(item)
+}
+async function offline(item) {
+  if (!item.file) return connect(item)
+  if (!item.offline) toast('Saving a copy on this device…')
+  await store.keep(item, !item.offline)
+  commit()
+  if (page !== 'player') browser.render()
+  toast(item.offline ? 'Available offline' : 'Offline copy removed')
+}
+function menu(e, item, extra = []) {
+  const changeStatus = (status) => {
+    item.status = status
+    changed()
+    if (page !== 'player') browser.render()
+  }
+  popup(e, [
+    item.position > 0 && ['play', 'Resume at ' + fmt(item.position), () => list.open(item, item.position)],
+    ['list-restart', 'Play from start', () => list.open(item)],
+    ['list-start', 'Play next', () => list.add([item], 'next')],
+    ['list-end', 'Add to end of queue', () => list.add([item], 'last')],
+    ['list-plus', 'Add to playlist', () => list.add([item], 'playlist')],
+    '-',
+    ['folder-search', 'Locate file', () => locate(item)],
+    item.demo == null && [
+      item.offline ? 'cloud-download' : 'download',
+      item.offline ? 'Remove offline copy' : item.file ? 'Keep offline' : 'Reconnect file',
+      () => offline(item),
+    ],
+    [
+      'flag',
+      item.status === 'Flagged' ? 'Clear flag' : 'Flag for review',
+      () => changeStatus(item.status === 'Flagged' ? 'In progress' : 'Flagged'),
+    ],
+    ['circle-check', 'Mark reviewed and play next', () => reviewNext(item)],
+    extra.length ? '-' : null,
+    ...extra,
+  ])
+}
+function install() {
+  if (deferredInstall) {
+    deferredInstall.prompt()
+    deferredInstall = null
+  } else
+    modal(
+      'Install Queuevid',
+      '<p>In Chrome or Edge, open the browser menu and choose Install Queuevid or Add to Home screen. On iPhone or iPad, use Share, then Add to Home Screen.</p><p>Allow the first online load to finish. Use Keep offline on a file to save a separate copy inside the app.</p><div class="actions"><button data-close class="primary">Done</button></div>',
+    )
+}
+function shortcuts() {
+  const pairs = [
+    ['Space', 'Play or pause'],
+    ['← / →', 'Seek 5 seconds'],
+    ['Shift + ← / →', 'Seek 30 seconds'],
+    ['↑ / ↓', 'Volume'],
+    ['Z', 'Undo seek'],
+    [', / .', 'Step a frame'],
+    ['I / O', 'Mark In / Out'],
+    ['L', 'Loop range'],
+    ['B', 'Add a note'],
+    ['R', 'Reviewed and next'],
+    ['M', 'Mute'],
+    ['F', 'Fullscreen'],
+    ['Esc', 'Leave focus view'],
+  ]
+  modal(
+    'Keyboard shortcuts',
+    pairs
+      .map(([key, text]) => '<div class="item"><span>' + text + '</span><kbd>' + key + '</kbd></div>')
+      .join(''),
+  )
+}
+function settings() {
+  const box = modal(
+    'Settings',
+    '<img alt="Queuevid" src="./assets/cover.jpg" class="cover"><div class="item"><span>Player controls</span><select id="mode" aria-label="Player controls"><option value="overlay">Video overlay</option><option value="bars">Menu bars</option></select></div><label class="check"><input type="checkbox" id="remember" ' +
+      (state.restore ? 'checked' : '') +
+      '> Restore the last position on launch</label><hr><button class="option" id="install">' +
+      icon('download') +
+      'Install Queuevid</button><button class="option" id="keys">' +
+      icon('keyboard') +
+      'Keyboard shortcuts</button><button class="option" id="samples">' +
+      icon('film') +
+      'Load sample queue</button><button class="option" id="guide">' +
+      icon('server') +
+      'Local companion</button><p id="offlineStatus">Checking offline availability…</p>',
+  )
+  $('#mode').value = state.bars ? 'bars' : 'overlay'
+  $('#mode').onchange = (e) => {
+    state.bars = e.target.value === 'bars'
+    deck.mode(state.bars)
+    save()
+  }
+  $('#remember').onchange = (e) => {
+    state.restore = e.target.checked
+    save()
+  }
+  $('#install').onclick = () => {
+    box.close()
+    install()
+  }
+  $('#keys').onclick = shortcuts
+  $('#guide').onclick = companionInfo
+  $('#samples').onclick = () => {
+    box.close()
+    const samples = sampleItems()
+    for (const sample of samples)
+      if (!items.some((x) => x.id === sample.id)) {
+        setupSample(sample)
+        items.push(sample)
+      }
+    list.setQueue(
+      samples.map((x) => x.id),
+      0,
+      false,
+    )
+  }
+  const info = $('#offlineStatus')
+  const offlineReady = () => (info.textContent = 'Queuevid 1.0 · App cached for offline use')
+  if (navigator.serviceWorker?.controller) offlineReady()
+  else if (navigator.serviceWorker) navigator.serviceWorker.ready.then(offlineReady)
+  else info.textContent = 'App caching requires HTTPS or localhost.'
+}
+const commands = {
+  ...list.commands,
+  ...deck.commands,
+  player: () => view('player'),
+  library: () => view('library'),
+  review: () => view('review'),
+  settings,
+  sources,
+  exportReview,
+  open: () => pick(),
+  addFiles: () => pick('last'),
+  bookmark: () => note(active()),
+  clip,
+  saveRange,
+}
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-act]')
+  if (!button || !commands[button.dataset.act]) return
+  event.preventDefault()
+  if (!ready) return
+  run(() => commands[button.dataset.act](button))
+})
+document.addEventListener('keydown', (e) => {
+  if (
+    !ready ||
+    page !== 'player' ||
+    e.ctrlKey ||
+    e.metaKey ||
+    e.altKey ||
+    e.target.closest('input,select,textarea,dialog') ||
+    document.querySelector('dialog[open],:popover-open')
+  )
+    return
+  const keys = {
+    ' ': commands.play,
+    k: commands.play,
+    b: commands.bookmark,
+    i: commands.markIn,
+    o: commands.markOut,
+    l: commands.ab,
+    z: commands.undo,
+    ',': commands.frameBack,
+    '.': commands.frameNext,
+    m: commands.mute,
+    f: commands.full,
+    r: () => reviewNext(active()),
+    arrowleft: () => deck.skip(e.shiftKey ? -30 : -5),
+    arrowright: () => deck.skip(e.shiftKey ? 30 : 5),
+    arrowup: () => deck.volume(deck.video.volume + 0.05),
+    arrowdown: () => deck.volume(deck.video.volume - 0.05),
+    escape: () => deck.focus(false),
+  }
+  const action = keys[e.key.toLowerCase()]
+  if (action) {
+    e.preventDefault()
+    run(action)
+  }
+})
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault()
+  deferredInstall = event
+})
+window.addEventListener('dragover', (e) => {
+  if (!Array.from(e.dataTransfer.types).includes('Files')) return
+  e.preventDefault()
+  $('#drop').hidden = false
+})
+window.addEventListener('dragleave', (e) => {
+  if (!e.relatedTarget) $('#drop').hidden = true
+})
+window.addEventListener('drop', (e) => {
+  $('#drop').hidden = true
+  if (!e.dataTransfer.files.length) return
+  e.preventDefault()
+  ingest(Array.from(e.dataTransfer.files, (file) => ({ file })))
+})
+window.addEventListener('pagehide', commit)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) commit()
+})
+setInterval(() => {
+  if (deck.playing()) commit()
+}, 5000)
+
+async function boot() {
+  const stored = await store.load().catch(() => {
+    unavailable = true
+    toast('Session storage unavailable')
+    return { items: [], session: {} }
+  })
+  const first = !Array.isArray(stored.session.queue)
+  items = first ? sampleItems() : stored.items
+  for (const item of items) if (item.demo != null) setupSample(item)
+  if (first) {
+    state.queue = items.map((item) => item.id)
+    state.index = 0
+  } else Object.assign(state, stored.session)
+  list.render()
+  deck.volume(state.level)
+  deck.setSpeed(state.rate)
+  deck.mode(state.bars)
+  ready = true
+  const current = items.find((item) => item.id === state.queue[state.index])
+  if (current && !state.stopped) await load(current, state.restore ? current.position : 0, false)
+  else stop()
+  for (const item of items) index.schedule(item)
+}
+boot().catch(report)
+if ('serviceWorker' in navigator)
+  navigator.serviceWorker
+    .register('./sw.js')
+    .catch(() => toast('Offline caching is unavailable in this browser.'))
