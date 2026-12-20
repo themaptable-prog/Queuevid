@@ -77,6 +77,7 @@ export function queue(state, actions) {
     'Repeat queue once',
     'Repeat queue indefinitely',
   ]
+  let allQueues = true
   let tab = 'queue',
     selected = null,
     dragging = null,
@@ -95,7 +96,7 @@ export function queue(state, actions) {
         if (next >= 0) anchor = next
       }
     } else {
-      if (detail.queue !== state.queue) return
+      if (detail.queue !== state.queue && !(allQueues && tab==='queue')) return
       $('#count').textContent = state.queue.length
       if (tab !== 'queue') return
     }
@@ -372,20 +373,7 @@ export function queue(state, actions) {
     }, media)
   }
   function updateItem(target) {
-    const pinned=tab==='queue' && actions.pinned()
-    const separate=pinned && pinned!==actions.activeHost()
-    bottom.parentElement.hidden=!!separate
-    if(separate) {
-      rows.innerHTML='<div class="pinnedQueue"><strong>'+esc(pinned.label)+' · Pinned queue</strong> <button data-follow>Follow active</button>'+
-        pinned.childState.queue.map((id,i)=>'<button class="option" data-pinned="'+i+'">'+esc(item(id)?.title || id)+(pinned.childState.index===i ? ' · '+(pinned.player.playing()?'Playing':'Paused') : '')+'</button>').join('')+'</div>'
-      rows.querySelector('[data-follow]').onclick=actions.follow
-      for(const el of rows.querySelectorAll('[data-pinned]'))el.onclick=()=>{
-        const i=+el.dataset.pinned
-        actions.activate(pinned,true)
-        if(i!==pinned.childState.index)goto(i)
-      }
-      return
-    }
+    if(tab==='queue' && (actions.pinned() || (allQueues && actions.queuePeers().length))) return render()
     const ids = entries()
     if (!ids) return
     const total = bottom.querySelector('.grow')
@@ -465,6 +453,61 @@ export function queue(state, actions) {
     btn('queueMenu').title = tab === 'lists' ? 'Playlist options' : 'Queue options'
     btn('queueMenu').setAttribute('aria-label',btn('queueMenu').title)
     $('#count').textContent = state.queue.length
+    const repeatButton = btn('repeat')
+    repeatButton.querySelector('span').textContent = names[state.repeat]
+    repeatButton.classList.toggle('on',!!state.repeat)
+    repeatButton.title = names[state.repeat]
+    btn('shuffle').disabled = state.queue.length - (actions.current() ? state.index+1 : 0) < 2
+    const peers = actions.queuePeers()
+    const nav = $('#queueViews')
+    nav.hidden = tab !== 'queue'
+    if(!nav.hidden) {
+      const pinned = actions.pinned()
+      const combined = allQueues && !pinned
+      const activeHost = actions.activeHost()
+      const button = (index,label,on) => '<button aria-pressed="'+on+'" data-queue-view="'+index+'">'+esc(label)+'</button>'
+      const markup = button(-1,'All players',combined) + (peers.length ?
+        peers.map((h,i)=>button(i,h.label,!combined && (pinned || activeHost)===h)).join('') :
+        button(0,state.playerName || 'Player 1',!combined))
+      if(nav.innerHTML!==markup)nav.innerHTML=markup
+      nav.onclick = e => {
+        const choice=e.target.closest('[data-queue-view]')
+        if(!choice)return
+        allQueues=+choice.dataset.queueView===-1
+        if(pinned)actions.follow()
+        const h=peers[+choice.dataset.queueView]
+        if(h)actions.activate(h)
+        render()
+      }
+      if(combined && peers.length) {
+        $('#count').textContent=peers.reduce((n,h)=>n+h.childState.queue.length,0)
+        bottom.parentElement.hidden=false
+        btn('queueMenu').hidden=true
+        bottom.innerHTML='<button class="add" data-act="addFiles">'+icon('plus')+'Add to '+esc(activeHost?.label || 'active queue')+'</button>' 
+        const lookup=new Map(actions.items().map(m=>[m.id,m]))
+        rows.innerHTML=peers.map((h,i)=>'<section class="queueGroup"><button class="groupTitle" data-group="'+i+'">'+esc(h.label)+' · '+h.childState.queue.length+' files</button>'+
+          h.childState.queue.map((id,j)=>{
+            const m=lookup.get(id)
+            if(!m)return ''
+            const current=h.childState.index===j && h.player.active()?.id===id
+            const status=current ? (h.player.playing()?'Playing':'Paused') : fmt(m.duration)
+            const poster=m.poster || m.thumbs?.[0]?.url
+            return '<button class="groupMedia '+(current?(h===activeHost?'current':'otherPlayer'):'')+'" data-group="'+i+'" data-entry="'+j+'">'+
+              (poster?'<img alt="" src="'+esc(poster)+'">':icon('film'))+'<span>'+esc(m.title)+'</span><small>'+status+'</small></button>'
+          }).join('')+'</section>').join('')
+        rows.querySelectorAll('[data-group]').forEach(b=>b.onclick=()=>{
+          const h=peers[+b.dataset.group]
+          if(!h?.alive)return
+          const index=b.dataset.entry
+          allQueues=index!==undefined
+          actions.activate(h)
+          if(index===undefined)render()
+          else if(h.childState.index===+index && h.player.active())h.view.focus()
+          else goto(+index)
+        })
+        return
+      }
+    }
     const pinned=tab==='queue' && actions.pinned()
     const separate=pinned && pinned!==actions.activeHost()
     bottom.parentElement.hidden=!!separate
@@ -546,16 +589,6 @@ export function queue(state, actions) {
         '<button data-act="newList" title="Save queue as playlist">' +
         icon('list-plus') +
         '</button>' +
-        '<button data-act="shuffle" title="Shuffle queue">' +
-        icon('shuffle') +
-        '</button>' +
-        '<button class="' +
-        (state.repeat ? 'on' : '') +
-        '" data-act="repeat" title="' +
-        names[state.repeat] +
-        '">' +
-        icon(state.repeat === 1 || state.repeat === 3 ? 'repeat-1' : 'repeat') +
-        '</button>' +
         (actions.endSession && (ids.length || actions.resumeCount?.())
           ? '<button data-act="endSession" title="End session" aria-label="End session">' +
             icon('circle-x') + '<span>End session</span></button>'
@@ -615,10 +648,9 @@ export function queue(state, actions) {
     dragging = null
   }
   function shuffle() {
-    for (let i = state.queue.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1))
-      if (state.index === i) state.index = j
-      else if (state.index === j) state.index = i
+    const first = actions.current() ? Math.max(0,state.index+1) : 0
+    for (let i = state.queue.length - 1; i > first; i--) {
+      const j = first + Math.floor(Math.random() * (i-first+1))
       const swap = state.queue[i]
       state.queue[i] = state.queue[j]
       state.queue[j] = swap

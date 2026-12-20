@@ -91,11 +91,6 @@ export function tapOverlay(jumps) {
   let label = 'Play', longest = 0
   function fit() {
     const result = $('#modal[open] #tap-result')
-    const centreButton = $('#pictureTransport [data-act=play]')
-    centreButton.hidden = !prefs.centre
-    const bounds = surface.getBoundingClientRect()
-    const buttonSize = Math.min(bounds.width / 5, bounds.height * .34, Math.max(prefs.minimum, Math.min(bounds.width,bounds.height)*prefs.ratio/100))
-    surface.style.setProperty('--transport-size', buttonSize + 'px')
     if (jumps.hidden && !result) return
     const { width, height, top: y } = surface.getBoundingClientRect()
     if (!width || !height) return

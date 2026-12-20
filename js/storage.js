@@ -143,15 +143,15 @@ export function save(items, session, owner, originals = []) {
 // A player that outlives its list window can still save explicit changes.
 // Guard the read + write in one transaction. Leave the original queue and
 // preferences untouched, and never overwrite a newer window's profile.
-export function saveCollections(items, {playlists,pathFolders}, owner) {
+export function saveCollections(items, {playlists,pathFolders}, owner, liveIDs = [], checkpoint) {
   const records = recordsFor(items)
   return transaction(['state','copies'],'readwrite',(state,copies) => {
     let saved = false
     const read = state.get('current')
     read.onsuccess = () => {
       if (read.result?.owner !== owner) return
-      const session = {...read.result.session,playlists,pathFolders}
-      const keep = new Set(session.savedSession?.queue)
+      const session = {...read.result.session,...checkpoint,playlists,pathFolders}
+      const keep = new Set([...(session.savedSession?.queue || []),...liveIDs])
       for(const library of session.libraryShelf || [])for(const id of library.ids)keep.add(id)
       for(const player of session.closedPlayers || [])for(const id of player.queue)keep.add(id)
       for (const list of playlists) for (const id of list.ids) keep.add(id)

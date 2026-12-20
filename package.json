@@ -1,6 +1,6 @@
 {
   "name": "queuevid-build",
-  "version": "2026.12.21-5",
+  "version": "2026.12.21-6",
   "private": true,
   "scripts": {
     "build": "node build/site.mjs",
@@ -12,5 +12,5 @@
     "resedit": "3.1.1",
     "pe-library": "2.0.3"
   },
-  "queuevidVersion": "2026.12.21.5"
+  "queuevidVersion": "2026.12.21.6"
 }

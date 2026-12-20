@@ -1,9 +1,9 @@
 {
   "name": "queuevid",
   "productName": "Queuevid",
-  "version": "2026.12.21-5",
+  "version": "2026.12.21-6",
   "description": "Queuevid offline media player",
   "main": "main.cjs",
   "private": true,
-  "queuevidVersion": "2026.12.21.5"
+  "queuevidVersion": "2026.12.21.6"
 }

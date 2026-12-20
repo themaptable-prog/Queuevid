@@ -8,11 +8,20 @@ const fileView = location.protocol === 'file:' || location.href === 'about:blank
 // user data. Offline windows can start directly from the running version.
 const staticDocument = location.protocol === 'queuevid:' ? '' : '<!doctype html>' + document.documentElement.outerHTML
 const childID = window.queuevidFileChild || windowTag.exec(location.hash)?.[1]
-export const playerInstance = !!childID
+const playerHost = claimPlayer()
+export const playerInstance = !!playerHost
 export const desktopControls = matchMedia('(hover: hover) and (pointer: fine)')
 export const canPop = () => desktopControls.matches || location.protocol === 'queuevid:' || playerInstance
 
-export function takePlayer() {
+// The opener hands a replacement tabs window the live catalog only after
+// checking the one-use token and the exact window returned by window.open.
+export function takeTabs() {
+  const id = window.queuevidTabsID || /^#qv-tabs-([a-f0-9]{32})$/.exec(location.hash)?.[1]
+  try { return id && window.opener?.takeQueuevidTabs?.(id,window) }
+  catch { return null }
+}
+export const takePlayer = () => playerHost
+function claimPlayer() {
   if (!childID) return null
   try { return window.opener?.takeQueuevidPlayer?.(childID,window) || null }
   catch { return null }
@@ -23,8 +32,7 @@ export function takePlayer() {
 export function playerWindows(local, state, callbacks) {
   const pending = new Map()
   const opened = new Set()
-  // One catalog owner keeps references to every live child queue, including
-  // children of children. Only its own session is ever written to IndexedDB.
+  // Players keep the shared catalog alive while the tabs window is closed.
   const catalog = callbacks.catalog || {owner:window, peers:new Set(), save:callbacks.save, alive:true}
   if (!callbacks.catalog) {
     catalog.key = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
@@ -50,6 +58,7 @@ export function playerWindows(local, state, callbacks) {
   const peers = () => [...catalog.peers].filter(h => h.alive && !h.view.closed)
   function activate(host, raise = false) {
     if (!host?.alive || host.view.closed) return
+    catalog.lastPlayer = host
     if (linked !== host) {
       linked = host
       host.used = performance.now()
@@ -139,6 +148,70 @@ export function playerWindows(local, state, callbacks) {
     }
     return false
   }
+  function leave(host) {
+    if (!host.alive) return
+    const remaining = peers().filter(h => h !== host).sort((a,b) => b.used-a.used)
+    if (linked === host && remaining.length) activate(remaining[0])
+    else if (linked === host) dock('scroll',false)
+    if (state.rememberSession && host.childState?.queue.length) {
+      state.closedPlayers = [snapshot(host), ...(state.closedPlayers || [])].slice(0,12)
+    }
+    host.alive = false
+    opened.delete(host)
+    catalog.peers.delete(host)
+    callbacks.save()
+  }
+  function bindController(host) {
+    host.owner = window
+    host.state = state
+    host.notify = () => { if(host.alive) { host.lastItem=host.player?.active(); callbacks.save(); status() } }
+    host.refresh = () => { if(host.alive) callbacks.changed() }
+    host.activate = () => activate(host)
+    host.leave = () => leave(host)
+    host.lists = () => { activate(host); local.focus(false); window.focus() }
+    host.snap = () => { activate(host); dock() }
+  }
+  function restoreController(preferred) {
+    for (const host of peers()) {
+      bindController(host)
+      opened.add(host)
+    }
+    catalog.owner = window
+    catalog.alive = true
+    catalog.save = callbacks.save
+    catalog.create = create
+    catalog.pendingTabs = null
+    const active = peers().includes(preferred) ? preferred : peers()[0]
+    if(active) activate(active)
+    else { local.focus(false); paint() }
+  }
+  function showController(self, snap = false) {
+    if(catalog.alive && !catalog.owner.closed) {
+      if(snap) self.snap()
+      else self.lists()
+      return
+    }
+    const pending = catalog.pendingTabs
+    if(pending && !pending.closed) { pending.focus(); return }
+    const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), n=>n.toString(16).padStart(2,'0')).join('')
+    const url = new URL(location.href)
+    url.hash='qv-tabs-'+token
+    const inline = fileView || (!navigator.onLine && !!staticDocument)
+    const view = window.open(inline ? 'about:blank' : url.href,'_blank','popup=yes,resizable=yes,width=960,height=680')
+    if(!view) return toast('Allow pop-ups for Queuevid to open the tabs window.')
+    catalog.pendingTabs = view
+    window.takeQueuevidTabs = (id, caller) => {
+      if(id!==token || caller!==view || view.closed || catalog.pendingTabs!==view) return null
+      delete window.takeQueuevidTabs
+      return {catalog,items:callbacks.items(),state:catalog.preferences || state,preferred:self,snap}
+    }
+    if(inline) {
+      view.document.open()
+      view.queuevidTabsID=token
+      view.document.write(staticDocument)
+      view.document.close()
+    }
+  }
   // A single-use handshake also checks the exact WindowProxy we opened.
   // A second tab visiting the same fragment cannot join a playback session.
   window.takeQueuevidPlayer = (id, view) => {
@@ -161,7 +234,7 @@ export function playerWindows(local, state, callbacks) {
         host.childState = childState
         opened.add(host)
         catalog.peers.add(host)
-        if (!main) { activate(host); return }
+        if (!main) { if (!playerInstance) activate(host); else if(catalog.alive) catalog.adopt(host); return }
         const item = local.active()
         host.lastItem = item
         const time = item ? local.media().currentTime || item.position || 0 : 0
@@ -179,23 +252,9 @@ export function playerWindows(local, state, callbacks) {
         callbacks.changed()
         return {item,time,play,level,speed,muted,picture}
       },
-      leave() {
-        if (!host.alive) return
-        const remaining = peers().filter(h => h !== host).sort((a,b) => b.used-a.used)
-        if (linked === host && remaining.length) activate(remaining[0])
-        else if (linked === host) dock('scroll',false)
-        if (state.rememberSession && host.childState?.queue.length) {
-          state.closedPlayers = [snapshot(host), ...(state.closedPlayers || [])].slice(0,12)
-        }
-        host.alive = false
-        opened.delete(host)
-        catalog.peers.delete(host)
-        callbacks.save()
-      },
-      lists() { activate(host); local.focus(false); window.focus() },
-      snap() { activate(host); dock() },
-      refresh() { if (host.alive) callbacks.changed() },
     }
+    if (!playerInstance) bindController(host)
+    else if (catalog.alive && catalog.adopt) catalog.adopt(host)
     return host
   }
   function spawn(main, item = null, play = false, quiet = false, preset = null) {
@@ -247,7 +306,7 @@ export function playerWindows(local, state, callbacks) {
   }
   function maintain() {
     for (const host of opened) {
-      if (host.view.closed) host.leave()
+      if (host.view.closed) { if(!playerInstance && host.alive) leave(host); opened.delete(host); catalog.peers.delete(host) }
     }
     const allowDock=peers().length<=1
     for(const el of document.querySelectorAll('[data-act=snap]')) {
@@ -332,7 +391,10 @@ export function playerWindows(local, state, callbacks) {
     }
     return spawn(false,item,false,false,preset)
   }
-  if (!playerInstance) catalog.create = create
+  if (!playerInstance) {
+    catalog.create = create
+    catalog.adopt = host => { bindController(host); if(host.player) { opened.add(host); activate(host) } }
+  }
   function keepIDs(set) {
     for (const host of catalog.peers) {
       if (!host.alive) continue
@@ -343,14 +405,18 @@ export function playerWindows(local, state, callbacks) {
   window.addEventListener('pagehide', e => {
     if (e.persisted) return
     catalog.views.delete(callbacks.renderCollections)
-    if (catalog.owner === window) catalog.alive = false
-    for (const host of opened) host.alive = false
+    if (catalog.owner === window) {
+      catalog.preferences = {...state}
+      catalog.lastPlayer = linked
+      catalog.alive = false
+      catalog.pendingTabs = null
+    }
   })
   desktopControls.addEventListener('change',paint)
   setInterval(maintain,400)
   return {deck,paint,automatic,dock,bring,keepIDs,status,catalog,collectionsChanged,
     detached: () => !!linked,
     detach: preset => spawn(true,null,false,false,preset),
-    create,manager,pinned,pinQueue,activate,snapshot,peers,activeHost:()=>linked,choose,describe,
+    showController,restoreController,create,manager,pinned,pinQueue,activate,snapshot,peers,activeHost:()=>linked,choose,describe,
   }
 }

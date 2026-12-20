@@ -111,6 +111,11 @@ function targetFor(target, destination) {
     const picker = dialog.querySelector('[data-add-to-selection],.playlistFolders')
     return {dest:picker ? destination(picker.dataset.addToSelection === 'library' ? 'library' : 'lists') : null, picker}
   }
+  const queueTab = target.closest?.('[data-queue-view],[data-group]')
+  if (queueTab) {
+    const index = Number(queueTab.dataset.queueView ?? queueTab.dataset.group)
+    return {dest:destination('queue',undefined,index),highlight:queueTab}
+  }
   const row = target.closest?.('[data-list]')
   const tab = target.closest?.('[role="tab"]')
   const pane = target.closest?.('#workspace,[role="tabpanel"]')

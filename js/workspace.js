@@ -13,7 +13,6 @@ export function workspace(state, deck, save, windows) {
   const offsets = new Map()
 
   const timeline = $('#timeline')
-  const desk = $('#desk')
   const paneBar = $('.paneBar')
   const header = $('#bar')
   const desktop = matchMedia('(hover: hover) and (pointer: fine)')
@@ -24,7 +23,6 @@ export function workspace(state, deck, save, windows) {
   // a previous page offset on launch, including after a rotation or upgrade.
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
   blank.setAttribute('data-controls', '')
-  let revealTimeline = false
 
   function resize() {
     // App fullscreen still includes the tabs. Only stage fullscreen and
@@ -41,7 +39,7 @@ export function workspace(state, deck, save, windows) {
     const height = viewport && viewport.scale === 1 && viewport.height > 265
       ? Math.floor(Math.min(innerHeight, viewport.height)) : innerHeight
     const available = height - header.offsetHeight - parseFloat(getComputedStyle(player.parentElement).paddingTop)
-    const budget = available - $('#sharedTools').offsetHeight - paneBar.offsetHeight
+    const budget = available - paneBar.offsetHeight
     // Separate title and transport bars can occupy the entire picture in
     // landscape. Temporarily overlay them and restore the preference on return.
     const bars = !!state.bars && (focused || !pinned || budget >= (detached ? 400 : 338))
@@ -58,23 +56,15 @@ export function workspace(state, deck, save, windows) {
     if (state.playerSize === 'balanced') picture = Math.min(fullWidth, picture)
     if (state.playerSize === 'compact') picture = Math.min(Math.round(fullWidth * .74), picture)
     const reserve = clamp(Math.floor(budget * .42), 96, 184)
-    const strip = timeline.offsetHeight
-    // Keep all four tabs and the shared step buttons visible even with the
-    // waveform open. Only the optional strip moves, never the media element.
-    const inList = pinned && !timeline.hidden && budget - strip < (detached ? 280 + barSpace : minimum + reserve)
-    if (inList && timeline.parentNode !== workspace) workspace.prepend(timeline)
-    else if (!inList && timeline.parentNode !== desk) desk.append(timeline)
-    if (inList && revealTimeline) workspace.scrollTop = 0
-    revealTimeline = false
     if (detached) {
       player.classList.remove('short-player','short-list')
       return
     }
-    const limit = budget - (inList ? 0 : strip) - reserve
+    const limit = budget - reserve
     const stageHeight = Math.max(minimum, Math.min(picture + barSpace, pinned ? limit : Infinity))
     player.style.setProperty('--stage-height', stageHeight + 'px')
     player.classList.toggle('short-player', pinned && stageHeight < 156)
-    player.classList.toggle('short-list', pinned && budget - stageHeight - (inList ? 0 : strip) < 200)
+    player.classList.toggle('short-list', pinned && budget - stageHeight < 200)
   }
 
   function updatePin(detached, pinned) {
@@ -122,7 +112,6 @@ export function workspace(state, deck, save, windows) {
   new MutationObserver(() => {
     if (rangeHidden === range.hidden) return
     rangeHidden = range.hidden
-    if (!rangeHidden) revealTimeline = true
     schedule()
   }).observe(range, {attributes:true, attributeFilter:['hidden']})
   document.addEventListener('fullscreenchange', schedule)
@@ -284,7 +273,7 @@ export function workspace(state, deck, save, windows) {
   }
   btn('film').addEventListener('timelinechange', () => {
     state.filmOpen = btn('film').getAttribute('aria-expanded') === 'true'
-    revealTimeline = state.filmOpen
+    if(state.filmOpen) deck.advanced(true)
     schedule()
     save()
   })

@@ -91,7 +91,7 @@ function playerOptions() {
   }
 }
 
-const childURL = /^queuevid:\/\/player\/#qv-player-[a-f0-9]{32}$/
+const childURL = /^queuevid:\/\/player\/#qv-(?:player|tabs)-[a-f0-9]{32}$/
 
 function configurePlayer(window, page) {
   const view = window.webContents

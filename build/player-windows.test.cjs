@@ -103,6 +103,16 @@ test('sandboxed, resizable Queuevid players can open other players but cannot na
   }
 })
 
+test('a surviving player can open a replacement tabs window and another player', async () => {
+  const {root} = await launch()
+  const player = root.spawn(playerURL('a'))
+  root.destroy()
+  const tabs = player.spawn(playerURL('b').replace('#qv-player-', '#qv-tabs-'))
+  const extra = tabs.spawn(playerURL('c'))
+  assert.ok(extra && tabs)
+  assert.equal(player.webContents.windowOpen({url:playerURL('b').replace('#qv-player-', '#qv-tabs-')+'x'}).action,'deny')
+})
+
 test('players independently hold background playback and can outlive their opener', async () => {
   const {app, root, awake, powerMonitor} = await launch()
   const first = root.spawn(playerURL('a'))

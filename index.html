@@ -3751,18 +3751,31 @@ body:has(#player.pinned:not(.focus)) {
 .levelGauge i { position:absolute; inset:auto 0 0; height:var(--fill); border-radius:inherit; background:rgb(166 166 166 / .62) }
 .levelGauge span { position:absolute; bottom:calc(100% + 4px); font-size:clamp(10px,1.3vw,13px); text-shadow:0 1px 3px black; white-space:nowrap }
 #volumeGauge span {right:0}
-#pictureTransport { position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%); display:flex; align-items:center; gap:clamp(8px,2vw,24px); pointer-events:none; visibility:hidden }
-#stage.hasMedia:not(.sleep):not(.resumeTap):has(#jumps[hidden]) #pictureTransport { visibility:visible }
-#pictureTransport button {pointer-events:auto; width:clamp(38px,5vw,60px); height:clamp(38px,5vw,60px); background:#171719ab; border:1px solid #ffffff45; border-radius:50%; color:white }
-#pictureTransport button[data-act=play] {width:clamp(46px,6vw,74px);height:clamp(46px,6vw,74px)}
-#pictureTransport svg {width:46%;height:46%;fill:currentColor}
-#stage:has(#blank:not([hidden])) :is(#pictureTransport,#playerMeters){display:none}
 #browse[data-mode=review] [data-act=libraryMedia] {display:none}
 @media(max-width:640px){#browse .head [data-act=libraryMedia]{font-size:0;gap:0}}
 #player #transport #volume {display:none}
-#pictureTransport button {width:calc(var(--transport-size,64px)*.8);height:calc(var(--transport-size,64px)*.8)}
-#pictureTransport button[data-act=play] {width:var(--transport-size,64px);height:var(--transport-size,64px)}
 #zoomReadout {color:#eee;font-size:12px;text-shadow:0 1px 3px black}
+#advancedPanel { position:absolute; bottom:0; left:0; right:0; background:#17191e; z-index:8; max-height:50%;overflow:auto }
+#player #advancedPanel #sharedTools {display:flex!important; padding:4px;overflow:auto}
+#player #advancedPanel .tools {display:flex;flex:none;flex-wrap:nowrap;justify-content:start}
+#player.focus #advancedPanel #timeline:not([hidden]) {display:block}
+#stage:not(.bars):has(#advancedPanel:not([hidden])) #bottomOverlay {bottom:var(--advanced-height,40px)}
+#stage:not(.bars):has(#advancedPanel:not([hidden])) #surface {height:calc(100% - var(--advanced-height,40px))}
+#stage.bars #advancedPanel {position:relative;flex:none}
+.paneBar {flex-wrap:wrap;height:auto;min-height:44px}
+.paneBar #posterControls {margin-inline-start:auto;flex:0 1 auto; width:auto}
+#player.focus .paneBar {display:none}
+#queueViews {display:flex;gap:4px;overflow:auto;padding:5px 8px}
+#queueViews button {white-space:nowrap}
+#queueViews [aria-pressed=true] {background:#373239;color:#fff}
+.queueGroup {padding:5px}
+.groupTitle {font-weight:650}
+.groupMedia {display:flex;width:100%;gap:8px;align-items:center;text-align:left}
+.groupMedia small {margin-inline-start:auto}
+.groupMedia img {width:48px;height:28px;object-fit:cover}
+.groupMedia.current {background:#ff624c22;box-shadow:inset 3px 0 var(--bright)}
+.groupMedia.otherPlayer {box-shadow:inset 3px 0 #5ebbb8}
+@media(max-width:680px){.paneBar #posterControls{order:2;flex-basis:100%;justify-content:flex-end}.paneBar #posterControls button {min-height:26px}.paneBar{gap:0}#transport [data-act=advanced]{font-size:0}}
 
 /* Keep the list and tabs visible and interactive throughout an external drag. */
 #drop {
@@ -3821,7 +3834,7 @@ body:has(#player.pinned:not(.focus)) {
               <i data-icon="monitor"></i><strong class="ellipsis" id="remoteName">Player window</strong>
               <time id="remoteClock"></time>
             </button>
-            <input type="range" id="remoteSeek" min="0" max="0" step="any" aria-label="Seek active player"><button id="playersButton" data-act="players">Players</button><button data-act="snap" data-icon="arrow-down" title="Snap player above tabs"><span>Dock player</span></button>
+            <input type="range" id="remoteSeek" min="0" max="0" step="any" aria-label="Seek active player"><button data-act="advanced" data-icon="settings-2" aria-expanded="false" title="Advanced player controls">Advanced</button><button id="playersButton" data-act="players">Players</button><button data-act="snap" data-icon="arrow-down" title="Snap player above tabs"><span>Dock player</span></button>
           </div>
           <section id="stage" aria-label="Media player">
             <div id="ambience" aria-hidden="true"></div>
@@ -3838,17 +3851,13 @@ body:has(#player.pinned:not(.focus)) {
                 <button data-act="appFull" data-icon="maximize" title="Hide browser bars" hidden></button>
                 <button data-act="settings" data-icon="settings" title="Settings"></button>
                 <button data-window-action data-act="snap" data-icon="arrow-down" title="Snap player above tabs" hidden></button>
+                <button data-act="advanced" data-icon="settings-2" aria-expanded="false" title="Advanced player controls">Advanced</button>
                 <button data-act="showTabs" data-icon="panel-right" title="Show controls and tabs"></button>
               </div>
               <div id="jumps" hidden data-controls></div>
               <div id="playerMeters" aria-hidden="true">
                 <div class="levelGauge" id="brightnessGauge"><span>Brightness <b>100%</b></span><i></i></div>
                 <div class="levelGauge" id="volumeGauge"><span>Volume <b>80%</b></span><i></i></div>
-              </div>
-              <div id="pictureTransport" role="group" aria-label="Playback">
-                <button data-act="prev" data-icon="skip-back" title="Restart or play previous file"></button>
-                <button data-act="play" data-icon="play" title="Play"></button>
-                <button data-act="next" data-icon="skip-forward" title="Play next file"></button>
               </div>
               <div id="feedback" hidden></div>
             </div>
@@ -3886,8 +3895,7 @@ body:has(#player.pinned:not(.focus)) {
                 <div class="grow"></div>
                 <button data-act="mute" data-icon="volume-2" title="Mute (M)"></button>
                 <input type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume" id="volume" />
-                <button data-act="speed" title="Playback speed">1×</button>
-                <button data-act="mixer" data-icon="sliders-vertical" title="EQ and channel mixer"></button>
+                <button data-act="advanced" data-icon="settings-2" aria-expanded="false" title="Advanced player controls">Advanced</button>
               <button data-window-action data-act="detach" data-icon="arrow-up" title="Pop out player" hidden></button>
               <button data-window-action data-act="newPlayer" data-icon="plus" title="New player window" hidden></button>
                 <button data-window-action data-act="snap" data-icon="arrow-down" title="Snap player above tabs" hidden></button>
@@ -3895,7 +3903,7 @@ body:has(#player.pinned:not(.focus)) {
                 <button data-act="full" data-icon="maximize" title="Fullscreen (F)"></button>
               </div>
             </div>
-          </section>
+          <div id="advancedPanel" hidden>
           <section id="sharedTools" aria-label="Playback and thumbnail controls">
             <div class="flex tools" role="group" aria-label="Video controls">
               <button
@@ -3918,15 +3926,11 @@ body:has(#player.pinned:not(.focus)) {
               <button data-act="markIn" title="Mark in (I)"><b>[</b> In</button>
               <button data-act="markOut" title="Mark out (O)">Out <b>]</b></button>
               <button data-act="ab" title="Loop selection (L)">A–B</button>
+                <button data-act="speed" title="Playback speed">1×</button>
+                <button data-act="mixer" data-icon="sliders-vertical" title="EQ and channel mixer"></button>
+              <button data-act="shuffle" data-icon="shuffle" title="Shuffle upcoming queue entries">Shuffle</button>
+              <button data-act="repeat" data-icon="repeat" title="Repeat mode"><span>Repeat off</span></button>
               <button data-act="clip" data-icon="scissors" class="soft">Clip</button>
-            </div>
-            <div id="posterControls" role="group" aria-label="Thumbnail controls">
-              <button data-act="previews" title="Thumbnail preview settings" aria-label="Thumbnail preview settings">
-                <i data-icon="image"></i><span>Previews</span><strong id="previewSummary">3 s</strong><i data-icon="chevron-down"></i>
-              </button>
-              <button data-act="posterBack" data-icon="chevron-left" title="Previous thumbnail"></button>
-              <button data-act="posterToggle" title="Pause thumbnail previews" aria-label="Pause thumbnail previews"></button>
-              <button data-act="posterNext" data-icon="chevron-right" title="Next thumbnail"></button>
             </div>
           </section>
           <section id="timeline" hidden>
@@ -3939,6 +3943,8 @@ body:has(#player.pinned:not(.focus)) {
             </div>
             <div id="rangeInfo" class="flex" hidden></div>
           </section>
+          </div>
+          </section>
         </div>
         <div class="paneBar">
           <nav role="tablist" aria-label="Media lists">
@@ -3947,11 +3953,21 @@ body:has(#player.pinned:not(.focus)) {
             <button id="libraryTab" data-act="library" data-icon="library" role="tab" aria-controls="browse" aria-selected="false" tabindex="-1">Library</button>
             <button id="reviewTab" data-act="review" data-icon="list-checks" role="tab" aria-controls="browse" aria-selected="false" tabindex="-1">Review</button>
           </nav>
+            <div id="posterControls" role="group" aria-label="Thumbnail controls">
+              <button data-act="previews" title="Thumbnail preview settings" aria-label="Thumbnail preview settings">
+                <i data-icon="image"></i><span>Previews</span><strong id="previewSummary">3 s</strong><i data-icon="chevron-down"></i>
+              </button>
+              <button data-act="posterBack" data-icon="chevron-left" title="Previous thumbnail"></button>
+              <button data-act="posterToggle" title="Pause thumbnail previews" aria-label="Pause thumbnail previews"></button>
+              <button data-act="posterNext" data-icon="chevron-right" title="Next thumbnail"></button>
+            </div>
+
           <div class="grow"></div>
           <button data-act="pin" data-icon="pin" title="Pin player while browsing" aria-pressed="true"></button>
         </div>
         <div id="workspace">
         <section id="side" role="tabpanel" aria-labelledby="queueTab">
+          <nav id="queueViews" aria-label="Player queues"></nav>
           <div class="flex queueTools">
             <div id="sidebottom"></div>
             <button data-act="queueMenu" data-icon="ellipsis" title="Queue options"></button>
@@ -25119,15 +25135,15 @@ function save(items2, session2, owner, originals = []) {
     for (const m of originals) copies.put(m.file, m.id);
   });
 }
-function saveCollections(items2, { playlists, pathFolders }, owner) {
+function saveCollections(items2, { playlists, pathFolders }, owner, liveIDs = [], checkpoint) {
   const records = recordsFor(items2);
   return transaction(["state", "copies"], "readwrite", (state2, copies) => {
     let saved = false;
     const read2 = state2.get("current");
     read2.onsuccess = () => {
       if (read2.result?.owner !== owner) return;
-      const session2 = { ...read2.result.session, playlists, pathFolders };
-      const keep2 = new Set(session2.savedSession?.queue);
+      const session2 = { ...read2.result.session, ...checkpoint, playlists, pathFolders };
+      const keep2 = /* @__PURE__ */ new Set([...session2.savedSession?.queue || [], ...liveIDs]);
       for (const library2 of session2.libraryShelf || []) for (const id2 of library2.ids) keep2.add(id2);
       for (const player2 of session2.closedPlayers || []) for (const id2 of player2.queue) keep2.add(id2);
       for (const list2 of playlists) for (const id2 of list2.ids) keep2.add(id2);
@@ -27691,10 +27707,20 @@ var windowTag = /^#qv-player-([a-f0-9]{32})$/;
 var fileView = location.protocol === "file:" || location.href === "about:blank";
 var staticDocument = location.protocol === "queuevid:" ? "" : "<!doctype html>" + document.documentElement.outerHTML;
 var childID = window.queuevidFileChild || windowTag.exec(location.hash)?.[1];
-var playerInstance = !!childID;
+var playerHost = claimPlayer();
+var playerInstance = !!playerHost;
 var desktopControls = matchMedia("(hover: hover) and (pointer: fine)");
 var canPop = () => desktopControls.matches || location.protocol === "queuevid:" || playerInstance;
-function takePlayer() {
+function takeTabs() {
+  const id2 = window.queuevidTabsID || /^#qv-tabs-([a-f0-9]{32})$/.exec(location.hash)?.[1];
+  try {
+    return id2 && window.opener?.takeQueuevidTabs?.(id2, window);
+  } catch {
+    return null;
+  }
+}
+var takePlayer = () => playerHost;
+function claimPlayer() {
   if (!childID) return null;
   try {
     return window.opener?.takeQueuevidPlayer?.(childID, window) || null;
@@ -27733,6 +27759,7 @@ function playerWindows(local3, state2, callbacks) {
   const peers = () => [...catalog.peers].filter((h) => h.alive && !h.view.closed);
   function activate(host2, raise = false) {
     if (!host2?.alive || host2.view.closed) return;
+    catalog.lastPlayer = host2;
     if (linked !== host2) {
       linked = host2;
       host2.used = performance.now();
@@ -27825,6 +27852,91 @@ function playerWindows(local3, state2, callbacks) {
     }
     return false;
   }
+  function leave(host2) {
+    if (!host2.alive) return;
+    const remaining = peers().filter((h) => h !== host2).sort((a, b2) => b2.used - a.used);
+    if (linked === host2 && remaining.length) activate(remaining[0]);
+    else if (linked === host2) dock("scroll", false);
+    if (state2.rememberSession && host2.childState?.queue.length) {
+      state2.closedPlayers = [snapshot(host2), ...state2.closedPlayers || []].slice(0, 12);
+    }
+    host2.alive = false;
+    opened.delete(host2);
+    catalog.peers.delete(host2);
+    callbacks.save();
+  }
+  function bindController(host2) {
+    host2.owner = window;
+    host2.state = state2;
+    host2.notify = () => {
+      if (host2.alive) {
+        host2.lastItem = host2.player?.active();
+        callbacks.save();
+        status2();
+      }
+    };
+    host2.refresh = () => {
+      if (host2.alive) callbacks.changed();
+    };
+    host2.activate = () => activate(host2);
+    host2.leave = () => leave(host2);
+    host2.lists = () => {
+      activate(host2);
+      local3.focus(false);
+      window.focus();
+    };
+    host2.snap = () => {
+      activate(host2);
+      dock();
+    };
+  }
+  function restoreController(preferred) {
+    for (const host2 of peers()) {
+      bindController(host2);
+      opened.add(host2);
+    }
+    catalog.owner = window;
+    catalog.alive = true;
+    catalog.save = callbacks.save;
+    catalog.create = create;
+    catalog.pendingTabs = null;
+    const active2 = peers().includes(preferred) ? preferred : peers()[0];
+    if (active2) activate(active2);
+    else {
+      local3.focus(false);
+      paint();
+    }
+  }
+  function showController(self2, snap = false) {
+    if (catalog.alive && !catalog.owner.closed) {
+      if (snap) self2.snap();
+      else self2.lists();
+      return;
+    }
+    const pending4 = catalog.pendingTabs;
+    if (pending4 && !pending4.closed) {
+      pending4.focus();
+      return;
+    }
+    const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, "0")).join("");
+    const url = new URL(location.href);
+    url.hash = "qv-tabs-" + token;
+    const inline = fileView || !navigator.onLine && !!staticDocument;
+    const view3 = window.open(inline ? "about:blank" : url.href, "_blank", "popup=yes,resizable=yes,width=960,height=680");
+    if (!view3) return toast("Allow pop-ups for Queuevid to open the tabs window.");
+    catalog.pendingTabs = view3;
+    window.takeQueuevidTabs = (id2, caller) => {
+      if (id2 !== token || caller !== view3 || view3.closed || catalog.pendingTabs !== view3) return null;
+      delete window.takeQueuevidTabs;
+      return { catalog, items: callbacks.items(), state: catalog.preferences || state2, preferred: self2, snap };
+    };
+    if (inline) {
+      view3.document.open();
+      view3.queuevidTabsID = token;
+      view3.document.write(staticDocument);
+      view3.document.close();
+    }
+  }
   window.takeQueuevidPlayer = (id2, view3) => {
     const entry = pending3.get(id2);
     if (!entry || entry.view !== view3 || view3.closed) return null;
@@ -27857,7 +27969,8 @@ function playerWindows(local3, state2, callbacks) {
         opened.add(host2);
         catalog.peers.add(host2);
         if (!main) {
-          activate(host2);
+          if (!playerInstance) activate(host2);
+          else if (catalog.alive) catalog.adopt(host2);
           return;
         }
         const item = local3.active();
@@ -27876,33 +27989,10 @@ function playerWindows(local3, state2, callbacks) {
         paint();
         callbacks.changed();
         return { item, time, play, level, speed, muted, picture };
-      },
-      leave() {
-        if (!host2.alive) return;
-        const remaining = peers().filter((h) => h !== host2).sort((a, b2) => b2.used - a.used);
-        if (linked === host2 && remaining.length) activate(remaining[0]);
-        else if (linked === host2) dock("scroll", false);
-        if (state2.rememberSession && host2.childState?.queue.length) {
-          state2.closedPlayers = [snapshot(host2), ...state2.closedPlayers || []].slice(0, 12);
-        }
-        host2.alive = false;
-        opened.delete(host2);
-        catalog.peers.delete(host2);
-        callbacks.save();
-      },
-      lists() {
-        activate(host2);
-        local3.focus(false);
-        window.focus();
-      },
-      snap() {
-        activate(host2);
-        dock();
-      },
-      refresh() {
-        if (host2.alive) callbacks.changed();
       }
     };
+    if (!playerInstance) bindController(host2);
+    else if (catalog.alive && catalog.adopt) catalog.adopt(host2);
     return host2;
   };
   function spawn(main, item = null, play = false, quiet = false, preset = null) {
@@ -27955,7 +28045,11 @@ function playerWindows(local3, state2, callbacks) {
   }
   function maintain() {
     for (const host2 of opened) {
-      if (host2.view.closed) host2.leave();
+      if (host2.view.closed) {
+        if (!playerInstance && host2.alive) leave(host2);
+        opened.delete(host2);
+        catalog.peers.delete(host2);
+      }
     }
     const allowDock = peers().length <= 1;
     for (const el2 of document.querySelectorAll("[data-act=snap]")) {
@@ -28095,7 +28189,16 @@ function playerWindows(local3, state2, callbacks) {
     }
     return spawn(false, item, false, false, preset);
   }
-  if (!playerInstance) catalog.create = create;
+  if (!playerInstance) {
+    catalog.create = create;
+    catalog.adopt = (host2) => {
+      bindController(host2);
+      if (host2.player) {
+        opened.add(host2);
+        activate(host2);
+      }
+    };
+  }
   function keepIDs(set) {
     for (const host2 of catalog.peers) {
       if (!host2.alive) continue;
@@ -28106,8 +28209,12 @@ function playerWindows(local3, state2, callbacks) {
   window.addEventListener("pagehide", (e) => {
     if (e.persisted) return;
     catalog.views.delete(callbacks.renderCollections);
-    if (catalog.owner === window) catalog.alive = false;
-    for (const host2 of opened) host2.alive = false;
+    if (catalog.owner === window) {
+      catalog.preferences = { ...state2 };
+      catalog.lastPlayer = linked;
+      catalog.alive = false;
+      catalog.pendingTabs = null;
+    }
   });
   desktopControls.addEventListener("change", paint);
   setInterval(maintain, 400);
@@ -28123,6 +28230,8 @@ function playerWindows(local3, state2, callbacks) {
     collectionsChanged,
     detached: () => !!linked,
     detach: (preset) => spawn(true, null, false, false, preset),
+    showController,
+    restoreController,
     create,
     manager,
     pinned,
@@ -28241,6 +28350,11 @@ function targetFor(target, destination) {
   if (dialog) {
     const picker2 = dialog.querySelector("[data-add-to-selection],.playlistFolders");
     return { dest: picker2 ? destination(picker2.dataset.addToSelection === "library" ? "library" : "lists") : null, picker: picker2 };
+  }
+  const queueTab = target.closest?.("[data-queue-view],[data-group]");
+  if (queueTab) {
+    const index2 = Number(queueTab.dataset.queueView ?? queueTab.dataset.group);
+    return { dest: destination("queue", void 0, index2), highlight: queueTab };
   }
   const row = target.closest?.("[data-list]");
   const tab = target.closest?.('[role="tab"]');
@@ -28365,7 +28479,7 @@ function configureDrops({ destination, prepare, receive }) {
 }
 
 // js/version.js
-var version = "2026.12.21.5";
+var version = "2026.12.21.6";
 
 // js/web-update.js
 var webOrigin = /^https?:$/.test(location.protocol);
@@ -29653,7 +29767,7 @@ function gestures(surface, video, actions) {
     };
   }
   surface.addEventListener("pointerdown", (event) => {
-    const transportButton = event.target.closest("#pictureTransport button");
+    const transportButton = event.target.closest("#jumps button");
     if (event.button !== 0 || event.target.closest(controls) && !transportButton || pointers.size >= 2) return;
     if (!transportButton) surface.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, event);
@@ -29745,12 +29859,12 @@ function gestures(surface, video, actions) {
     surface.addEventListener(event, finish);
   }
   surface.addEventListener("touchend", (event) => {
-    if (event.cancelable && (!event.target.closest(controls) || event.target.closest("#pictureTransport button"))) event.preventDefault();
+    if (event.cancelable && (!event.target.closest(controls) || event.target.closest("#jumps button"))) event.preventDefault();
   }, { passive: false });
   surface.addEventListener(
     "wheel",
     (event) => {
-      if (event.target.closest(controls) && !event.target.closest("#pictureTransport") || !event.deltaY) return;
+      if (event.target.closest(controls) && !event.target.closest("#jumps") || !event.deltaY) return;
       event.preventDefault();
       actions.wake();
       zoom(event.deltaY > 0 ? -0.25 : 0.25, centre(event));
@@ -29862,11 +29976,6 @@ function tapOverlay(jumps) {
   let label = "Play", longest = 0;
   function fit() {
     const result = $("#modal[open] #tap-result");
-    const centreButton = $("#pictureTransport [data-act=play]");
-    centreButton.hidden = !prefs.centre;
-    const bounds = surface.getBoundingClientRect();
-    const buttonSize = Math.min(bounds.width / 5, bounds.height * 0.34, Math.max(prefs.minimum, Math.min(bounds.width, bounds.height) * prefs.ratio / 100));
-    surface.style.setProperty("--transport-size", buttonSize + "px");
     if (jumps.hidden && !result) return;
     const { width, height, top: y } = surface.getBoundingClientRect();
     if (!width || !height) return;
@@ -31134,6 +31243,8 @@ async function streamFile({ video, file, track, position, signal, attach, failed
 // js/player.js
 function player(actions) {
   const stage = $("#stage"), video = $("#video"), jumps = $("#jumps"), blank = $("#blank");
+  const advancedPanel = $("#advancedPanel");
+  new ResizeObserver(() => stage.style.setProperty("--advanced-height", advancedPanel.offsetHeight + "px")).observe(advancedPanel);
   const taps = tapOverlay(jumps);
   const audio = createAudio(video);
   const background = audioHandoff(video, audio);
@@ -31212,22 +31323,14 @@ function player(actions) {
   function tapScreen() {
     if (!item || !blank.hidden) return;
     actions.screen.onPlayerTap();
-    if (!playing() || actions.playerInstance) {
-      if (playing()) {
-        stage.classList.remove("resumeTap");
-        pause();
-      } else {
-        stage.classList.add("resumeTap");
-        play();
-        stage.classList.add("sleep");
-      }
+    if (!playing()) {
+      stage.classList.add("resumeTap");
+      jumps.hidden = true;
+      play();
+      stage.classList.add("sleep");
       return;
     }
-    if (!taps.centre) {
-      if (playing()) pause();
-      else if (actions.startPlayer()) return;
-      else play();
-    }
+    if (!taps.centre) pause();
     if (!jumps.hidden) return hideJumps();
     wake();
     taps.show();
@@ -31243,10 +31346,6 @@ function player(actions) {
     play2.setAttribute("aria-label", label);
     play2.classList.toggle("playing", playing());
     play2.innerHTML = icon(label.toLowerCase());
-    const centre = $("#pictureTransport [data-act=play]");
-    centre.innerHTML = icon(label.toLowerCase());
-    centre.title = label;
-    centre.setAttribute("aria-label", label);
     taps.setPlayback(label);
     btn("undo").disabled = !history2.length;
     btn("ab").classList.toggle("on", loop);
@@ -31287,7 +31386,7 @@ function player(actions) {
   $("#volume").oninput = (e) => volume(+e.target.value);
   video.onvolumechange = volumeUI;
   function focus(force = !$("#player").classList.contains("focus")) {
-    if (actions.playerInstance && actions.hasHost()) force = true;
+    if (actions.playerInstance) force = true;
     if (!force && document.fullscreenElement === stage) document.exitFullscreen().catch(() => {
     });
     $("#player").classList.toggle("focus", force);
@@ -32003,8 +32102,14 @@ function player(actions) {
   };
   stage.addEventListener("pointerdown", showSeek);
   stage.addEventListener("pointermove", (e) => {
-    if (e.pointerType === "mouse") showSeek();
-    else wake();
+    if (e.pointerType === "mouse") {
+      showSeek();
+      if (!e.buttons && item && blank.hidden && e.target.closest("#surface")) {
+        if (jumps.hidden) taps.show();
+        clearTimeout(tapTimer);
+        tapTimer = setTimeout(hideJumps, 2650);
+      }
+    } else wake();
   });
   stage.addEventListener("pointerenter", (e) => {
     if (e.pointerType === "mouse") showSeek();
@@ -32024,11 +32129,23 @@ function player(actions) {
       tapTimer = setTimeout(hideJumps, 2800);
     } else hideJumps();
   };
+  function advanced(open = advancedPanel.hidden) {
+    advancedPanel.hidden = !open;
+    for (const button2 of document.querySelectorAll("[data-act=advanced]")) {
+      button2.setAttribute("aria-expanded", String(open));
+    }
+    wake();
+  }
   volumeUI();
   return {
     video,
-    pictureView: touch.snapshot,
-    restorePicture: touch.restore,
+    advanced,
+    pictureView: () => ({ ...touch.snapshot(), advanced: !advancedPanel.hidden, film: btn("film").getAttribute("aria-expanded") === "true" }),
+    restorePicture(view3) {
+      touch.restore(view3);
+      line.toggleFilm(!!view3.film);
+      advanced(view3.advanced);
+    },
     reloadPlayback,
     background,
     media,
@@ -32415,6 +32532,7 @@ function queue(state2, actions) {
     "Repeat queue once",
     "Repeat queue indefinitely"
   ];
+  let allQueues = true;
   let tab = "queue", selected = null, dragging = null, anchor = 0;
   const entries = () => tab === "queue" ? state2.queue : selected?.ids;
   const item = (id2) => actions.items().find((x) => x.id === id2);
@@ -32429,7 +32547,7 @@ function queue(state2, actions) {
         if (next >= 0) anchor = next;
       }
     } else {
-      if (detail.queue !== state2.queue) return;
+      if (detail.queue !== state2.queue && !(allQueues && tab === "queue")) return;
       $("#count").textContent = state2.queue.length;
       if (tab !== "queue") return;
     }
@@ -32700,19 +32818,7 @@ function queue(state2, actions) {
     }, media);
   }
   function updateItem(target) {
-    const pinned = tab === "queue" && actions.pinned();
-    const separate = pinned && pinned !== actions.activeHost();
-    bottom.parentElement.hidden = !!separate;
-    if (separate) {
-      rows.innerHTML = '<div class="pinnedQueue"><strong>' + esc(pinned.label) + " \xB7 Pinned queue</strong> <button data-follow>Follow active</button>" + pinned.childState.queue.map((id2, i17) => '<button class="option" data-pinned="' + i17 + '">' + esc(item(id2)?.title || id2) + (pinned.childState.index === i17 ? " \xB7 " + (pinned.player.playing() ? "Playing" : "Paused") : "") + "</button>").join("") + "</div>";
-      rows.querySelector("[data-follow]").onclick = actions.follow;
-      for (const el2 of rows.querySelectorAll("[data-pinned]")) el2.onclick = () => {
-        const i17 = +el2.dataset.pinned;
-        actions.activate(pinned, true);
-        if (i17 !== pinned.childState.index) goto(i17);
-      };
-      return;
-    }
+    if (tab === "queue" && (actions.pinned() || allQueues && actions.queuePeers().length)) return render();
     const ids = entries();
     if (!ids) return;
     const total = bottom.querySelector(".grow");
@@ -32756,6 +32862,57 @@ function queue(state2, actions) {
     btn("queueMenu").title = tab === "lists" ? "Playlist options" : "Queue options";
     btn("queueMenu").setAttribute("aria-label", btn("queueMenu").title);
     $("#count").textContent = state2.queue.length;
+    const repeatButton = btn("repeat");
+    repeatButton.querySelector("span").textContent = names2[state2.repeat];
+    repeatButton.classList.toggle("on", !!state2.repeat);
+    repeatButton.title = names2[state2.repeat];
+    btn("shuffle").disabled = state2.queue.length - (actions.current() ? state2.index + 1 : 0) < 2;
+    const peers = actions.queuePeers();
+    const nav = $("#queueViews");
+    nav.hidden = tab !== "queue";
+    if (!nav.hidden) {
+      const pinned2 = actions.pinned();
+      const combined = allQueues && !pinned2;
+      const activeHost = actions.activeHost();
+      const button2 = (index2, label, on2) => '<button aria-pressed="' + on2 + '" data-queue-view="' + index2 + '">' + esc(label) + "</button>";
+      const markup = button2(-1, "All players", combined) + (peers.length ? peers.map((h, i17) => button2(i17, h.label, !combined && (pinned2 || activeHost) === h)).join("") : button2(0, state2.playerName || "Player 1", !combined));
+      if (nav.innerHTML !== markup) nav.innerHTML = markup;
+      nav.onclick = (e) => {
+        const choice = e.target.closest("[data-queue-view]");
+        if (!choice) return;
+        allQueues = +choice.dataset.queueView === -1;
+        if (pinned2) actions.follow();
+        const h = peers[+choice.dataset.queueView];
+        if (h) actions.activate(h);
+        render();
+      };
+      if (combined && peers.length) {
+        $("#count").textContent = peers.reduce((n, h) => n + h.childState.queue.length, 0);
+        bottom.parentElement.hidden = false;
+        btn("queueMenu").hidden = true;
+        bottom.innerHTML = '<button class="add" data-act="addFiles">' + icon("plus") + "Add to " + esc(activeHost?.label || "active queue") + "</button>";
+        const lookup2 = new Map(actions.items().map((m) => [m.id, m]));
+        rows.innerHTML = peers.map((h, i17) => '<section class="queueGroup"><button class="groupTitle" data-group="' + i17 + '">' + esc(h.label) + " \xB7 " + h.childState.queue.length + " files</button>" + h.childState.queue.map((id2, j2) => {
+          const m = lookup2.get(id2);
+          if (!m) return "";
+          const current = h.childState.index === j2 && h.player.active()?.id === id2;
+          const status2 = current ? h.player.playing() ? "Playing" : "Paused" : fmt(m.duration);
+          const poster2 = m.poster || m.thumbs?.[0]?.url;
+          return '<button class="groupMedia ' + (current ? h === activeHost ? "current" : "otherPlayer" : "") + '" data-group="' + i17 + '" data-entry="' + j2 + '">' + (poster2 ? '<img alt="" src="' + esc(poster2) + '">' : icon("film")) + "<span>" + esc(m.title) + "</span><small>" + status2 + "</small></button>";
+        }).join("") + "</section>").join("");
+        rows.querySelectorAll("[data-group]").forEach((b2) => b2.onclick = () => {
+          const h = peers[+b2.dataset.group];
+          if (!h?.alive) return;
+          const index2 = b2.dataset.entry;
+          allQueues = index2 !== void 0;
+          actions.activate(h);
+          if (index2 === void 0) render();
+          else if (h.childState.index === +index2 && h.player.active()) h.view.focus();
+          else goto(+index2);
+        });
+        return;
+      }
+    }
     const pinned = tab === "queue" && actions.pinned();
     const separate = pinned && pinned !== actions.activeHost();
     bottom.parentElement.hidden = !!separate;
@@ -32791,7 +32948,7 @@ function queue(state2, actions) {
       const pos = Number(image.closest("[data-pos]").dataset.pos);
       actions.thumbnails.watch(image, lookup.get(ids[pos]));
     }
-    bottom.innerHTML = selected ? '<button class="add" data-act="playlistMedia">' + icon("plus") + 'Add media</button><button data-act="playList" title="Play from selected" aria-label="Play from selected">' + icon("play") + '<span>Play from selected</span></button><button data-act="appendList" title="Add all to queue" aria-label="Add all to queue">' + icon("list-end") + "<span>Add all to queue</span></button>" : '<button class="add" data-act="addFiles">' + icon("plus") + 'Add to queue</button><div class="flex"><span class="grow">' + ids.length + " " + (ids.length === 1 ? "file" : "files") + " &nbsp;\xB7&nbsp; " + fmt(total) + '</span><button data-act="newList" title="Save queue as playlist">' + icon("list-plus") + '</button><button data-act="shuffle" title="Shuffle queue">' + icon("shuffle") + '</button><button class="' + (state2.repeat ? "on" : "") + '" data-act="repeat" title="' + names2[state2.repeat] + '">' + icon(state2.repeat === 1 || state2.repeat === 3 ? "repeat-1" : "repeat") + "</button>" + (actions.endSession && (ids.length || actions.resumeCount?.()) ? '<button data-act="endSession" title="End session" aria-label="End session">' + icon("circle-x") + "<span>End session</span></button>" : "") + "</div>";
+    bottom.innerHTML = selected ? '<button class="add" data-act="playlistMedia">' + icon("plus") + 'Add media</button><button data-act="playList" title="Play from selected" aria-label="Play from selected">' + icon("play") + '<span>Play from selected</span></button><button data-act="appendList" title="Add all to queue" aria-label="Add all to queue">' + icon("list-end") + "<span>Add all to queue</span></button>" : '<button class="add" data-act="addFiles">' + icon("plus") + 'Add to queue</button><div class="flex"><span class="grow">' + ids.length + " " + (ids.length === 1 ? "file" : "files") + " &nbsp;\xB7&nbsp; " + fmt(total) + '</span><button data-act="newList" title="Save queue as playlist">' + icon("list-plus") + "</button>" + (actions.endSession && (ids.length || actions.resumeCount?.()) ? '<button data-act="endSession" title="End session" aria-label="End session">' + icon("circle-x") + "<span>End session</span></button>" : "") + "</div>";
     if (selected && !ids.length) {
       for (const button2 of bottom.querySelectorAll("[data-act=playList],[data-act=appendList]")) button2.disabled = true;
     }
@@ -32846,10 +33003,9 @@ function queue(state2, actions) {
     dragging = null;
   };
   function shuffle() {
-    for (let i17 = state2.queue.length - 1; i17 > 0; i17--) {
-      const j2 = Math.floor(Math.random() * (i17 + 1));
-      if (state2.index === i17) state2.index = j2;
-      else if (state2.index === j2) state2.index = i17;
+    const first = actions.current() ? Math.max(0, state2.index + 1) : 0;
+    for (let i17 = state2.queue.length - 1; i17 > first; i17--) {
+      const j2 = first + Math.floor(Math.random() * (i17 - first + 1));
       const swap = state2.queue[i17];
       state2.queue[i17] = state2.queue[j2];
       state2.queue[j2] = swap;
@@ -33556,7 +33712,6 @@ function workspace(state2, deck2, save3, windows2) {
   const sizes2 = { compact: 28, balanced: 43, large: 62 };
   const offsets = /* @__PURE__ */ new Map();
   const timeline2 = $("#timeline");
-  const desk = $("#desk");
   const paneBar = $(".paneBar");
   const header = $("#bar");
   const desktop4 = matchMedia("(hover: hover) and (pointer: fine)");
@@ -33564,7 +33719,6 @@ function workspace(state2, deck2, save3, windows2) {
   const blank = $("#blank");
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   blank.setAttribute("data-controls", "");
-  let revealTimeline = false;
   function resize() {
     const focused = player2.classList.contains("focus") || document.fullscreenElement === stage;
     const detached = windows2.detached();
@@ -33575,7 +33729,7 @@ function workspace(state2, deck2, save3, windows2) {
     const viewport = window.visualViewport;
     const height = viewport && viewport.scale === 1 && viewport.height > 265 ? Math.floor(Math.min(innerHeight, viewport.height)) : innerHeight;
     const available2 = height - header.offsetHeight - parseFloat(getComputedStyle(player2.parentElement).paddingTop);
-    const budget = available2 - $("#sharedTools").offsetHeight - paneBar.offsetHeight;
+    const budget = available2 - paneBar.offsetHeight;
     const bars = !!state2.bars && (focused || !pinned || budget >= (detached ? 400 : 338));
     if (stage.classList.contains("bars") !== bars) deck2.mode(bars);
     if (focused) return;
@@ -33594,21 +33748,15 @@ function workspace(state2, deck2, save3, windows2) {
     if (state2.playerSize === "balanced") picture = Math.min(fullWidth, picture);
     if (state2.playerSize === "compact") picture = Math.min(Math.round(fullWidth * 0.74), picture);
     const reserve = clamp(Math.floor(budget * 0.42), 96, 184);
-    const strip = timeline2.offsetHeight;
-    const inList = pinned && !timeline2.hidden && budget - strip < (detached ? 280 + barSpace : minimum + reserve);
-    if (inList && timeline2.parentNode !== workspace2) workspace2.prepend(timeline2);
-    else if (!inList && timeline2.parentNode !== desk) desk.append(timeline2);
-    if (inList && revealTimeline) workspace2.scrollTop = 0;
-    revealTimeline = false;
     if (detached) {
       player2.classList.remove("short-player", "short-list");
       return;
     }
-    const limit = budget - (inList ? 0 : strip) - reserve;
+    const limit = budget - reserve;
     const stageHeight = Math.max(minimum, Math.min(picture + barSpace, pinned ? limit : Infinity));
     player2.style.setProperty("--stage-height", stageHeight + "px");
     player2.classList.toggle("short-player", pinned && stageHeight < 156);
-    player2.classList.toggle("short-list", pinned && budget - stageHeight - (inList ? 0 : strip) < 200);
+    player2.classList.toggle("short-list", pinned && budget - stageHeight < 200);
   }
   function updatePin(detached, pinned) {
     const action = detached ? "snap" : confirmPop ? "pop" : pinned ? "unpin" : "pin";
@@ -33652,7 +33800,6 @@ function workspace(state2, deck2, save3, windows2) {
   new MutationObserver(() => {
     if (rangeHidden === range.hidden) return;
     rangeHidden = range.hidden;
-    if (!rangeHidden) revealTimeline = true;
     schedule();
   }).observe(range, { attributes: true, attributeFilter: ["hidden"] });
   document.addEventListener("fullscreenchange", schedule);
@@ -33827,7 +33974,7 @@ function workspace(state2, deck2, save3, windows2) {
   }
   btn("film").addEventListener("timelinechange", () => {
     state2.filmOpen = btn("film").getAttribute("aria-expanded") === "true";
-    revealTimeline = state2.filmOpen;
+    if (state2.filmOpen) deck2.advanced(true);
     schedule();
     save3();
   });
@@ -34130,8 +34277,9 @@ function previews(getActive) {
 }
 
 // js/app.js
+var recovered = takeTabs();
 var host = takePlayer();
-var hasHost = () => host?.alive && !host.owner.closed;
+var hasHost = () => host?.alive && host.catalog.alive && !host.owner.closed;
 var desktop3 = location.protocol === "queuevid:";
 var temporary = new URLSearchParams(location.search).has("temporary");
 btn("downloads").hidden = desktop3 || isLocal();
@@ -34221,9 +34369,9 @@ var localDeck = player({
   layout: showTabs,
   startPlayer: () => windows.automatic(true),
   hasHost,
-  linked: () => hasHost() && host.main,
-  parentLists: () => host.lists(),
-  dockPlayer: () => host.snap(),
+  linked: () => !!host && windows.peers().length === 1,
+  parentLists: showTabs,
+  dockPlayer: () => windows.showController(host, true),
   independent: !!host && !host.main,
   save: save2,
   screen,
@@ -34256,7 +34404,7 @@ var localDeck = player({
   repeat: () => list.repeat(btn("more"))
 });
 var windows = playerWindows(localDeck, state, {
-  catalog: host?.catalog,
+  catalog: host?.catalog || recovered?.catalog,
   renderCollections: () => {
     if (ready && browsing()) browser.render();
   },
@@ -34278,6 +34426,7 @@ var list = queue(state, {
   activeHost: windows.activeHost,
   activate: windows.activate,
   follow: () => windows.pinQueue(null),
+  queuePeers: () => playerInstance ? [] : windows.peers(),
   matches: (media) => windows.peers().filter((h) => h.player.active()?.id === media.id),
   choosePlayer: windows.choose,
   time: () => deck.media().currentTime || 0,
@@ -34404,7 +34553,21 @@ function commit(originals) {
     if (hasHost()) host.notify();
     else if (host?.catalog.alive) host.catalog.save();
     else if (host && !unavailable && !temporary) {
-      return saveCollections(items, state, host.catalog.key).catch(() => false).then((saved2) => {
+      const peers = windows.peers();
+      const activePeer = peers.includes(host.catalog.lastPlayer) ? host.catalog.lastPlayer : peers[0] || host;
+      const liveIDs2 = peers.flatMap((h) => h.childState.queue);
+      let checkpoint;
+      if (host.catalog.preferences?.rememberSession && activePeer.player) {
+        const current = windows.snapshot(activePeer);
+        const item = activePeer.player.active();
+        if (item) current.positions[item.id] = current.time;
+        checkpoint = {
+          savedSession: { queue: current.queue, index: current.index, repeat: current.repeat, stopped: !item },
+          positions: current.positions,
+          closedPlayers: peers.filter((h) => h !== activePeer).map(windows.snapshot).concat(host.catalog.preferences.closedPlayers || [])
+        };
+      }
+      return saveCollections(items, state, host.catalog.key, liveIDs2, checkpoint).catch(() => false).then((saved2) => {
         if (!saved2 && !unavailable) {
           unavailable = true;
           toast("This window no longer owns the library. Further changes stay in this window.");
@@ -34453,7 +34616,7 @@ function changed2() {
   save2();
 }
 function showTabs() {
-  if (hasHost()) return host.lists();
+  if (host) return windows.showController(host);
   if (windows.bring()) return;
   const wasFocused = $("#player").classList.contains("focus");
   if (wasFocused && active()) windows.automatic(false, true);
@@ -35149,6 +35312,10 @@ var commands = {
     if (!deck.playing() && active() && windows.automatic(true)) return;
     deck.commands.play();
   },
+  advanced: () => {
+    if (windows.bring()) deck.advanced(true);
+    else deck.advanced();
+  },
   layout: showTabs,
   showTabs,
   newPlayer: () => windows.create(),
@@ -35158,7 +35325,7 @@ var commands = {
       save2();
     }
   },
-  snap: () => hasHost() ? host.snap() : windows.dock(),
+  snap: () => host ? windows.showController(host, true) : windows.dock(),
   players: () => windows.manager(),
   archives: archivePanel,
   raisePlayer: () => windows.bring(),
@@ -35246,10 +35413,10 @@ window.addEventListener("beforeinstallprompt", (event) => {
   deferredInstall = event;
 });
 configureDrops({
-  destination(page2, index2) {
+  destination(page2, index2, playerIndex) {
     const playlist = page2 !== "lists" ? null : index2 == null ? list.selectedPlaylist() : state.playlists[index2];
     const label = playlist ? playlist.name : { queue: "Queue", library: "Library", review: "Review", lists: "Playlists" }[page2];
-    const targetPlayer = page2 === "queue" ? windows.pinned() || windows.activeHost() : null;
+    const targetPlayer = page2 === "queue" ? windows.peers()[playerIndex] || windows.pinned() || windows.activeHost() : null;
     return { page: page2, playlist, label: targetPlayer ? targetPlayer.label + " queue" : label, targetPlayer };
   },
   prepare() {
@@ -35282,7 +35449,17 @@ window.addEventListener("focus", () => {
   if (browsing()) browser.render();
 });
 window.addEventListener("pagehide", (event) => {
-  if (!event.persisted && hasHost()) host.leave();
+  if (!event.persisted && host) {
+    if (hasHost()) host.leave();
+    else {
+      const prefs2 = host.catalog.preferences;
+      if (prefs2?.rememberSession && host.childState?.queue.length && windows.peers().some((h) => h !== host)) {
+        prefs2.closedPlayers = [windows.snapshot(host), ...prefs2.closedPlayers || []].slice(0, 12);
+      }
+      host.alive = false;
+      host.catalog.peers.delete(host);
+    }
+  }
 });
 window.addEventListener("pagehide", commit);
 document.addEventListener("visibilitychange", () => {
@@ -35317,6 +35494,9 @@ async function boot() {
       enumerable: true,
       configurable: true
     });
+  } else if (recovered) {
+    items = recovered.items;
+    Object.assign(state, recovered.state, { tab: "queue" });
   } else if (playerInstance) {
     state.rememberSession = false;
     toast("This player has its own temporary queue.");
@@ -35354,11 +35534,20 @@ async function boot() {
   ready = true;
   document.documentElement.dataset.ready = "true";
   $("#startup").hidden = true;
+  if (recovered) {
+    windows.restoreController(recovered.preferred);
+    if (recovered.snap) windows.dock();
+    return;
+  }
   const handover = host?.connect(localDeck, state, { removeAt: list.removeAt, removeIds: list.removeIds, add: list.add, load: load2 });
   if (host) {
     localDeck.focus(true);
-    window.addEventListener("focus", host.activate);
-    document.addEventListener("pointerdown", host.activate, true);
+    const activate = () => {
+      host.catalog.lastPlayer = host;
+      if (hasHost()) host.activate();
+    };
+    window.addEventListener("focus", activate);
+    document.addEventListener("pointerdown", activate, true);
     if (host.preset?.name) host.label = host.preset.name;
   }
   if (handover) {

@@ -15,6 +15,8 @@ export function player(actions) {
     video = $('#video'),
     jumps = $('#jumps'),
     blank = $('#blank')
+  const advancedPanel = $('#advancedPanel')
+  new ResizeObserver(() => stage.style.setProperty('--advanced-height',advancedPanel.offsetHeight+'px')).observe(advancedPanel)
   const taps = tapOverlay(jumps)
   const audio = createAudio(video)
   const background = audioHandoff(video, audio)
@@ -107,16 +109,14 @@ export function player(actions) {
   function tapScreen() {
     if (!item || !blank.hidden) return
     actions.screen.onPlayerTap()
-    if (!playing() || actions.playerInstance) {
-      if (playing()) { stage.classList.remove('resumeTap'); pause() }
-      else { stage.classList.add('resumeTap'); play(); stage.classList.add('sleep') }
+    if (!playing()) {
+      stage.classList.add('resumeTap')
+      jumps.hidden = true
+      play()
+      stage.classList.add('sleep')
       return
     }
-    if (!taps.centre) {
-      if (playing()) pause()
-      else if (actions.startPlayer()) return
-      else play()
-    }
+    if (!taps.centre) pause()
     if (!jumps.hidden) return hideJumps()
     wake()
     taps.show()
@@ -132,10 +132,6 @@ export function player(actions) {
     play.setAttribute('aria-label', label)
     play.classList.toggle('playing', playing())
     play.innerHTML = icon(label.toLowerCase())
-    const centre = $('#pictureTransport [data-act=play]')
-    centre.innerHTML = icon(label.toLowerCase())
-    centre.title = label
-    centre.setAttribute('aria-label', label)
     taps.setPlayback(label)
     btn('undo').disabled = !history.length
     btn('ab').classList.toggle('on', loop)
@@ -176,7 +172,7 @@ export function player(actions) {
   $('#volume').oninput = (e) => volume(+e.target.value)
   video.onvolumechange = volumeUI
   function focus(force = !$('#player').classList.contains('focus')) {
-    if (actions.playerInstance && actions.hasHost()) force = true
+    if (actions.playerInstance) force = true
     if (!force && document.fullscreenElement === stage) document.exitFullscreen().catch(() => {})
     $('#player').classList.toggle('focus', force)
     if (force) {
@@ -908,7 +904,14 @@ export function player(actions) {
   const showSeek = () => { stage.classList.remove('resumeTap'); stage.classList.add('showSeek'); wake() }
   stage.addEventListener('pointerdown', showSeek)
   stage.addEventListener('pointermove', e => {
-    if (e.pointerType === 'mouse') showSeek()
+    if (e.pointerType === 'mouse') {
+      showSeek()
+      if (!e.buttons && item && blank.hidden && e.target.closest('#surface')) {
+        if(jumps.hidden) taps.show()
+        clearTimeout(tapTimer)
+        tapTimer = setTimeout(hideJumps,2650)
+      }
+    }
     else wake()
   })
   stage.addEventListener('pointerenter', e => { if(e.pointerType === 'mouse') showSeek() })
@@ -927,10 +930,23 @@ export function player(actions) {
       tapTimer = setTimeout(hideJumps, 2800)
     } else hideJumps()
   }
+  function advanced(open = advancedPanel.hidden) {
+    advancedPanel.hidden = !open
+    for (const button of document.querySelectorAll('[data-act=advanced]')) {
+      button.setAttribute('aria-expanded', String(open))
+    }
+    wake()
+  }
   volumeUI()
   return {
     video,
-    pictureView: touch.snapshot, restorePicture:touch.restore,
+    advanced,
+    pictureView: () => ({...touch.snapshot(),advanced:!advancedPanel.hidden,film:btn('film').getAttribute('aria-expanded')==='true'}),
+    restorePicture(view) {
+      touch.restore(view)
+      line.toggleFilm(!!view.film)
+      advanced(view.advanced)
+    },
     reloadPlayback,
     background,
     media,

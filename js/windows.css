@@ -83,15 +83,28 @@
 .levelGauge i { position:absolute; inset:auto 0 0; height:var(--fill); border-radius:inherit; background:rgb(166 166 166 / .62) }
 .levelGauge span { position:absolute; bottom:calc(100% + 4px); font-size:clamp(10px,1.3vw,13px); text-shadow:0 1px 3px black; white-space:nowrap }
 #volumeGauge span {right:0}
-#pictureTransport { position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%); display:flex; align-items:center; gap:clamp(8px,2vw,24px); pointer-events:none; visibility:hidden }
-#stage.hasMedia:not(.sleep):not(.resumeTap):has(#jumps[hidden]) #pictureTransport { visibility:visible }
-#pictureTransport button {pointer-events:auto; width:clamp(38px,5vw,60px); height:clamp(38px,5vw,60px); background:#171719ab; border:1px solid #ffffff45; border-radius:50%; color:white }
-#pictureTransport button[data-act=play] {width:clamp(46px,6vw,74px);height:clamp(46px,6vw,74px)}
-#pictureTransport svg {width:46%;height:46%;fill:currentColor}
-#stage:has(#blank:not([hidden])) :is(#pictureTransport,#playerMeters){display:none}
 #browse[data-mode=review] [data-act=libraryMedia] {display:none}
 @media(max-width:640px){#browse .head [data-act=libraryMedia]{font-size:0;gap:0}}
 #player #transport #volume {display:none}
-#pictureTransport button {width:calc(var(--transport-size,64px)*.8);height:calc(var(--transport-size,64px)*.8)}
-#pictureTransport button[data-act=play] {width:var(--transport-size,64px);height:var(--transport-size,64px)}
 #zoomReadout {color:#eee;font-size:12px;text-shadow:0 1px 3px black}
+#advancedPanel { position:absolute; bottom:0; left:0; right:0; background:#17191e; z-index:8; max-height:50%;overflow:auto }
+#player #advancedPanel #sharedTools {display:flex!important; padding:4px;overflow:auto}
+#player #advancedPanel .tools {display:flex;flex:none;flex-wrap:nowrap;justify-content:start}
+#player.focus #advancedPanel #timeline:not([hidden]) {display:block}
+#stage:not(.bars):has(#advancedPanel:not([hidden])) #bottomOverlay {bottom:var(--advanced-height,40px)}
+#stage:not(.bars):has(#advancedPanel:not([hidden])) #surface {height:calc(100% - var(--advanced-height,40px))}
+#stage.bars #advancedPanel {position:relative;flex:none}
+.paneBar {flex-wrap:wrap;height:auto;min-height:44px}
+.paneBar #posterControls {margin-inline-start:auto;flex:0 1 auto; width:auto}
+#player.focus .paneBar {display:none}
+#queueViews {display:flex;gap:4px;overflow:auto;padding:5px 8px}
+#queueViews button {white-space:nowrap}
+#queueViews [aria-pressed=true] {background:#373239;color:#fff}
+.queueGroup {padding:5px}
+.groupTitle {font-weight:650}
+.groupMedia {display:flex;width:100%;gap:8px;align-items:center;text-align:left}
+.groupMedia small {margin-inline-start:auto}
+.groupMedia img {width:48px;height:28px;object-fit:cover}
+.groupMedia.current {background:#ff624c22;box-shadow:inset 3px 0 var(--bright)}
+.groupMedia.otherPlayer {box-shadow:inset 3px 0 #5ebbb8}
+@media(max-width:680px){.paneBar #posterControls{order:2;flex-basis:100%;justify-content:flex-end}.paneBar #posterControls button {min-height:26px}.paneBar{gap:0}#transport [data-act=advanced]{font-size:0}}

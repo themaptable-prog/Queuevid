@@ -1,6 +1,6 @@
 import { librarySources } from './playlist-sources.js'
 import {libraryArchives} from './library-archive.js'
-import { playerWindows, takePlayer, canPop, playerInstance } from './player-window.js'
+import { playerWindows, takeTabs, takePlayer, canPop, playerInstance } from './player-window.js'
 import { configureDrops } from './drop.js'
 import { updatePanel,bindUpdates } from './updates.js'
 import {
@@ -35,8 +35,9 @@ import { workspace } from './workspace.js'
 import { previews } from './previews.js'
 import { indexer, sampleItems, setupSample, sampleFile } from './indexer.js'
 
+const recovered = takeTabs()
 const host = takePlayer()
-const hasHost = () => host?.alive && !host.owner.closed
+const hasHost = () => host?.alive && host.catalog.alive && !host.owner.closed
 const desktop = location.protocol === 'queuevid:'
 const temporary = new URLSearchParams(location.search).has('temporary')
 btn('downloads').hidden = desktop || bridge.isLocal()
@@ -118,9 +119,9 @@ const localDeck = player({
   popOut: () => windows.detach(),
   layout: showTabs,
   startPlayer: () => windows.automatic(true),
-  hasHost, linked: () => hasHost() && host.main,
-  parentLists: () => host.lists(),
-  dockPlayer: () => host.snap(),
+  hasHost, linked: () => !!host && windows.peers().length===1,
+  parentLists: showTabs,
+  dockPlayer: () => windows.showController(host,true),
   independent: !!host && !host.main,
   save, screen, sources, resumeCount:session.count, resumeSession,
   queued: () => state.queue.length,
@@ -149,7 +150,7 @@ const localDeck = player({
   repeat: () => list.repeat(btn('more')),
 })
 const windows = playerWindows(localDeck,state,{
-  catalog: host?.catalog,
+  catalog: host?.catalog || recovered?.catalog,
   renderCollections: () => { if (ready && browsing()) browser.render() },
   items: () => items,
   resize: () => layout.resize(),
@@ -166,6 +167,7 @@ const list = queue(state, {
   importEntries,
   pinned:()=>windows.pinned(), activeHost:windows.activeHost,
   activate:windows.activate,follow:()=>windows.pinQueue(null),
+  queuePeers: () => playerInstance ? [] : windows.peers(),
   matches: media => windows.peers().filter(h=>h.player.active()?.id===media.id),
   choosePlayer: windows.choose,
   time:()=>deck.media().currentTime || 0,
@@ -272,7 +274,21 @@ function commit(originals) {
     if (hasHost()) host.notify()
     else if (host?.catalog.alive) host.catalog.save()
     else if (host && !unavailable && !temporary) {
-      return store.saveCollections(items,state,host.catalog.key).catch(() => false).then(saved => {
+      const peers = windows.peers()
+      const activePeer = peers.includes(host.catalog.lastPlayer) ? host.catalog.lastPlayer : peers[0] || host
+      const liveIDs = peers.flatMap(h=>h.childState.queue)
+      let checkpoint
+      if (host.catalog.preferences?.rememberSession && activePeer.player) {
+        const current = windows.snapshot(activePeer)
+        const item = activePeer.player.active()
+        if (item) current.positions[item.id] = current.time
+        checkpoint = {
+          savedSession:{queue:current.queue,index:current.index,repeat:current.repeat,stopped:!item},
+          positions:current.positions,
+          closedPlayers:peers.filter(h=>h!==activePeer).map(windows.snapshot).concat(host.catalog.preferences.closedPlayers || [])
+        }
+      }
+      return store.saveCollections(items,state,host.catalog.key,liveIDs,checkpoint).catch(() => false).then(saved => {
         if (!saved && !unavailable) {
           unavailable = true
           toast('This window no longer owns the library. Further changes stay in this window.')
@@ -324,7 +340,7 @@ function changed() {
   save()
 }
 function showTabs() {
-  if (hasHost()) return host.lists()
+  if (host) return windows.showController(host)
   if (windows.bring()) return
   const wasFocused = $('#player').classList.contains('focus')
   if (wasFocused && active()) windows.automatic(false,true)
@@ -1045,11 +1061,12 @@ const commands = {
     if (!deck.playing() && active() && windows.automatic(true)) return
     deck.commands.play()
   },
+  advanced: () => { if(windows.bring()) deck.advanced(true); else deck.advanced() },
   layout:showTabs,
   showTabs,
   newPlayer: () => windows.create(),
   detach: () => { if (windows.detach()) { state.desktopPlacement = 'window'; save() } },
-  snap: () => hasHost() ? host.snap() : windows.dock(),
+  snap: () => host ? windows.showController(host,true) : windows.dock(),
   players: () => windows.manager(), archives:archivePanel,
   raisePlayer: () => windows.bring(),
   player: () => view('player'),
@@ -1144,10 +1161,10 @@ window.addEventListener('beforeinstallprompt', (event) => {
   deferredInstall = event
 })
 configureDrops({
-  destination(page, index) {
+  destination(page, index, playerIndex) {
     const playlist = page !== 'lists' ? null : index == null ? list.selectedPlaylist() : state.playlists[index]
     const label = playlist ? playlist.name : {queue:'Queue',library:'Library',review:'Review',lists:'Playlists'}[page]
-    const targetPlayer=page==='queue' ? windows.pinned() || windows.activeHost() : null
+    const targetPlayer=page==='queue' ? windows.peers()[playerIndex] || windows.pinned() || windows.activeHost() : null
     return {page,playlist,label:targetPlayer ? targetPlayer.label+' queue' : label,targetPlayer}
   },
   prepare() {
@@ -1180,7 +1197,17 @@ window.addEventListener('focus', () => {
   if (browsing()) browser.render()
 })
 window.addEventListener('pagehide', event => {
-  if (!event.persisted && hasHost()) host.leave()
+  if (!event.persisted && host) {
+    if(hasHost()) host.leave()
+    else {
+      const prefs = host.catalog.preferences
+      if (prefs?.rememberSession && host.childState?.queue.length && windows.peers().some(h=>h!==host)) {
+        prefs.closedPlayers = [windows.snapshot(host), ...(prefs.closedPlayers || [])].slice(0,12)
+      }
+      host.alive=false
+      host.catalog.peers.delete(host)
+    }
+  }
 })
 window.addEventListener('pagehide', commit)
 document.addEventListener('visibilitychange', () => {
@@ -1206,6 +1233,9 @@ async function boot() {
     for (const key of shared) Object.defineProperty(state,key,{
       get: () => host.state[key],set: value => { host.state[key] = value },enumerable:true,configurable:true
     })
+  } else if (recovered) {
+    items = recovered.items
+    Object.assign(state,recovered.state,{tab:'queue'})
   } else if (playerInstance) {
     state.rememberSession = false
     toast('This player has its own temporary queue.')
@@ -1246,11 +1276,17 @@ async function boot() {
   ready = true
   document.documentElement.dataset.ready = 'true'
   $('#startup').hidden = true
+  if(recovered) {
+    windows.restoreController(recovered.preferred)
+    if(recovered.snap) windows.dock()
+    return
+  }
   const handover = host?.connect(localDeck,state,{removeAt:list.removeAt, removeIds:list.removeIds, add:list.add, load})
   if (host) {
     localDeck.focus(true)
-    window.addEventListener('focus',host.activate)
-    document.addEventListener('pointerdown',host.activate,true)
+    const activate = () => { host.catalog.lastPlayer=host; if(hasHost()) host.activate() }
+    window.addEventListener('focus',activate)
+    document.addEventListener('pointerdown',activate,true)
     if(host.preset?.name) host.label=host.preset.name
   }
   if (handover) {

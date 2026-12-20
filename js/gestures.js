@@ -93,7 +93,7 @@ export function gestures(surface, video, actions) {
   }
 
   surface.addEventListener('pointerdown', (event) => {
-    const transportButton = event.target.closest('#pictureTransport button')
+    const transportButton = event.target.closest('#jumps button')
     if (event.button !== 0 || (event.target.closest(controls) && !transportButton) || pointers.size >= 2) return
     if (!transportButton) surface.setPointerCapture(event.pointerId)
     pointers.set(event.pointerId, event)
@@ -193,12 +193,12 @@ export function gestures(surface, video, actions) {
   // on the button that just appeared under the finger. Actual controls still
   // receive their normal click when the touch started on a button.
   surface.addEventListener('touchend', (event) => {
-    if (event.cancelable && (!event.target.closest(controls) || event.target.closest('#pictureTransport button'))) event.preventDefault()
+    if (event.cancelable && (!event.target.closest(controls) || event.target.closest('#jumps button'))) event.preventDefault()
   }, { passive: false })
   surface.addEventListener(
     'wheel',
     (event) => {
-      if ((event.target.closest(controls) && !event.target.closest('#pictureTransport')) || !event.deltaY) return
+      if ((event.target.closest(controls) && !event.target.closest('#jumps')) || !event.deltaY) return
       event.preventDefault()
       actions.wake()
       zoom(event.deltaY > 0 ? -0.25 : 0.25, centre(event))
