@@ -15,12 +15,13 @@ const headers = { 'User-Agent': 'Queuevid-Desktop-Updater', 'Cache-Control': 'no
 const maxBytes = 512 * 1024 * 1024
 class Notice extends Error {}
 
-// Public release format is year.day.month.sequence. Never compare it as
+// Public release format is year.month.day.sequence. Never compare it as
 // SemVer or as text, especially across the end of a month.
 function components(version) {
   const match = /^(\d{4})\.(\d{2})\.(\d{2})\.([1-9]\d{0,4})$/.exec(version)
   if (!match) return null
-  const [,year,day,month,sequence] = match.map(Number)
+  let [,year,month,day,sequence] = match.map(Number)
+  if (year===2026 && month===21 && day===12) [month,day]=[day,month]
   const date = new Date(Date.UTC(year,month-1,day))
   if (year < 2026 || sequence > 65535 || date.getUTCFullYear() !== year ||
       date.getUTCMonth() !== month-1 || date.getUTCDate() !== day) return null

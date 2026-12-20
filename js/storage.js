@@ -132,10 +132,11 @@ function write(state, copies, items, session, owner) {
     for (const id of keys.result) if (!ids.has(id)) copies.delete(id)
   }
 }
-export function save(items, session, owner) {
+export function save(items, session, owner, originals = []) {
   const records = recordsFor(items)
   return transaction(['state','copies'],'readwrite',(state,copies) => {
     write(state,copies,records,session,owner)
+    for(const m of originals) copies.put(m.file,m.id)
   })
 }
 
@@ -151,6 +152,8 @@ export function saveCollections(items, {playlists,pathFolders}, owner) {
       if (read.result?.owner !== owner) return
       const session = {...read.result.session,playlists,pathFolders}
       const keep = new Set(session.savedSession?.queue)
+      for(const library of session.libraryShelf || [])for(const id of library.ids)keep.add(id)
+      for(const player of session.closedPlayers || [])for(const id of player.queue)keep.add(id)
       for (const list of playlists) for (const id of list.ids) keep.add(id)
       const referenced = records.filter(item => item.inReview || item.inLibrary || keep.has(item.id))
       try {

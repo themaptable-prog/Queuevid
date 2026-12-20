@@ -7,7 +7,7 @@ on:
         type: boolean
         default: false
       tag:
-        description: 'Only for publishing. Enter the committed version as vYYYY.DD.MM.#'
+        description: 'Only for publishing. Enter the committed version as vYYYY.MM.DD.#'
         required: false
         type: string
 

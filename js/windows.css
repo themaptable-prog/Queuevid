@@ -52,3 +52,24 @@
   #bar:has([data-window-action]:not([hidden])) .grow { flex:0 0 0 }
   #bar:has([data-window-action]:not([hidden])) { justify-content:space-between }
 }
+#remoteSeek { min-width:48px; width:clamp(56px,14vw,200px); accent-color:var(--bright) }
+.qRow.otherPlayer { box-shadow:inset 3px 0 #5ebbb8 }
+#playerMeters { position:absolute;right:14px;bottom:76px;display:grid;gap:4px;background:#151519bb;border-radius:8px;padding:8px;color:white;pointer-events:none;font-size:12px }
+#playerMeters label {display:flex;justify-content:space-between;gap:8px}
+#playerMeters meter {width:65px}
+#stage.sleep #playerMeters {opacity:0}
+.playerQueue {border-bottom:1px solid var(--line);padding:8px}
+.playerQueue ol {min-height:28px}
+.playerQueue li {cursor:grab}
+[data-child-player] #volume,[data-child-player] #sharedTools,[data-child-player] .paneBar,[data-child-player] #workspace {display:none!important}
+.archiveActions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:12px}
+#stage.resumeTap :is(#topOverlay,#bottomOverlay,#playerMeters) {opacity:0;pointer-events:none}
+#stage.resumeTap :is(#topOverlay,#bottomOverlay) * {pointer-events:none}
+.pinnedQueue {padding:12px}
+.pinnedQueue .option {display:block;width:100%;text-align:left;padding:12px}
+#player #transport :is([data-act=prev],[data-act=next]) {display:inline-flex;flex-shrink:0}
+@media(max-width:540px) {
+  #transport .clock #duration, #transport .clock span, #transport [data-act=speed],#transport [data-act=mixer] {display:none}
+  #remoteControls {flex-wrap:wrap}
+  #remoteSeek {order:5;flex:1 0 90%}
+}

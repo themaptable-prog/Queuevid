@@ -31,7 +31,7 @@ export function player(actions) {
     wake,
     preview: line.showPreview,
     hint,
-    tap: tapScreen,
+    immediate: actions.playerInstance, tap: tapScreen,
   })
   let item = null,
     source = '',
@@ -77,7 +77,7 @@ export function player(actions) {
     clearTimeout(sleeping)
     sleeping = setTimeout(() => {
       if (
-        playing() &&
+        (playing() || actions.playerInstance) &&
         !stage.classList.contains('bars') &&
         jumps.hidden &&
         !document.querySelector('dialog[open],:popover-open')
@@ -93,6 +93,11 @@ export function player(actions) {
   function tapScreen() {
     if (!item || !blank.hidden) return
     actions.screen.onPlayerTap()
+    if (actions.playerInstance) {
+      if (playing()) { stage.classList.remove('resumeTap'); pause() }
+      else { stage.classList.add('resumeTap'); play(); stage.classList.add('sleep') }
+      return
+    }
     if (!taps.centre) {
       if (playing()) pause()
       else if (actions.startPlayer()) return
@@ -105,6 +110,10 @@ export function player(actions) {
     if (!jumps.hidden) tapTimer = setTimeout(hideJumps, 3500)
   }
   function controls() {
+    if(actions.playerInstance) {
+      $('#playerMeters').hidden = !playing()
+      $('#playerMeters meter').value = video.muted ? 0 : video.volume
+    }
     const label = playing() ? 'Pause' : 'Play'
     const play = $('#transport .play')
     play.title = label + ' (Space)'
@@ -142,6 +151,7 @@ export function player(actions) {
   }
   function volumeUI() {
     const value = video.muted ? 0 : video.volume
+    $('#playerMeters meter').value = value
     $('#volume').value = value
     $('#volume').style.setProperty('--vol', value * 100 + '%')
     btn('mute').innerHTML = icon(value ? 'volume-2' : 'volume-x')
@@ -149,6 +159,7 @@ export function player(actions) {
   $('#volume').oninput = (e) => volume(+e.target.value)
   video.onvolumechange = volumeUI
   function focus(force = !$('#player').classList.contains('focus')) {
+    if (actions.playerInstance && actions.hasHost()) force = true
     if (!force && document.fullscreenElement === stage) document.exitFullscreen().catch(() => {})
     $('#player').classList.toggle('focus', force)
     if (force) {
@@ -875,7 +886,7 @@ export function player(actions) {
     else if (item.frameDuration && video.videoHeight && !$('#spec').textContent.includes('fps'))
       $('#spec').textContent += '  ·  ' + Number((1 / item.frameDuration).toFixed(2)) + ' fps'
   }
-  const showSeek = () => { stage.classList.add('showSeek'); wake() }
+  const showSeek = () => { stage.classList.remove('resumeTap'); stage.classList.add('showSeek'); wake() }
   stage.addEventListener('pointerdown', showSeek)
   stage.addEventListener('pointermove', e => {
     if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) showSeek()

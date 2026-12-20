@@ -14,7 +14,7 @@ site = Path(__file__).resolve().parent.parent
 stage = args.stage.resolve()
 release = json.loads((site / 'desktop/package.json').read_text())['queuevidVersion']
 if not re.fullmatch(r'\d{4}\.\d{2}\.\d{2}\.[1-9]\d*', release):
-    raise SystemExit('Expected the public version in YYYY.DD.MM.# format.')
+    raise SystemExit('Expected the public version in YYYY.MM.DD.# format.')
 for source in [site / 'package.json', stage / 'payload/resources/app/package.json']:
     if json.loads(source.read_text()).get('queuevidVersion') != release:
         raise SystemExit(f'Rebuild all packages for one version before compiling. Check {source}.')

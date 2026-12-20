@@ -47,6 +47,7 @@ export function gestures(surface, video, actions) {
 
   function brightness(value) {
     light = clamp(value, 0.25, 2)
+    document.querySelector('#playerMeters label:last-child meter').value = light
     video.style.filter = light === 1 ? '' : 'brightness(' + light + ')'
     document.getElementById('softwareVideo').style.filter = video.style.filter
   }
@@ -154,7 +155,7 @@ export function gestures(surface, video, actions) {
     if (event.type !== 'pointerup') return
     if (ended.kind === 'seek' && ended.position !== undefined) actions.seek(ended.position)
     if (ended.kind !== 'tap') return
-    if (event.pointerType !== 'mouse') {
+    if (actions.immediate || event.pointerType !== 'mouse') {
       actions.tap()
     } else if (clickTimer) {
       clearTimeout(clickTimer)

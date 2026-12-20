@@ -375,3 +375,14 @@ export async function analyze(item, { signal, onUpdate, mode = 'thumbs' } = {}) 
   }
   return result
 }
+
+export async function writeAnalysis(item,mode,result) {
+  const db=await openCache()
+  if(!db)throw Error('Storage unavailable for the imported analysis.')
+  await new Promise((resolve,reject)=>{
+    const tx=db.transaction('results','readwrite')
+    tx.objectStore('results').put(result,cacheKey(item,mode))
+    tx.oncomplete=resolve
+    tx.onabort=()=>reject(tx.error || Error('Analysis import interrupted.'))
+  })
+}

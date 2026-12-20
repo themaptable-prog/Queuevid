@@ -32,7 +32,7 @@ Turn on **Continue playing in the background** in Settings. Start playback and m
 ## Optional official release
 
 1. Sync the full Pages source, including `.github/workflows/windows-release.yml`, to the official repository’s default branch. Keep both EXEs out of the branch. To prepare a **new** version, run `npm ci`, `npm run release` and `npm test` before syncing. A normal `npm run build` keeps the existing release number.
-2. With write access to the official repository, open **Actions → Build Queuevid for Windows → Run workflow**. Select the default branch. Only when publishing a public release, check **Publish** and enter the matching new version tag, for example `v2026.21.12.2`. Start the run.
+2. With write access to the official repository, open **Actions → Build Queuevid for Windows → Run workflow**. Select the default branch. Only when publishing a public release, check **Publish** and enter the matching new version tag, for example `v2026.12.21.2`. Start the run.
 3. The workflow compares the rebuilt site to the committed files, checks the Electron download and builds both editions. The separate publishing job has write permission and creates a draft at that commit. It verifies GitHub’s digest for both uploaded files before making the release public. The job stops if the tag or release already exists. Inspect any draft left after a failed upload.
 
 ## Rebuild locally

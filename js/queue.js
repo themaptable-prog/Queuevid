@@ -372,6 +372,20 @@ export function queue(state, actions) {
     }, media)
   }
   function updateItem(target) {
+    const pinned=tab==='queue' && actions.pinned()
+    const separate=pinned && pinned!==actions.activeHost()
+    bottom.parentElement.hidden=!!separate
+    if(separate) {
+      rows.innerHTML='<div class="pinnedQueue"><strong>'+esc(pinned.label)+' · Pinned queue</strong> <button data-follow>Follow active</button>'+
+        pinned.childState.queue.map((id,i)=>'<button class="option" data-pinned="'+i+'">'+esc(item(id)?.title || id)+(pinned.childState.index===i ? ' · '+(pinned.player.playing()?'Playing':'Paused') : '')+'</button>').join('')+'</div>'
+      rows.querySelector('[data-follow]').onclick=actions.follow
+      for(const el of rows.querySelectorAll('[data-pinned]'))el.onclick=()=>{
+        const i=+el.dataset.pinned
+        actions.activate(pinned,true)
+        if(i!==pinned.childState.index)goto(i)
+      }
+      return
+    }
     const ids = entries()
     if (!ids) return
     const total = bottom.querySelector('.grow')
@@ -392,13 +406,14 @@ export function queue(state, actions) {
   }
   function row(media, i) {
     const current = tab === 'queue' ? state.index === i && actions.current() === media : anchor === i
+    const players = tab === 'queue' ? actions.matches(media) : []
     const poster = media.poster || media.thumbs?.[0]?.url
     const type = media.name.split('.').pop().toUpperCase()
     const status =
       media.demo != null ? (media.demo === 0 ? '900p' : '540p') : !media.file && !media.offline && !media.linkedPath ? 'Reconnect' : media.status
     return (
       '<article draggable="true" class="qRow ' +
-      (current ? 'current' : '') +
+      (current ? 'current' : players.length ? 'otherPlayer' : '') +
       '" data-pos="' +
       i +
       '">' +
@@ -418,7 +433,7 @@ export function queue(state, actions) {
       '<span class="qMeta ellipsis">' +
       esc(type) +
       ' &nbsp;·&nbsp; ' +
-      esc(status) +
+      esc(players.length ? players.map(h => h.label + (h.player.playing() ? " ▶" : " Ⅱ")).join(" · ") : status) +
       '</span></span></button>' +
       '<button data-act="rowMenu" aria-label="Options for ' +
       esc(media.title) +
@@ -450,6 +465,20 @@ export function queue(state, actions) {
     btn('queueMenu').title = tab === 'lists' ? 'Playlist options' : 'Queue options'
     btn('queueMenu').setAttribute('aria-label',btn('queueMenu').title)
     $('#count').textContent = state.queue.length
+    const pinned=tab==='queue' && actions.pinned()
+    const separate=pinned && pinned!==actions.activeHost()
+    bottom.parentElement.hidden=!!separate
+    if(separate) {
+      rows.innerHTML='<div class="pinnedQueue"><strong>'+esc(pinned.label)+' · Pinned queue</strong> <button data-follow>Follow active</button>'+
+        pinned.childState.queue.map((id,i)=>'<button class="option" data-pinned="'+i+'">'+esc(item(id)?.title || id)+(pinned.childState.index===i ? ' · '+(pinned.player.playing()?'Playing':'Paused') : '')+'</button>').join('')+'</div>'
+      rows.querySelector('[data-follow]').onclick=actions.follow
+      for(const el of rows.querySelectorAll('[data-pinned]'))el.onclick=()=>{
+        const i=+el.dataset.pinned
+        actions.activate(pinned,true)
+        if(i!==pinned.childState.index)goto(i)
+      }
+      return
+    }
     const ids = entries()
     if (!ids) {
       rows.innerHTML =
@@ -559,7 +588,7 @@ export function queue(state, actions) {
     } else if (selected) {
       anchor = i
       render()
-    } else goto(i)
+    } else if (!actions.choosePlayer(e.target.closest("button") || el,actions.matches(media))) goto(i)
   })
   rows.ondragstart = (e) => {
     const row = e.target.closest('[data-pos]')
@@ -656,7 +685,7 @@ export function queue(state, actions) {
       else selectQueue()
     },
     updateItem,
-    removeIds,
+    removeIds, removeAt: i => removeEntries((_,index)=>index===i,null),
     selectedPlaylist,
     playlistsChanged: () => notify(true),
     appendToPlaylist,
@@ -683,7 +712,12 @@ export function queue(state, actions) {
         add(selected.ids.map(item), 'last')
         actions.openQueue()
       },
-      prev: () => move(-1),
+      prev: () => {
+        if (actions.time() > 5) return actions.restart()
+        if (!state.queue.length) return
+        const i = (Math.max(0,state.index)-1+state.queue.length)%state.queue.length
+        return goto(i,true,state.positions?.[state.queue[i]] || 0)
+      },
       next: () => move(1),
     },
   }

@@ -63,6 +63,7 @@ export function sessions(state) {
       ? {queue: [...queue], index, repeat, stopped, owner:token}
       : pending
     const kept = new Set(savedSession?.queue)
+    for(const library of state.libraryShelf || []) for(const id of library.ids) kept.add(id)
     for (const list of state.playlists) for (const id of list.ids) kept.add(id)
     return {
       items: items.filter(item => item.inReview || item.inLibrary || kept.has(item.id)),

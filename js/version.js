@@ -1,2 +1,2 @@
 // Generated from package.json by build/site.mjs.
-export const version = "2026.21.12.3"
+export const version = "2026.12.21.4"

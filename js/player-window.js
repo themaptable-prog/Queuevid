@@ -1,4 +1,4 @@
-import { $, icon, fmt, toast } from './ui.js'
+import { $, icon, fmt, toast, modal, esc, ask, popup, run } from './ui.js'
 
 // Every instance loads the normal offline player in its own browsing context.
 // No media bytes, local paths or handles go into URLs or cross-origin messages.
@@ -36,6 +36,29 @@ export function playerWindows(local, state, callbacks) {
     for (const render of catalog.views) if (render !== callbacks.renderCollections) render()
   }
   let linked, opening, tried = false
+  const localQueue = {}
+  if (!playerInstance) {
+    for (const key of ['queue','index','repeat','positions']) {
+      localQueue[key] = state[key]
+      Object.defineProperty(state,key,{
+        enumerable:true, configurable:true,
+        get: () => (linked?.childState || localQueue)[key],
+        set: value => { (linked?.childState || localQueue)[key] = value }
+      })
+    }
+  }
+  const peers = () => [...catalog.peers].filter(h => h.alive && !h.view.closed)
+  function activate(host, raise = false) {
+    if (!host?.alive || host.view.closed) return
+    if (linked !== host) {
+      linked = host
+      host.used = performance.now()
+      local.focus(false)
+      paint()
+      callbacks.changed()
+    }
+    if (raise) host.view.focus()
+  }
   const standalone = playerInstance || location.protocol === 'queuevid:' ||
     navigator.standalone || matchMedia('(display-mode: standalone)').matches ||
     matchMedia('(display-mode: minimal-ui)').matches
@@ -64,14 +87,16 @@ export function playerWindows(local, state, callbacks) {
   function paint() {
     $('#player').classList.toggle('detached',!!linked)
     tray.hidden = !linked
+    if (linked) local.focus(false)
     for (const el of document.querySelectorAll('[data-window-action]')) {
-      el.hidden = !canPop() || (el.dataset.act === 'detach' && (linked || playerInstance))
+      el.hidden = !canPop() || (el.dataset.act === 'detach' && (linked || playerInstance)) || (el.dataset.act === 'snap' && !playerInstance)
     }
     document.documentElement.toggleAttribute('data-child-player',playerInstance)
     status()
     callbacks.resize()
   }
   function dock(placement = 'scroll', keepPlaying = true) {
+    if (peers().length > 1) return toast('Close the other players before snapping this player above the tabs.')
     if (opening) {
       const entry = pending.get(opening)
       pending.delete(opening)
@@ -88,6 +113,7 @@ export function playerWindows(local, state, callbacks) {
       play = keepPlaying && source.playing()
       source.pause()
     } catch { /* The browser has already closed the renderer. */ }
+    for (const key of Object.keys(localQueue)) localQueue[key] = old.childState[key]
     linked = null
     old.alive = false
     opened.delete(old)
@@ -119,19 +145,21 @@ export function playerWindows(local, state, callbacks) {
     pending.delete(id)
     const main = entry.main
     const host = {
-      main, alive: true, view, owner: window, state, catalog,
-      items: callbacks.items(), target: entry.item,
+      label:'Player ' + entry.number, used:performance.now(), main, alive: true, view, owner: window, state, catalog,
+      items: callbacks.items(), target: entry.item, preset:entry.preset, initialQueue:main ? {...localQueue} : null,
       notify() {
         if (!host.alive) return
         callbacks.save()
-        if (main) { host.lastItem = current().active(); status() }
+        host.lastItem = host.player?.active(); status()
       },
-      connect(player, childState) {
+      activate: () => activate(host),
+      connect(player, childState, controls) {
+        host.controls = controls
         host.player = player
         host.childState = childState
         opened.add(host)
         catalog.peers.add(host)
-        if (!main) return
+        if (!main) { activate(host); return }
         const item = local.active()
         host.lastItem = item
         const time = item ? local.media().currentTime || item.position || 0 : 0
@@ -150,30 +178,35 @@ export function playerWindows(local, state, callbacks) {
       },
       leave() {
         if (!host.alive) return
-        if (linked === host) dock('scroll',false)
+        const remaining = peers().filter(h => h !== host).sort((a,b) => b.used-a.used)
+        if (linked === host && remaining.length) activate(remaining[0])
+        else if (linked === host) dock('scroll',false)
+        if (state.rememberSession && host.childState?.queue.length) {
+          state.closedPlayers = [snapshot(host), ...(state.closedPlayers || [])].slice(0,12)
+        }
         host.alive = false
         opened.delete(host)
         catalog.peers.delete(host)
         callbacks.save()
       },
-      lists() { window.focus() },
-      snap() { if (linked === host) dock() },
+      lists() { activate(host); local.focus(false); window.focus() },
+      snap() { activate(host); dock() },
       refresh() { if (host.alive) callbacks.changed() },
     }
     return host
   }
-  function spawn(main, item = null, play = false, quiet = false) {
+  function spawn(main, item = null, play = false, quiet = false, preset = null) {
     if (main && (bring() || opening)) return true
     if (main && playerInstance) return false
     if (main) tried = true
     const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,'0')).join('')
     const url = new URL(location.href)
     url.hash = 'qv-player-' + id
-    const w = Math.min(880,window.screen.availWidth - 24)
-    const h = Math.min(520,window.screen.availHeight - 80)
+    const w = Math.min(preset?.width || 880,window.screen.availWidth - 24)
+    const h = Math.min(preset?.height || 520,window.screen.availHeight - 80)
     const delta = 26 * (catalog.serial++ % 6)
-    const x = Math.round(Math.max(0,(window.screen.availWidth-w)/2 + delta))
-    const y = Math.round(Math.max(0,(window.screen.availHeight-h)/2 + delta))
+    const x = preset?.x ?? Math.round(Math.max(0,(window.screen.availWidth-w)/2 + delta))
+    const y = preset?.y ?? Math.round(Math.max(0,(window.screen.availHeight-h)/2 + delta))
     const inline = fileView || (!navigator.onLine && !!staticDocument)
     let view
     try {
@@ -184,7 +217,7 @@ export function playerWindows(local, state, callbacks) {
       if (!quiet) toast('Allow pop-ups for Queuevid to open a separate player. The current player is still available.')
       return false
     }
-    pending.set(id,{view,main,item,play})
+    pending.set(id,{view,main,item,play,preset,number:catalog.serial})
     if (main) opening = id
     if (inline) {
       // Local file URLs have opaque origins. Use the same-origin empty
@@ -213,12 +246,94 @@ export function playerWindows(local, state, callbacks) {
     for (const host of opened) {
       if (host.view.closed) host.leave()
     }
+    const allowDock=peers().length<=1
+    for(const el of document.querySelectorAll('[data-act=snap]')) {
+      el.disabled=!allowDock
+      el.title=allowDock ? 'Snap player above tabs' : 'Close other players to snap above tabs'
+    }
     status()
+    if (linked) {
+      const clock = current().media()
+      const seek = $('#remoteSeek')
+      seek.max = Number.isFinite(clock.duration) ? clock.duration : current().active()?.duration || 0
+      if (!seek.matches(':active')) seek.value = clock.currentTime || 0
+      $('#playersButton').textContent = linked.label + ' ▾'
+      const signature = peers().map(h => [h.label,h.player.active()?.id,h.player.playing(),h===linked].join('/')).join('|')
+      if (signature !== lastSignature) { lastSignature = signature; callbacks.changed() }
+    }
   }
+  let lastSignature = ''
+  $('#remoteSeek').oninput = e => current().seek(+e.target.value,false)
+  function snapshot(h) {
+    const s = h.childState
+    return {name:h.label,queue:[...s.queue],index:s.index,repeat:s.repeat,positions:{...s.positions},
+      time:h.player.media().currentTime || 0,playing:h.player.playing(),
+      width:h.view.outerWidth,height:h.view.outerHeight,x:h.view.screenX,y:h.view.screenY}
+  }
+  function describe(h) {
+    const item = h.player.active()
+    return h.label + ' · ' + (item ? (h.player.playing() ? 'Playing' : 'Paused') + ' · ' + fmt(h.player.media().currentTime) + ' · ' + item.title : 'Empty')
+  }
+  function choose(button, matches) {
+    if (!matches.length) return false
+    if (matches.length === 1) activate(matches[0],true)
+    else popup(button,[...matches.map(h => ['monitor',describe(h),() => activate(h,true)]),
+      ['monitor','Bring all forward',() => { for (const h of matches) h.view.focus(); linked?.view.focus() }]])
+    return true
+  }
+  let pinnedQueue
+  function pinQueue(h) {
+    pinnedQueue=h
+    callbacks.changed()
+  }
+  function pinned() { return pinnedQueue?.alive && !pinnedQueue.view.closed ? pinnedQueue : null }
+  function manager() {
+    const players = peers()
+    const closed = state.closedPlayers || []
+    const box = modal('Player queues', players.map((h,i) =>
+      '<section class="playerQueue"><button data-select="'+i+'" class="option">'+esc(describe(h))+'</button>'+
+      '<button data-pin="'+i+'">Pin queue in tabs</button> <button data-name="'+i+'">Rename</button> <button data-copy="'+i+'">Duplicate queue</button>'+
+      '<ol data-drop="'+i+'">'+h.childState.queue.map((id,j) => '<li draggable="true" data-source="'+i+'" data-index="'+j+'">'+esc(callbacks.items().find(m=>m.id===id)?.title || id)+'</li>').join('')+'</ol></section>').join('')+
+      '<p>Drag a file between queues to move it. Hold Ctrl to copy.</p><button id="followPlayer">Follow active queue</button> <button id="raisePlayers">Bring all forward</button> <button id="emptyWindow">New empty player</button>'+closed.map((s,i)=>'<button class="option" data-restore="'+i+'">Reopen '+esc(s.name)+'</button>').join(''))
+    box.querySelector('#followPlayer').onclick=()=>{pinQueue(null);box.close()}
+    box.querySelector('#raisePlayers').onclick=()=>{box.close();for(const h of players)h.view.focus();linked?.view.focus()}
+    for(const el of box.querySelectorAll('[data-pin]')) el.onclick=()=>{pinQueue(players[+el.dataset.pin]);box.close()}
+    box.querySelector('#emptyWindow').onclick=()=>{box.close();create()}
+    for (const el of box.querySelectorAll('[data-select]')) el.onclick=()=>{box.close();activate(players[+el.dataset.select],true)}
+    for (const el of box.querySelectorAll('[data-name]')) el.onclick=()=>{const h=players[+el.dataset.name]; ask('Rename player','Name',h.label,value=>{h.label=value;manager()})}
+    for (const el of box.querySelectorAll('[data-copy]')) el.onclick=()=>{box.close();create(null,snapshot(players[+el.dataset.copy]))}
+    for (const el of box.querySelectorAll('[data-restore]')) el.onclick=()=>{box.close();create(null,closed[+el.dataset.restore])}
+    const lists = box.querySelectorAll('[data-drop]')
+    let source
+    for (const list of lists) {
+      list.ondragstart=e=>{const row=e.target.closest('li');if(row) source={h:players[+row.dataset.source],i:+row.dataset.index,id:players[+row.dataset.source].childState.queue[+row.dataset.index]}}
+      list.ondragover=e=>{if(source)e.preventDefault()}
+      list.ondrop=e=>{e.preventDefault();const dest=players[+list.dataset.drop]
+        if(!source || dest===source.h || !dest.alive || !source.h.alive || source.h.childState.queue[source.i]!==source.id)return
+        dest.childState.queue.push(source.id)
+        if(!e.ctrlKey)source.h.controls.removeAt(source.i)
+        callbacks.changed();manager()}
+    }
+  }
+  function create(item,preset) {
+    if (playerInstance && catalog.alive && catalog.create) return catalog.create(item,preset)
+    if (playerInstance) return spawn(false,item,false,false,preset)
+    if (!linked && !opening) {
+      if (!spawn(true)) return false
+      // A browser may grant only one popup per click.
+      if (!spawn(false,item,false,true,preset)) {
+        const box=modal('Open independent player','<p>Your current player is moving to its own window.</p><button class="primary">Open new player</button>')
+        box.querySelector('.primary').onclick=()=>{box.close();spawn(false,item,false,false,preset)}
+      }
+      return true
+    }
+    return spawn(false,item,false,false,preset)
+  }
+  if (!playerInstance) catalog.create = create
   function keepIDs(set) {
     for (const host of catalog.peers) {
-      if (host.view.closed) { catalog.peers.delete(host); continue }
-      if (!host.main) for (const id of host.childState.queue) set.add(id)
+      if (!host.alive) continue
+      for (const id of host.childState.queue) set.add(id)
     }
     for (const entry of pending.values()) if (entry.item) set.add(entry.item.id)
   }
@@ -232,7 +347,7 @@ export function playerWindows(local, state, callbacks) {
   setInterval(maintain,400)
   return {deck,paint,automatic,dock,bring,keepIDs,status,catalog,collectionsChanged,
     detached: () => !!linked,
-    detach: () => spawn(true),
-    create: item => spawn(false,item),
+    detach: preset => spawn(true,null,false,false,preset),
+    create,manager,pinned,pinQueue,activate,snapshot,peers,activeHost:()=>linked,choose,describe,
   }
 }

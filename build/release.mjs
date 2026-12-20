@@ -9,20 +9,20 @@ export function releaseDay(date = new Date()) {
     timeZone:'Australia/Sydney',year:'numeric',day:'2-digit',month:'2-digit'
   }).formatToParts(date)
   const day = Object.fromEntries(parts.map(p => [p.type,p.value]))
-  return [day.year, day.day, day.month].join('.')
+  return [day.year, day.month, day.day].join('.')
 }
 export function nextRelease(previous = '', date = new Date()) {
   const day = releaseDay(date)
-  const old = previous.replace(/^v/,'')
+  const old = previous.replace(/^v/,'').replace(/^2026\.21\.12\./,'2026.12.21.')
   const serial = old.startsWith(day + '.') ? Number(old.split('.')[3])+1 : 1
   if (!Number.isInteger(serial) || serial < 1 || serial>65535) throw Error('Check the existing release number.')
   return day + '.' + serial
 }
 export function npmVersion(tag) {
-  const [year,day,month,serial] = tag.split('.').map(Number)
+  const [year,month,day,serial] = tag.split('.').map(Number)
   const date = new Date(Date.UTC(year, month-1, day, 1))
   if (releaseDay(date)+'.'+serial !== tag || !Number.isInteger(serial) || serial<1 || serial>65535)
-    throw Error('Expected a valid YYYY.DD.MM.# release')
+    throw Error('Expected a valid YYYY.MM.DD.# release')
   return year+'.'+month+'.'+day+'-'+serial
 }
 if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

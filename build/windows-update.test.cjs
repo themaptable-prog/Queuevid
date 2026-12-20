@@ -10,7 +10,7 @@ const script = '../desktop/updates.cjs'
 const u = require(script)
 const body = Buffer.from('MZ fake package, never executed')
 const digest = 'sha256:' + createHash('sha256').update(body).digest('hex')
-const version = '2026.21.12.1', newerVersion = '2027.01.01.1'
+const version = '2026.12.21.1', newerVersion = '2027.01.01.1'
 const assetName = (version,kind) => 'Queuevid-' + kind + '-' + version + '-x64.exe'
 const baseURL='https://github.com/themaptable-prog/Queuevid/releases/download/'
 function release(version='2027.01.01.1') {
@@ -21,17 +21,17 @@ function release(version='2027.01.01.1') {
       return {name,digest,size:body.length,browser_download_url:baseURL+tag_name+'/'+name,state:'uploaded'}
     })}
 }
-test('calendar ordering handles day.month and daily reset correctly',()=>{
-  assert.ok(u.newer('2027.01.02.1','2027.31.01.9'))
-  assert.ok(u.newer('2027.03.02.10','2027.03.02.9'))
-  assert.ok(u.newer('2028.29.02.1','2028.28.02.1'))
-  for(const bad of ['2027.29.02.1','2026.21.12.1','2027.32.01.1','2027.31.04.1','2026.01.01.0','2027.1.1.1','1.5.0','2027.01.01.1/../test']) assert.equal(u.newer(bad,version),false,bad)
+test('calendar ordering handles month.day and daily reset correctly',()=>{
+  assert.ok(u.newer('2027.02.01.1','2027.01.31.9'))
+  assert.ok(u.newer('2027.02.03.10','2027.02.03.9'))
+  assert.ok(u.newer('2028.02.29.1','2028.02.28.1'))
+  for(const bad of ['2027.02.29.1','2026.12.21.1','2027.01.32.1','2027.04.31.1','2026.01.01.0','2027.1.1.1','1.5.0','2027.01.01.1/../test']) assert.equal(u.newer(bad,version),false,bad)
 })
 test('accepts only latest stable release with exact names, URL and digest',()=>{
   assert.equal(u.selectRelease([],version,'setup'),null)
   assert.equal(u.selectRelease([release('1.5.0'),release(version),{...release(),draft:true},{...release(),prerelease:true}],version,'setup'),null)
   for(const [kind,label] of [['setup','Setup'],['portable','Portable']]){
-    const chosen = u.selectRelease([release('2026.22.12.1'),release(),release('2026.31.12.5')],version,kind)
+    const chosen = u.selectRelease([release('2026.12.22.1'),release(),release('2026.12.31.5')],version,kind)
     assert.equal(chosen.name,assetName(newerVersion,label))
   }
   for (const changes of [{state:'pending'},{name:'malicious.exe'},{digest:null},{size:0},{size:2**31},{browser_download_url:'https://example.org/payload.exe'}]) {

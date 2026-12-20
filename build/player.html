@@ -22,8 +22,6 @@
     <header id="bar">
       <a class="brand" href="./" data-act="player"><img src="./assets/icon-96.png" alt="" />Queuevid</a>
       <div class="grow"></div>
-      <button data-window-action data-act="detach" data-icon="arrow-up" title="Pop out player" hidden><span>Pop out</span></button>
-      <button data-window-action data-act="newPlayer" data-icon="plus" title="Open a new independent player" hidden><span>New player</span></button>
       <button data-act="workspace" data-icon="panel-top" title="Player layout" aria-label="Player layout"><span>Layout</span></button>
       <button data-act="appFull" data-icon="maximize" title="Hide browser bars" hidden></button>
       <div class="split">
@@ -44,7 +42,7 @@
               <i data-icon="monitor"></i><strong class="ellipsis" id="remoteName">Player window</strong>
               <time id="remoteClock"></time>
             </button>
-            <button data-act="snap" data-icon="arrow-down" title="Snap player above tabs"><span>Dock player</span></button>
+            <input type="range" id="remoteSeek" min="0" max="0" step="any" aria-label="Seek active player"><button id="playersButton" data-act="players">Players</button><button data-act="snap" data-icon="arrow-down" title="Snap player above tabs"><span>Dock player</span></button>
           </div>
           <section id="stage" aria-label="Media player">
             <div id="ambience" aria-hidden="true"></div>
@@ -58,9 +56,11 @@
                 <button data-window-action data-act="detach" data-icon="arrow-up" title="Pop out player" hidden></button>
                 <button data-act="appFull" data-icon="maximize" title="Hide browser bars" hidden></button>
                 <button data-act="settings" data-icon="settings" title="Settings"></button>
+                <button data-window-action data-act="snap" data-icon="arrow-down" title="Snap player above tabs" hidden></button>
                 <button data-act="showTabs" data-icon="panel-right" title="Show controls and tabs"></button>
               </div>
               <div id="jumps" hidden data-controls></div>
+              <div id="playerMeters" hidden><label>Volume <meter min="0" max="1"></meter></label><label>Brightness <meter min="0" max="2" value="1"></meter></label></div>
               <div id="feedback" hidden></div>
             </div>
             <div id="openingMedia" hidden data-controls><span role="status"></span><button data-icon="x" title="Cancel" aria-label="Cancel opening media"></button></div>
@@ -69,8 +69,6 @@
                 <h1 id="title">Beyond the Ridge</h1>
                 <div id="spec"></div>
               </div>
-              <button data-window-action data-act="detach" data-icon="arrow-up" title="Pop out player" hidden></button>
-              <button data-window-action data-act="newPlayer" data-icon="plus" title="New player window" hidden></button>
               <button class="focusOnly" data-act="sources" data-icon="folder-open" title="Open files and folders"></button>
               <button data-act="bookmark" data-icon="bookmark" title="Add timecoded note (B)"></button>
               <button data-act="more" data-icon="ellipsis" title="Playback options"></button>
@@ -91,12 +89,7 @@
               <div class="flex" id="transport">
                 <button data-act="play" class="play" data-icon="play" title="Play (Space)"></button>
                 <button data-act="prev" data-icon="skip-back" title="Previous file"></button>
-                <button data-act="back" data-icon="rotate-ccw" title="Back 10 seconds">
-                  <small>10</small>
-                </button>
-                <button data-act="forward" data-icon="rotate-cw" title="Forward 10 seconds">
-                  <small>10</small>
-                </button>
+
                 <button data-act="next" data-icon="skip-forward" title="Next file"></button>
                 <div class="clock">
                   <time id="elapsed">00:00</time><span>/</span><time id="duration">00:00</time>
@@ -106,6 +99,9 @@
                 <input type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume" id="volume" />
                 <button data-act="speed" title="Playback speed">1×</button>
                 <button data-act="mixer" data-icon="sliders-vertical" title="EQ and channel mixer"></button>
+              <button data-window-action data-act="detach" data-icon="arrow-up" title="Pop out player" hidden></button>
+              <button data-window-action data-act="newPlayer" data-icon="plus" title="New player window" hidden></button>
+                <button data-window-action data-act="snap" data-icon="arrow-down" title="Snap player above tabs" hidden></button>
                 <button data-act="layout" data-icon="panel-right" title="Focus on video"></button>
                 <button data-act="full" data-icon="maximize" title="Fullscreen (F)"></button>
               </div>
