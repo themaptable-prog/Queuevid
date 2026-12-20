@@ -1,4 +1,5 @@
 // Build a self-contained startup page while retaining the modular source files.
+import { npmVersion } from './release.mjs'
 import { build } from 'esbuild'
 import { readFile, writeFile, readdir } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
@@ -6,6 +7,12 @@ import { gunzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
+const pkg = JSON.parse(await readFile('package.json','utf8'))
+const desktop = JSON.parse(await readFile('desktop/package.json','utf8'))
+const release = pkg.queuevidVersion
+if (npmVersion(release) !== pkg.version || desktop.queuevidVersion !== release || desktop.version !== pkg.version)
+  throw Error('Web and desktop versions must match')
+await writeFile('js/version.js', '// Generated from package.json by build/site.mjs.\nexport const version = ' + JSON.stringify(release) + '\n')
 const css = await Promise.all(['style.css','js/audio.css','js/export.css','js/library.css','js/workspace.css']
   .map(name => readFile(name, 'utf8')))
 const result = await build({
@@ -31,7 +38,7 @@ for (const [name, expected] of Object.entries(decoder)) {
   if (createHash('sha256').update(raw).digest('hex') !== expected) throw Error('Invalid decoder asset ' + name)
 }
 const assets = ['index.html', 'favicon.ico', 'app.webmanifest', 'js/scene-worker.js',
-  'js/codec-worker.js', 'js/stream-worker.js', 'js/mediabunny.mjs', 'js/MediaBunny-LICENSE.txt',
+  'js/stream-worker.js', 'js/mediabunny.mjs', 'js/MediaBunny-LICENSE.txt',
   ...Object.keys(decoder), 'codecs/CODECS.txt', 'codecs/GPL-2.txt',
   ...(await readdir('assets')).filter(name => !name.startsWith('.')).sort().map(name => 'assets/' + name)]
 const manifest = {}
@@ -39,7 +46,6 @@ for (const name of assets) {
   manifest['./' + name] = createHash('sha256').update(await readFile(name)).digest('base64')
 }
 await writeFile('build/assets.json', JSON.stringify(assets, null, 2))
-const release = JSON.parse(await readFile('package.json', 'utf8')).version
 const worker = 'const release = ' + JSON.stringify(release) + '\n' + await readFile('build/cache.js','utf8')
 const version = createHash('sha256').update(JSON.stringify(manifest)).update(worker).digest('hex').slice(0,12)
 await writeFile('sw.js', "const version = '" + version + "'\nconst manifest = " +

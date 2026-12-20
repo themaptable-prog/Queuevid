@@ -61,37 +61,25 @@ async function readVerified([raw, compressed, expected], signal) {
   return bytes
 }
 
-// The caller owns the script URL and can transfer the WASM buffer to a worker.
+// Share a single verified decoder across opens, including quick source
+// changes during initialization. Each worker still owns its decoder state.
+// Neither the recording nor the running native player is part of this cache.
+let engine
+async function initialize() {
+  if (!await installed()) throw Error('Open Queuevid in a recent browser over HTTPS or localhost, or use the desktop app.')
+  const [js, binary] = await Promise.all(files.map(file=>readVerified(file)))
+  // Opaque file origins cannot always clone a compiled module to a worker.
+  const wasm = folder ? binary : await WebAssembly.compile(binary)
+  return {js,wasm}
+}
 export async function decoderAssets(signal) {
   signal?.throwIfAborted()
-  if (!await installed()) throw Error('Open Queuevid in a recent browser over HTTPS or localhost, or use the desktop app.')
-  const [js, wasm] = await Promise.all(files.map(file => readVerified(file, signal)))
+  engine ??= initialize().catch(error => { engine=null; throw error })
+  const {js, wasm} = await engine
   signal?.throwIfAborted()
-  const url = folder ? 'data:text/javascript;base64,' + window.queuevidLocalDecoder[files[0][1]] : URL.createObjectURL(new Blob([js], { type: 'text/javascript' }))
-  return { url, wasm }
-}
-
-// Explicit full-file conversion is independent of incremental playback.
-export async function decode(item, signal, webm) {
-  if (item.file.size > 512 * 1024 * 1024) throw Error('Use the Debian companion for full conversion over 512 MiB.')
-  const { url, wasm } = await decoderAssets(signal)
-  let worker
-  let abort
-  try {
-    signal?.throwIfAborted()
-    worker = decoderWorker('codec-worker.js')
-    return await new Promise((resolve, reject) => {
-      abort = () => reject(new DOMException('Cancelled', 'AbortError'))
-      signal?.addEventListener('abort', abort, { once: true })
-      worker.onmessage = ({ data }) => data.error ? reject(Error(data.error)) : resolve(data.file)
-      worker.onerror = () => reject(Error('The built-in decoder stopped. Try another file or the Debian companion.'))
-      worker.postMessage({ url, wasm, file: item.file, webm, track: item.track || 0 }, [wasm])
-    })
-  } finally {
-    signal?.removeEventListener('abort', abort)
-    worker?.terminate()
-    URL.revokeObjectURL(url)
-  }
+  const url = folder ? 'data:text/javascript;base64,' + window.queuevidLocalDecoder[files[0][1]] :
+    URL.createObjectURL(new Blob([js], {type:'text/javascript'}))
+  return {url, wasm}
 }
 
 // file:// cannot fetch neighbouring assets. The optional local script also

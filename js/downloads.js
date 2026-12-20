@@ -1,6 +1,6 @@
 import { modal, icon } from './ui.js'
 
-const version = '1.5.0'
+import { version } from './version.js'
 const release = 'https://github.com/themaptable-prog/Queuevid/releases/download/v' + version
 
 export function downloads(install) {
@@ -16,10 +16,10 @@ export function downloads(install) {
       <a data-package="portable" class="option" target="_blank" rel="noopener noreferrer"
          href="${release}/Queuevid-Portable-${version}-x64.exe">${icon('download')}<span>Download portable EXE
         <small>Open a single file without installing.</small></span></a>
-      <p role="status">Both downloads include the offline player and playback codecs.</p>
+      <p role="status">Both Windows versions work offline.</p>
       <hr><h3>Debian</h3>
-      <a class="option" href="./Queuevid-Debian-${version}.zip" download>${icon('download')}<span>Download Debian ZIP
-        <small>Extract it, then run <code>sh q</code> in the Queuevid folder.</small></span></a>` : ''}
+      <a class="option" href="https://github.com/themaptable-prog/Queuevid" target="_blank" rel="noopener noreferrer">${icon('folder-open')}<span>Open GitHub repository
+        <small>Sync with Git and run <code>sh q</code> in the Queuevid folder.</small></span></a>` : ''}
     </div>`)
   box.querySelector('#installWeb').onclick = () => {
     box.close()

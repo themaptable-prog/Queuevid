@@ -3,7 +3,6 @@
   "favicon.ico",
   "app.webmanifest",
   "js/scene-worker.js",
-  "js/codec-worker.js",
   "js/stream-worker.js",
   "js/mediabunny.mjs",
   "js/MediaBunny-LICENSE.txt",

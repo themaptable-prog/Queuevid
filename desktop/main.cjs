@@ -94,6 +94,7 @@ async function start() {
     }
   })
   manageBackgroundPlayback(player)
+  if (process.platform === 'win32') require('./updates.cjs').attachUpdates(player, app, home)
   player.webContents.setWindowOpenHandler(() => ({action: 'deny'}))
   player.webContents.on('will-navigate', (event, url) => {
     if (url !== home) event.preventDefault()

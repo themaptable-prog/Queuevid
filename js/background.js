@@ -16,12 +16,17 @@ export function audioHandoff(video, mixer) {
   let unavailable = false
   let pending = false
   const portable = location.protocol !== 'queuevid:'
-  const useAudio = () => portable && enabled() && document.hidden &&
+  const mobile = navigator.userAgentData?.mobile || /Android|iPhone|iPad/i.test(navigator.userAgent)
+  const saved = new WeakMap()
+  // Desktop Chromium can keep the live video running while hidden. Limit
+  // automatic audio-only handoff work to devices that need it.
+  const useAudio = () => portable && (mobile || !!url) && enabled() && document.hidden &&
     document.pictureInPictureElement !== video
   const media = () => current
   function status() {
     if (!enabled()) return 'disabled'
     if (!portable) return 'desktop'
+    if (!mobile && !url) return 'browser'
     if (!file) return 'empty'
     if (unavailable) return 'normal'
     if (url && sound.readyState && !sound.error) return 'ready'
@@ -50,7 +55,7 @@ export function audioHandoff(video, mixer) {
       sound.removeAttribute('src')
       sound.load()
     }
-    if (url) URL.revokeObjectURL(url)
+    if (url?.startsWith('blob:')) URL.revokeObjectURL(url)
     url = null
   }
   function reset() {
@@ -118,11 +123,15 @@ export function audioHandoff(video, mixer) {
     announce()
     // Native audio files and the explicit Listen only mode need no copying.
     const onlyAudio = file.type.startsWith('audio/') || (video.readyState && !video.videoWidth)
-    const ready = onlyAudio ? Promise.resolve(file) :
+    const previous = saved.get(file)?.deref()
+    const ready = previous?.track === track ? Promise.resolve(previous.result) : onlyAudio ? Promise.resolve(file) :
       listen({ file, track }, controller.signal, { copyOnly: true })
     ready.then(result => {
       if (controller.signal.aborted) return
-      url = URL.createObjectURL(result)
+      if (result !== file && result.size < 8*1024*1024) {
+        if (typeof WeakRef === 'function') saved.set(file,new WeakRef({track,result}))
+      }
+      url = result.queuevidURL || URL.createObjectURL(result)
       sound.src = url
     }).catch(() => {
       // Unsupported codecs, silent videos and large files retain the existing
@@ -178,7 +187,7 @@ export function audioHandoff(video, mixer) {
     // Let initial playback and quick file changes win over background indexing.
     clearTimeout(delay)
     if (useAudio()) visibility()
-    else if (file?.size < 512 * 1024 * 1024) delay = setTimeout(prepare, 500)
+    else if (mobile && file?.size < 512 * 1024 * 1024 && !file.queuevidURL) delay = setTimeout(prepare, 1500)
   }
   video.addEventListener('playing', warm)
   video.addEventListener('enterpictureinpicture', visibility)

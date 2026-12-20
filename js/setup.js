@@ -3,18 +3,18 @@ import {available, setupStatus, installTools} from './bridge.js'
 
 export async function companionSetup(onReady){
   if (location.protocol === 'queuevid:') {
-    modal('Playback codecs','<p>The Windows app includes an offline decoder for WMV and other legacy formats. Queuevid tries direct playback first.</p><div class="actions"><button data-close class="primary">Done</button></div>')
+    modal('Playback','<p>The Windows app includes an offline decoder for WMV and other legacy formats. Queuevid tries direct playback first.</p><div class="actions"><button data-close class="primary">Done</button></div>')
     return
   }
   const local=await available()
   let native=local?await setupStatus().catch(()=>null):null
-  const box=modal('Playback & companion setup','<div class="qv-setup"></div>')
+  const box=modal('Playback and Debian tools','<div class="qv-setup"></div>')
   const panel=box.querySelector('.qv-setup')
   let feedback=''
   const isOpen=()=>box.open&&panel.isConnected
   function render(){
     if(!isOpen())return
-    panel.innerHTML='<h3>Playback codecs</h3><p>Included with Queuevid. Direct playback starts first. Compatibility playback uses the built-in decoder on this device.</p>'+
+    panel.innerHTML='<h3>Playback</h3><p>The player includes its own decoder. Debian tools are optional for export and SFTP.</p>'+
       '<hr><h3>Debian companion</h3>'+
       (native?'<p>FFmpeg and ffprobe · '+(native.media?'Ready':'Missing')+'<br>SFTP · '+(native.sftp?'Ready':'Missing')+'</p>'+
         (native.canInstall&&(!native.sftp||!native.media)?
@@ -23,8 +23,8 @@ export async function companionSetup(onReady){
           (!native.sftp?'<button data-native="sftp">Install SFTP support</button>':''):'')+
         (!native.canInstall&&(!native.media||!native.sftp)?'<p>Installing optional system tools needs a Debian administrator session or desktop authorisation agent. Built-in playback works without them.</p>':'')+
         '<p role="status">'+esc(native.message)+'</p>'
-      :'<p>If the companion is running, open its local player. For a first launch, download the Python launcher and run it once from your Debian terminal. It opens Queuevid from wherever you saved it.</p>'+
-       '<a class="secondary" href="http://127.0.0.1:8765/">Open local player</a> · <a href="./Queuevid.pyz" download>Download Queuevid.pyz</a><p><code>python3 Queuevid.pyz</code></p>')+
+      :'<p>Sync the Queuevid Git repository on Debian. Run <code>sh q</code> from its root and open the address shown in the menu.</p>'+
+       '<a class="secondary" href="http://127.0.0.1:8765/">Open local player</a>')+
       '<p role="status" class="progress"></p><div class="actions">'+(typeof onReady==='function'?'<button class="primary" data-retry>Play file</button>':'')+'<button data-close>Done</button></div>'
     panel.querySelector('.progress').textContent=feedback
     for(const b of panel.querySelectorAll('[data-native]')){

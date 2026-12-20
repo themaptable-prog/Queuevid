@@ -1,3 +1,4 @@
+import { materialize } from './bridge.js'
 // Only the user's explicit "Keep offline" choice writes media bytes.
 // File handles and review state survive permission expiry independently.
 const scope = new URL('../', import.meta.url).pathname
@@ -132,8 +133,9 @@ export function save(items, session) {
 
 export async function keep(item, enabled = true) {
   if (enabled && !item.file) throw new Error('Reconnect this file before keeping a copy.')
+  const copy = enabled && await materialize(item.file)
   await transaction(['copies'], 'readwrite', (copies) => {
-    if (enabled) copies.put(item.file, item.id)
+    if (enabled) copies.put(copy, item.id)
     else copies.delete(item.id)
   })
   item.offline = enabled

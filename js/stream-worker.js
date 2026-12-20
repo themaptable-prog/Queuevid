@@ -14,16 +14,61 @@ function run(command, args) {
   }
 }
 
+// WORKERFS needs synchronous slice reads. This runs only inside the dedicated
+// worker. Keep a few nearby ranges for seeks and never stage the full source.
+function localRanges(file) {
+  const url = new URL(file.queuevidURL)
+  if (url.origin !== self.location.origin || url.hostname !== '127.0.0.1' ||
+      !/^\/api\/local\/stream\/[\w-]{32}$/.test(url.pathname) || url.search || url.hash)
+    throw Error('Reopen the selected local recording.')
+  const size = file.size
+  const step = 512 * 1024
+  const cache = new Map()
+  function block(first) {
+    if (cache.has(first)) return cache.get(first)
+    const last = Math.min(first + step, size) - 1
+    const xhr = new XMLHttpRequest()
+    xhr.open('GET', url.href, false)
+    xhr.setRequestHeader('Range', 'bytes=' + first + '-' + last)
+    xhr.responseType = 'arraybuffer'
+    xhr.send()
+    const range = 'bytes ' + first + '-' + last + '/' + size
+    if (xhr.status !== 206 || xhr.getResponseHeader('Content-Range') !== range ||
+        xhr.response?.byteLength !== last - first + 1) throw Error('Reopen the selected local recording.')
+    const blob = new Blob([xhr.response])
+    if (cache.size >= 8) cache.delete(cache.keys().next().value)
+    cache.set(first, blob)
+    return blob
+  }
+  return {
+    size,
+    slice(start, end) {
+      const pieces = []
+      for (let i = Math.floor(start/step)*step; i < Math.min(end, size); i += step)
+        pieces.push(block(i).slice(Math.max(0, start - i), Math.min(step, end - i)))
+      return pieces.length === 1 ? pieces[0] : new Blob(pieces)
+    }
+  }
+}
+
 async function open({url, wasm, file, track}) {
   if (core) throw Error('This worker already has an open file.')
   importScripts(url)
-  core = await createFFmpegCore({wasmBinary: wasm})
+  const config = wasm instanceof WebAssembly.Module ? {
+    instantiateWasm(imports, ready) {
+      const instance = new WebAssembly.Instance(wasm,imports)
+      ready(instance,wasm)
+      return instance.exports
+    }
+  } : {wasmBinary:wasm}
+  core = await createFFmpegCore(config)
   core.setLogger(({type, message}) => {
     if (type === 'stderr' && message && !message.startsWith('Aborted(')) lastError = message
   })
   const fs = core.FS
   fs.mkdir('/source')
-  fs.mount(fs.filesystems.WORKERFS, {blobs: [{name: 'media', data: file}]}, '/source')
+  const data = file.queuevidURL ? localRanges(file) : file
+  fs.mount(fs.filesystems.WORKERFS, {blobs: [{name: 'media', data}]}, '/source')
   run('ffprobe', ['-v', 'error', '-protocol_whitelist', 'file', '-show_entries',
     'format=duration:stream=index,duration,codec_type,width,height,avg_frame_rate,sample_aspect_ratio:stream_disposition=attached_pic:stream_side_data=rotation',
     '-of', 'json', '-o', '/info.json', inputPath])

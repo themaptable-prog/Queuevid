@@ -1,5 +1,5 @@
 // Isolated preload. No Node or IPC functions are exposed to the page.
-const { ipcRenderer } = require('electron')
+const { ipcRenderer, contextBridge } = require('electron')
 
 window.addEventListener('DOMContentLoaded', () => {
   const media = document.getElementById('video')
@@ -26,3 +26,26 @@ window.addEventListener('DOMContentLoaded', () => {
   })
   update()
 }, { once: true })
+
+// Narrow, isolated desktop update controls. No raw IPC event or object is exposed.
+if (process.isMainFrame && process.platform === 'win32') {
+  async function invoke(action,...args) {
+    const reply = await ipcRenderer.invoke('queuevid:update-' + action,...args)
+    if (reply?.error) throw new Error(reply.error)
+    return reply
+  }
+  contextBridge.exposeInMainWorld('queuevidUpdates',{
+    check: () => invoke('check'),
+    install: version => {
+      if (!navigator.userActivation.isActive || typeof version !== 'string')
+        throw new Error('Use the Update and restart button to confirm this update.')
+      return invoke('install',version)
+    },
+    onProgress(callback) {
+      if (typeof callback !== 'function') throw new TypeError('Expected a progress callback.')
+      const listener = (_event,percent) => callback(percent)
+      ipcRenderer.on('queuevid:update-progress',listener)
+      return () => ipcRenderer.removeListener('queuevid:update-progress',listener)
+    }
+  })
+}

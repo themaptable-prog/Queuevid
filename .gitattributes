@@ -8,3 +8,10 @@ assets/* -text
 codecs/* -text
 *.zip binary
 *.pyz binary
+js/*.js eol=lf
+js/*.css eol=lf
+style.css eol=lf
+build/* eol=lf
+desktop/*.ps1 eol=lf
+q eol=lf
+companion/*.sh eol=lf

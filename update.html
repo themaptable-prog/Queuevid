@@ -33,7 +33,7 @@
   </section>
   <noscript>Enable JavaScript and reload this page to update Queuevid.</noscript>
   <progress aria-label="Checking Queuevid" hidden></progress>
-  <nav><button hidden>Check again</button><a href="./">Open Queuevid</a></nav>
+  <nav><button hidden>Check again</button><a href="./index.html">Open Queuevid</a></nav>
   <small>Your library, playlists and settings stay on this device. Open player windows keep playing until you choose to close them.</small>
 </main>
 <script type="module">
@@ -43,88 +43,33 @@
   const progress = document.querySelector('progress')
   const button = document.querySelector('button')
   const open = document.querySelector('a')
-  const root = new URL('./', location.href)
-  const pending = 'The full update may still be publishing. Wait a few minutes and check again. If it persists, confirm that the host has the complete Queuevid site and that your browser has free space.'
-
   function report(title, message) {
     heading.textContent = title
     info.textContent = message
-  }
-
-  // A registration may already be active for the previous release.
-  function activated(worker) {
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => finish(false), 180000)
-      function finish(ok) {
-        clearTimeout(timer)
-        worker.removeEventListener('statechange', check)
-        if (ok) resolve()
-        else reject(new Error(pending))
-      }
-      function check() {
-        if (worker.state === 'activated') finish(true)
-        if (worker.state === 'redundant') finish(false)
-      }
-      worker.addEventListener('statechange', check)
-      check()
-    })
-  }
-
-  function identify(worker) {
-    return new Promise((resolve, reject) => {
-      const channel = new MessageChannel()
-      const timer = setTimeout(() => {
-        channel.port1.close()
-        reject(new Error(pending))
-      }, 5000)
-      channel.port1.onmessage = event => {
-        clearTimeout(timer)
-        channel.port1.close()
-        resolve(event.data)
-      }
-      worker.postMessage('queuevid-version', [channel.port2])
-    })
   }
 
   async function update() {
     main.removeAttribute('data-ready')
     button.hidden = open.hidden = true
     progress.hidden = false
-    report('Checking for updates', 'Keep this tab open while Queuevid checks the published version.')
+    report('Checking for updates', 'Keep this tab open while Queuevid checks the published release.')
     try {
-      if (!navigator.serviceWorker || !/^https?:$/.test(location.protocol)) {
-        report('Open the website', 'Use the Queuevid website over HTTPS or the local player on localhost in the browser profile you used to install it.')
+      if (!/^https?:$/.test(location.protocol) || !navigator.serviceWorker) {
+        report('Open the website', 'Use the Queuevid website or localhost in the browser profile you used to install the app.')
         return
       }
-      // Both sw.js and this page bypass Queuevid's cache, even in 1.4.
-      const response = await fetch('./sw.js?check=' + Date.now(), {cache: 'no-store'})
-      const source = response.ok ? await response.text() : ''
-      const version = /^const version = '([a-f0-9]{12})'/m.exec(source)?.[1]
-      const release = /^const release = "([\d.]+)"/m.exec(source)?.[1]
-      if (!version || !release) {
-        report('Update not published yet', 'This site is still serving an older or incomplete version. Try again after the full Queuevid release has been published here.')
-        return
-      }
-      report('Checking Queuevid ' + release, 'Queuevid is checking the offline files. The first update includes the built-in decoder and can take a few minutes.')
-      const sw = navigator.serviceWorker
-      let reg = await sw.getRegistration(root.href)
-      if (reg?.scope === root.href && reg.active?.scriptURL === new URL('sw.js', root).href) {
-        if (!reg.installing && !reg.waiting) await reg.update()
-      } else {
-        reg = await sw.register('./sw.js', {scope: './', updateViaCache: 'none'})
-      }
-      const worker = reg.installing || reg.waiting || reg.active
-      if (!worker) throw new Error(pending)
-      await activated(worker)
-      const live = await identify(worker)
-      if (live.version !== version || live.release !== release || reg.active !== worker || sw.controller !== worker) {
-        throw new Error(pending)
-      }
+      open.href = './'
+      // Also works when upgrading a copy installed before in-app updates.
+      const {checkWebUpdate,applyWebUpdate} = await import('./js/web-update.js?check=' + Date.now())
+      const check = await checkWebUpdate()
+      report('Checking Queuevid v' + check.version, 'Checking offline files and downloading any changes. This may take a few minutes.')
+      const {version} = await applyWebUpdate()
       main.setAttribute('data-ready', '')
-      report('Queuevid ' + release + ' is ready', 'Open the updated player here. For an installed copy, finish playback, then close and reopen Queuevid in this browser profile.')
+      report('Queuevid v' + version + ' is ready', 'Open the updated player here. For an installed copy, finish playback, then close and reopen Queuevid in this browser profile.')
     } catch (error) {
-      if (!navigator.onLine) report('You’re offline', 'Reconnect to the internet and check again. You can still open an existing offline copy.')
-      else report('Update not confirmed', error.message === pending ? pending : 'Check your connection and allow site storage for Queuevid. Then try again after the site finishes publishing.')
+      if (!navigator.onLine) report('You’re offline', 'Reconnect to check again. You can still open an existing offline copy.')
+      else report('Update not confirmed', error instanceof TypeError ?
+        'Check your connection and allow site storage for Queuevid. Try again after the full site has been published.' : error.message)
     } finally {
       progress.hidden = true
       button.hidden = open.hidden = false

@@ -18,7 +18,7 @@ for locale in ['en-US', 'en-GB']:
     shutil.copy2(runtime / 'locales' / (locale + '.pak'), payload / 'locales')
 shutil.copy2(branded, payload / 'Queuevid.exe')
 app.mkdir(parents=True, exist_ok=True)
-for name in ['package.json', 'main.cjs', 'preload.cjs']:
+for name in ['package.json', 'main.cjs', 'preload.cjs', 'updates.cjs', 'finish-update.ps1']:
     shutil.copy2(desktop / name, app / name)
 for relative in json.loads((project / 'build' / 'assets.json').read_text()):
     # Windows carries the unpacked decoder and its notices separately.

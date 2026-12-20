@@ -2,6 +2,9 @@
 const localOrigin = location.protocol === 'http:' && location.hostname === '127.0.0.1'
 const sources = new WeakMap()
 const originalLocations = new WeakMap()
+// Keep the playback route for recent local sources. Every open still asks
+// the companion to validate the selected file and return its current token.
+const localReferences = new Map()
 let statusPromise
 
 async function call(operation, data, signal) {
@@ -47,13 +50,12 @@ export async function available() {
 }
 
 async function sourceID(file, signal) {
+  if (sources.has(file)) return sources.get(file)
   if (!(file instanceof Blob)) throw new Error('Reopen the source file to continue.')
-  if (!sources.has(file)) {
-    const job = query('stage', file, signal).then((result) => result.id)
-    sources.set(file, job)
-    job.catch(() => sources.delete(file))
-  }
-  return sources.get(file)
+  const job = query('stage', file, signal).then(result => result.id)
+  sources.set(file, job)
+  job.catch(() => sources.delete(file))
+  return job
 }
 
 export async function frameAt(item, time, direction = 0) {
@@ -61,31 +63,17 @@ export async function frameAt(item, time, direction = 0) {
   return (await query('frame', { id, time, direction })).time
 }
 
-async function render(item, options, label) {
-  const { signal, ...settings } = options
+// Times are in seconds. The end boundary is exclusive.
+export async function exportClip(item, { start, end, fast = false, signal, audioTrack = 0 }) {
+  if (!(Number.isFinite(start) && start >= 0 && start < end && Number.isFinite(end)))
+    throw Error('Mark a valid clip before exporting.')
   const id = await sourceID(item.file, signal)
-  const response = await call('media', { id, ...settings }, signal)
+  const response = await call('media', { id, start, end, fast, audioTrack }, signal)
   const suffix = response.headers.get('X-Queuevid-Type')
-  const name = (item.name || item.file.name).replace(/\.[^.]*$/, '') + label + suffix
+  const name = (item.name || item.file.name).replace(/\.[^.]*$/, '') + '-clip' + suffix
   const output = await response.blob()
   if (!output.size) throw new Error('No frames were exported. Check the selected range.')
   return new File([output], name, { type: output.type })
-}
-
-// Times are in seconds. The end boundary is exclusive.
-export function exportClip(item, { start, end, fast = false, signal, audioTrack = 0 }) {
-  return render(item, { start, end, fast, signal, audioTrack }, '-clip')
-}
-
-export async function transcode(item, signal, webm = false) {
-  const file = await render(item, { signal, webm, audioTrack: item.track || 0 }, '-compatible')
-  const original = originalLocations.get(item.file)
-  if (original) {
-    originalLocations.set(file, original)
-    file.queuevidPath = item.file.queuevidPath
-    file.queuevidCreated = item.file.queuevidCreated
-  }
-  return file
 }
 
 export async function locate(item) {
@@ -120,15 +108,72 @@ export async function reconnect(item) {
   return null
 }
 
+// Only Keep offline needs a complete local file. Playback and indexing can
+// use the selected file through a same-origin, process-scoped range URL.
+export async function materialize(file, signal) {
+  if (!file?.queuevidURL) return file
+  const response = await fetch(file.queuevidURL, { signal, cache: 'no-store', redirect: 'error' })
+  if (!response.ok) throw Error('Reopen the original recording to keep it offline.')
+  const blob = await response.blob()
+  if (blob.size !== file.size) throw Error('The recording changed while being read.')
+  return new File([blob], file.name, { type: file.type, lastModified: file.lastModified })
+}
+
+// Explicit byte spans also keep probe and seek reads small on very long files.
+export function mediaSource(file, media) {
+  if (!file?.queuevidURL) return new media.BlobSource(file)
+  const controller = new AbortController()
+  return new media.StreamSource({
+    getSize: () => file.size,
+    maxCacheSize: 4 * 1024 * 1024,
+    prefetchProfile: 'fileSystem',
+    async read(start, end) {
+      const response = await fetch(file.queuevidURL, {
+        signal: controller.signal, cache: 'no-store', redirect: 'error',
+        headers: {Range: 'bytes=' + start + '-' + (end - 1)}
+      })
+      const expected = 'bytes ' + start + '-' + (end - 1) + '/' + file.size
+      if (response.status !== 206 || response.headers.get('Content-Range') !== expected) {
+        await response.body?.cancel()
+        throw Error('The local recording changed. Reopen the file to continue.')
+      }
+      return response.body
+    },
+    dispose: () => controller.abort(),
+  })
+}
+
 async function openEntry(where, entry, session, signal) {
   const mode = where.remote ? 'remote' : 'local'
-  const response = await call(mode + '/open', { session, path: entry.path }, signal)
-  const blob = await response.blob()
-  const modified = entry.modified || Number(response.headers.get('X-Queuevid-Modified'))
-  const file = new File([blob], entry.name, { type: blob.type, lastModified: modified })
-  const id = response.headers.get('X-Queuevid-ID')
+  const response = await call(mode + '/open', { session, path: entry.path, reference: !where.remote }, signal)
+  let file, id
+  if (!where.remote && response.headers.get('Content-Type')?.startsWith('application/json')) {
+    const info = await response.json()
+    id = info.id
+    if (!/^[a-zA-Z0-9_-]{32}$/.test(id)) throw Error('Invalid local recording reference.')
+    const existing = localReferences.get(id)
+    if (existing && existing.queuevidPath === entry.path && existing.name === entry.name &&
+        existing.size === info.size && existing.lastModified === info.modified) {
+      localReferences.delete(id)
+      localReferences.set(id, existing)
+      return existing
+    }
+    file = {
+      name: entry.name, size: info.size, type: info.type, lastModified: info.modified,
+      queuevidURL: location.origin + '/api/local/stream/' + id,
+      queuevidCreated: info.created || null,
+    }
+    localReferences.set(id, file)
+    if (localReferences.size > 32) localReferences.delete(localReferences.keys().next().value)
+  } else {
+    // SFTP files and older companion processes still send a binary response.
+    const blob = await response.blob()
+    const modified = entry.modified || Number(response.headers.get('X-Queuevid-Modified'))
+    file = new File([blob], entry.name, { type: blob.type, lastModified: modified })
+    id = response.headers.get('X-Queuevid-ID')
+    file.queuevidCreated = Number(response.headers.get('X-Queuevid-Created')) || null
+  }
   file.queuevidPath = where.remote ? 'sftp://' + where.host + ':' + where.port + entry.path : entry.path
-  file.queuevidCreated = Number(response.headers.get('X-Queuevid-Created')) || null
   originalLocations.set(file, { ...where, id, path: entry.path })
   sources.set(file, Promise.resolve(id))
   return file

@@ -10,6 +10,7 @@ import mimetypes
 import os
 from pathlib import Path
 import posixpath
+import re
 import secrets
 import shutil
 import subprocess
@@ -47,7 +48,10 @@ WORKERS = threading.BoundedSemaphore(2)
 class Source:
     path: Path
     local: bool
-    modified: int
+    identity: tuple
+
+    def matches(self, stat):
+        return self.identity == (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
 
 
 def suffix(name):
@@ -146,15 +150,28 @@ class Server(ThreadingHTTPServer):
         self.origin = f"http://{self.host}"
         self.temporary = temporary
         self.sources = {}
+        self.local_ids = {}
+        self.source_lock = threading.Lock()
 
-    def register(self, path, local=False):
-        key = secrets.token_urlsafe(24)
-        self.sources[key] = Source(path, local, path.stat().st_mtime_ns)
-        return key
+    def register(self, path, local=False, stat=None):
+        stat = stat or path.stat()
+        item = Source(path, local, (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns))
+        with self.source_lock:
+            # Reopening a recording in this running server should not accumulate
+            # additional references. Replacements get a fresh, independent ID.
+            old = self.local_ids.get(path) if local else None
+            if old and self.sources.get(old) == item:
+                return old
+            key = secrets.token_urlsafe(24)
+            self.sources[key] = item
+            if local:
+                self.local_ids[path] = key
+                self.sources.pop(old, None)
+            return key
 
     def source(self, data):
         item = self.sources.get(data["id"])
-        if not item or item.path.stat().st_mtime_ns != item.modified:
+        if not item or not item.matches(item.path.stat()):
             raise ValueError("The source changed or expired. Re-open it and try again.")
         return item
 
@@ -174,7 +191,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Cache-Control", "no-store" if self.command == "POST" else "no-cache")
+        private = self.command == "POST" or self.path.startswith("/api/")
+        self.send_header("Cache-Control", "no-store" if private else "no-cache")
         for name, value in (headers or {}).items():
             self.send_header(name, str(value))
         self.end_headers()
@@ -184,20 +202,27 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(status, "application/json", len(body))
         self.wfile.write(body)
 
-    def send_file(self, path, headers=None):
+    def send_file(self, path, headers=None, source=None):
         with path.open("rb") as file:
-            size = os.fstat(file.fileno()).st_size
-            if self.command == "GET":
-                if self.headers.get("Range", "").startswith("bytes="):
+            stat = os.fstat(file.fileno())
+            if source and not source.matches(stat):
+                return self.reply(410, "text/plain", 0)
+            size = stat.st_size
+            if self.command in ("GET", "HEAD"):
+                if self.command == "GET" and self.headers.get("Range", "").startswith("bytes="):
                     return self.partial(file, size, known_type(path))
                 headers = {"Accept-Ranges": "bytes"}
             self.reply(200, known_type(path), size, headers)
-            shutil.copyfileobj(file, self.wfile, 512 * 1024)
+            if self.command != "HEAD":
+                shutil.copyfileobj(file, self.wfile, 512 * 1024)
 
     def partial(self, file, size, mime):
         # The media element may request only the bytes near a seek target.
         try:
-            left, right = self.headers["Range"][6:].split("-")
+            span = re.fullmatch(r"bytes=([0-9]*)-([0-9]*)", self.headers["Range"])
+            if not span or len(self.headers.get_all("Range")) != 1:
+                raise ValueError
+            left, right = span.groups()
             first = int(left) if left else max(0, size - int(right))
             last = min(size - 1, int(right)) if left and right else size - 1
             if first < 0 or first > last:
@@ -215,11 +240,25 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(data)
             remaining -= len(data)
 
+    def do_HEAD(self):
+        self.do_GET()
+
     def do_GET(self):
         if self.headers.get("Host") != self.server.host:
             return self.send_error(403)
         location = unquote(urlsplit(self.path).path).lstrip("/") or "index.html"
         try:
+            # Only an authorised POST can register a local media source.
+            # No path, file name or directory is accepted on the read route.
+            if location.startswith("api/"):
+                if (self.headers.get("Origin", self.server.origin) != self.server.origin
+                        or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin"):
+                    return self.reply(403, "text/plain", 0)
+                token = re.fullmatch(r"/api/local/stream/([A-Za-z0-9_-]{32})", self.path)
+                source = token and self.server.sources.get(token[1])
+                if not source or not source.local:
+                    return self.reply(404, "text/plain", 0)
+                return self.send_file(source.path, source=source)
             path = (SITE / location).resolve()
             if (path.is_relative_to(SITE) and not path.is_relative_to(Path(__file__).parent.resolve())
                     and suffix(path.name) in ASSETS and path.is_file()
@@ -337,7 +376,10 @@ class Handler(BaseHTTPRequestHandler):
                     path.unlink(missing_ok=True)
                     raise
             info = path.stat()
-            key = self.server.register(path, local)
+            key = self.server.register(path, local, info)
+            if local and data.get("reference") is True:
+                return self.respond({"id": key, "size": info.st_size, "type": known_type(path),
+                                     "modified": int(info.st_mtime * 1000), "created": birth_ms(info)})
             self.send_file(path, {"X-Queuevid-ID": key, "X-Queuevid-Created": birth_ms(info) if local else 0,
                                   "X-Queuevid-Modified": int(info.st_mtime * 1000)})
         elif api == "/api/locate":

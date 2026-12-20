@@ -126,20 +126,18 @@ def thumbnail(path, seconds, connection):
 
 
 def render(path, settings, target, connection=None):
+    if "start" not in settings or "end" not in settings:
+        raise ValueError("Mark a clip before exporting.")
+    start, end = float(settings["start"]), float(settings["end"])
+    if not 0 <= start < end < math.inf:
+        raise ValueError("Choose a valid clip range.")
     video, audio, _, _ = inspect(path, path.stat().st_mtime_ns)
     track = int(settings.get("audioTrack", 0))
     if track < 0 or (audio and track >= audio):
         raise ValueError("Choose an available audio track.")
     fast = settings.get("fast") is True
-    command = [executable("ffmpeg"), "-nostdin", "-v", "error"]
-    if "start" in settings:
-        start, end = float(settings["start"]), float(settings["end"])
-        if not 0 <= start < end < math.inf:
-            raise ValueError("Choose a valid clip range.")
-        command.extend(["-ss", f"{start:.6f}"])
-    command.extend([*_INPUT, "-i", str(path)])
-    if "start" in settings:
-        command.extend(["-t", f"{end - start:.6f}"])
+    command = [executable("ffmpeg"), "-nostdin", "-v", "error", "-ss", f"{start:.6f}",
+               *_INPUT, "-i", str(path), "-t", f"{end - start:.6f}"]
     if video:
         command.extend(["-map", "0:V:0"])
     if audio:
@@ -148,14 +146,6 @@ def render(path, settings, target, connection=None):
     if fast:
         result = target.with_suffix(".mkv" if video else ".mka")
         command.extend(["-c", "copy", "-avoid_negative_ts", "make_zero"])
-    elif settings.get("webm") is True:
-        result = target.with_suffix(".webm")
-        if video:
-            command.extend(["-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "7",
-                            "-row-mt", "1", "-threads", "3", "-crf", "30", "-b:v", "0",
-                            "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-pix_fmt", "yuv420p"])
-        if audio:
-            command.extend(["-c:a", "libopus", "-b:a", "128k", "-ar", "48000"])
     else:
         result = target.with_suffix(".mp4" if video else ".m4a")
         if video:
@@ -163,12 +153,11 @@ def render(path, settings, target, connection=None):
                             "-threads", "3", "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",
                             "-pix_fmt", "yuv420p", "-fps_mode", "passthrough",
                             "-enc_time_base:v", "1:1000000"])
-            if "start" in settings:
-                # With presentation-order packets, the last frame has no later
-                # NEXT_PTS. Hold it to the requested end even on sparse VFR clips.
-                duration = f"{end - start:.6f}"
-                timing = rf"setts=duration=if(lte(NEXT_PTS\,PTS)\,{duration}/TB-PTS\,DURATION)"
-                command.extend(["-bf:v", "0", "-bsf:v", timing])
+            # With presentation-order packets, the last frame has no later
+            # NEXT_PTS. Hold it to the requested end even on sparse VFR clips.
+            duration = f"{end - start:.6f}"
+            timing = rf"setts=duration=if(lte(NEXT_PTS\,PTS)\,{duration}/TB-PTS\,DURATION)"
+            command.extend(["-bf:v", "0", "-bsf:v", timing])
         if audio:
             command.extend(["-c:a", "aac", "-b:a", "256k"])
         command.extend(["-movflags", "+faststart"])

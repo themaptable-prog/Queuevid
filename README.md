@@ -1,4 +1,4 @@
-# Queuevid 1.5.0
+# Queuevid
 
 Queuevid is an installable offline media player for reviewing local audio and video. Five short photo sequences with original stereo sound are included. Select **Open media** to start your own queue, or drop files onto the player. The first sample opens paused at 16 seconds so you can try stepping in both directions.
 
@@ -8,30 +8,32 @@ Queuevid is an installable offline media player for reviewing local audio and vi
 - **Extracted site** — Extract the entire GitHub Pages ZIP, keep its folders together and double-click `index.html` for local playback. To install the web app, open it over HTTPS or localhost.
 - **Windows installer** — Choose **Download Windows installer**. Run the downloaded EXE to install for your Windows account with Start menu and desktop shortcuts. Remove it from Windows Installed apps.
 - **Windows portable** — Choose **Download portable EXE**. Open that single file. It unpacks its runtime into a temporary folder for the duration of the session. Both desktop editions are for 64-bit Windows 10 and 11 and include the runtime and offline codec pack. They save the library and preferences in the Windows account's application data. They share the desktop profile. Chrome's library belongs to the site.
-- **Debian** — Download the Debian ZIP, extract it and run `sh q` from the directory containing `q`. Use option 3 to start silently and option 0 to exit the menu. Later, run `sh q` and choose 6 to stop. The default companion mode enables Debian folder access. Option 8 switches between companion and web-only mode for the next launch. [All Debian commands](companion/README.md)
+- **Debian** — Use the same Git checkout as GitHub Pages. Run `sh q` in the repository root. Option 3 starts silently and option 6 stops the server. See the [companion guide](companion/README.md) for folder access, SFTP and optional tools.
 
 ## Publish on GitHub Pages
 
-1. Extract the **GitHub Pages** ZIP into the repository root. In RepoDeck, sync the whole release together, including `index.html`, `sw.js`, `update.html`, `assets/`, `js/` and `codecs/`. Keep the Windows EXEs out of the branch and offline cache.
-2. [Create the Queuevid release](https://github.com/themaptable-prog/Queuevid/releases/new) with tag `v1.5.0`. Attach `Queuevid-Setup-1.5.0-x64.exe` and `Queuevid-Portable-1.5.0-x64.exe` as release assets. Publish the release so the web player's Windows buttons can download those files. See [Windows packaging and publishing](desktop/README.md) for details and how to change the repository URL.
-3. In **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, and save. Substitute your publishing branch if needed. [GitHub Pages guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
-4. Open the published HTTPS page. Wait until **Settings** says **App cached for offline use**. Choose **Install or download Queuevid → Install from Chrome or Edge** there, or use the install option in Chrome or Edge. On a supported mobile browser, use **Add to Home screen**.
-5. Try opening the installed app with networking disabled. The offline cache includes the player, decoder and sample media. Use a file’s **⋮ → Keep offline** to save an independent copy in browser storage. Large files need enough free space on that device.
+1. Extract the inner GitHub Pages ZIP into the repository root. Use RepoDeck to sync the source and generated files together. Include `.github/workflows/windows-release.yml`, `.nojekyll`, `.gitattributes`, `q`, `companion/`, `js/`, `codecs/`, `assets/`, `update.html`, `sw.js` and `index.html`. Leave release archives and Windows executables out of Git. Remove legacy Debian ZIPs, `Queuevid.pyz`, `build/launcher.py` and `js/codec-worker.js` from the old tree if necessary.
+2. Use the repository’s current Pages deployment. On a new repository, choose **Settings → Pages → Deploy from a branch** and the root of your publishing branch.
+3. For Windows, attach both EXEs unchanged to a [new GitHub Release](https://github.com/themaptable-prog/Queuevid/releases/new) with the version tag displayed in Settings. Alternatively run **Actions → Publish Queuevid for Windows** once for that version. This manual workflow builds and publishes both files. See the [Windows release guide](desktop/README.md). Only use one publishing method per tag.
+4. Open [Queuevid](https://themaptable-prog.github.io/Queuevid/) online. When Settings says **App cached for offline use**, the app and included decoder can be used offline. To store a personal recording in the browser, use its **⋮ → Keep offline** action.
 
-## Update an existing installation
+## Updates
 
-- **Chrome or installed web app** — Once the new Pages deployment is live, close all Queuevid tabs and app windows. While online, use the same browser profile to open the [Queuevid update page](https://themaptable-prog.github.io/Queuevid/update.html) or `update.html` on your own deployment. Wait for **Queuevid 1.5.0 is ready**, then choose **Open Queuevid** or reopen the installed app. Check **Settings** for **Queuevid 1.5.0** and **App cached for offline use**. Clearing site data deletes your library and offline copies.
-- **Windows** — Close Queuevid and run the updated installer or replace the portable EXE. The desktop app uses its own copy of the player.
-- **Debian** — Stop the background server with `sh q stop` or press **Ctrl+C** in the foreground terminal. Extract the new ZIP and run `sh q` in the updated directory. Use the same local address and browser profile to retain your library.
+- **Chrome and installed web app** — Open **Settings → Check for updates**. Choose **Download update** if offered. The player verifies new files and reuses unchanged assets. **Restart Queuevid** applies the new page when you are ready. Playback keeps going during the download. If an old version has no in-app updater, first open the [update page](https://themaptable-prog.github.io/Queuevid/update.html) online in the same browser profile after deployment. Reopen the installed app. Keep site data to preserve notes, playlists and offline media.
+- **Windows** — Older versions need the new installer or portable EXE once. From then on, use **Settings → Check for updates → Update and restart**. Queuevid checks the matching GitHub Release asset and verifies its size and SHA-256. The portable edition keeps a backup beside the executable. Confirm the update after finishing playback.
+- **Debian** — Use the normal Git sync, then restart the server in the same checkout. If running silently, use `sh q restart`. Reload the same local address. **Settings → Check local files** refreshes the browser cache from that checkout.
+- **Extracted files** — Replace the extracted site with a newer complete build. For browser installation and online updates, run the site from GitHub Pages or localhost.
 
-For a local web server without the companion, run `python -m http.server 8000 --bind 127.0.0.1` in the extracted site directory and open [localhost](http://127.0.0.1:8000/).
+## Release numbering
+
+The public version uses `vYYYY.DD.MM.#`. For example, 21 December 2026 starts at `v2026.21.12.1`. Run `npm ci` once, then `npm run release` to increment the number for a new release using the Australia/Sydney calendar day. A date change resets the counter to 1. Run `npm run build` to rebuild the existing release without changing the number. The internal npm version is separate because it requires semantic versioning. The public tag, displayed version, Windows filenames and release check use the date format.
 
 ## Background playback
 
 **Settings → Continue playing in the background** is enabled by default. Queuevid respects your existing choice when upgrading. Start playback, then minimise the window, switch apps or lock the screen. Leave Queuevid running. Closing it or putting the entire computer to sleep stops playback.
 
 - **Windows installer and portable app** request that the computer stay active during playback. The display may turn off. Pausing, stopping or turning off background playback releases the request.
-- **Chrome, installed web app and Debian** use the same browser player. For supported movies, Queuevid copies the selected audio track into a temporary local file while the video plays. It switches to that soundtrack when hidden and brings the video back to the current time on return. Lock-screen controls can pause, seek and change tracks on supported devices. Keep Debian running when the queue uses Debian files.
+- **Chrome, installed web app and Debian** use the same browser player. On desktop Chrome, the original player stays active. On mobile, for supported movies, Queuevid prepares a temporary audio track while the video plays. It switches to that soundtrack when hidden and brings the video back to the current time on return. Lock-screen controls can pause, seek and change tracks on supported devices. Keep Debian running when the queue uses Debian files.
 - **Before locking a phone**, open Settings and look for **Background audio ready for this file**. Tap **Prepare background audio** if offered. This is useful for source files of 512 MiB or larger, which otherwise wait until the page is hidden before preparing. Automatic preparation copies audio without re-encoding and is limited to 192 MiB of audio. Silent videos, incompatible codecs and tracks with substantially different timing keep ordinary playback.
 - **If audio stops**, try **Playback options → Listen only** while the player is visible. With unsupported media this may take longer to prepare. A browser or operating system can still suspend a page or local server. If the browser blocks playback, bring Queuevid back and tap Play.
 
@@ -57,9 +59,9 @@ The shared toolbar separates **video frame stepping** from **thumbnail stepping*
 
 Queuevid tries direct playback first. If a device cannot play a supported recording, such as a WMV file, the included decoder processes short sections on demand. No separate codec download is required. **Compatibility playback** can reduce video resolution and frame rate and mix audio to stereo. If only audio is readable, Queuevid can play that track. The built-in samples also have backup MP3 soundtracks and matching still images.
 
-For difficult recordings, choose **Playback options → Make full playback copy**. This optional conversion takes time and leaves the original unchanged. The built-in converter accepts files up to 512 MiB and needs free memory. For larger conversions, use the companion with system FFmpeg.
+Queuevid never converts an entire movie to begin playback. It opens native formats directly. Unsupported formats use a short opening section, then decode close to the playhead. The player keeps its verified decoder ready during the session and caches up to 12 small opening sections in memory. A fresh selection, app restart or an unsupported format can still take a moment. Reopening a library entry with the same source can reuse its initial section.
 
-The optional single-file companion runs with `python3 Queuevid.pyz` in Debian using Python 3.10 or later. Open the printed local address. Under **Settings → Playback codecs & companion setup**, choose **Install Debian FFmpeg** for companion exports and conversions or **Install SFTP support** for remote folders. These installations use Debian package repositories and may need authorisation. See the [companion guide](companion/README.md).
+**Browse by full path** reads local Debian files on demand. SFTP still downloads the chosen file before playback. **Settings → Playback and Debian tools** covers optional system tools for exports and SFTP. They are separate from local playback.
 
 ## Review a recording
 
@@ -83,7 +85,7 @@ The player starts through the device's native browser decoder. Timeline dragging
 
 Where available, **Precise trim** decodes and re-encodes locally through WebCodecs. **Fast copy** preserves encoded packets and can include material before the chosen boundary. **Browser recording** runs in real time and can apply the current EQ and mix. Recording timing is approximate. Keep the tab visible for a recording. Use the download link beside each completed clip before closing the dialog. Browser exports use memory for results, so use shorter ranges or the companion if a large export fails.
 
-The optional companion adds FFmpeg conversion, exact MP4/M4A export, fast Matroska copy and SFTP. Install its local prerequisites once. SFTP downloads selected files before playback and asks for a password at connection time. The companion page and the Pages site keep separate browser sessions. [Windows, Android with Termux, Linux and macOS setup](companion/README.md)
+The optional companion adds exact MP4/M4A export, fast Matroska copy and SFTP. Install its local prerequisites once. SFTP downloads selected files before playback and asks for a password at connection time. The companion page and the Pages site keep separate browser sessions. [Windows, Android with Termux, Linux and macOS setup](companion/README.md)
 
 ## Storage and compatibility
 
@@ -126,6 +128,6 @@ for (const { time, url } of thumbs) {
 }
 ```
 
-The `js/` modules, `style.css` and `build/player.html` are the editable web sources. To rebuild after edits, run `npm install` once and `npm run build` in the site root. This regenerates `index.html`, `sw.js` and `build/assets.json`. The downloaded ZIP already includes these outputs. Publish the generated page and worker together. Reopen online to update the offline cache. See [desktop build instructions](desktop/README.md) for Windows packaging.
+The `js/` modules, `style.css` and `build/player.html` are the editable web sources. To rebuild after edits, run `npm install` once and `npm run build` in the site root. This regenerates `index.html`, `sw.js` and `build/assets.json`. The GitHub Pages archive includes those outputs and the generated `js/version.js` and `js/local-decoder.js` files. Publish the generated page and worker together. Reopen online to update the offline cache. See [desktop build instructions](desktop/README.md) for Windows packaging.
 
 Bundled projects include [FFmpeg](codecs/CODECS.txt), [Mediabunny](js/MediaBunny-LICENSE.txt), [Lucide](assets/lucide-LICENSE.txt) and [Inter](assets/inter-LICENSE.txt).

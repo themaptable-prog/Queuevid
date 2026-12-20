@@ -196,7 +196,7 @@ export function softwarePlayback({file, demo, track, canvas, video, mixer, signa
     worker = decoderWorker('stream-worker.js')
     worker.onerror = () => fail(Error('The software player could not start.'))
     worker.onmessage = handle
-    worker.postMessage({type:'open',url,wasm:assets.wasm,file,track},[assets.wasm])
+    worker.postMessage({type:'open',url,wasm:assets.wasm,file,track})
   }
   signal.addEventListener('abort',dispose,{once:true})
   open().catch(fail)

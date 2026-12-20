@@ -2,20 +2,25 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "LogicLib.nsh"
+!include "FileFunc.nsh"
 Name "Queuevid"
 RequestExecutionLevel user
-SetCompressor lzma
-SetCompressorDictSize 16
+!ifdef SMALL_DOWNLOAD
+  SetCompressor lzma
+  SetCompressorDictSize 16
+!else
+  SetCompressor zlib
+!endif
 SetDatablockOptimize off
 ManifestDPIAware true
-BrandingText "Queuevid 1.5.0"
+BrandingText "Queuevid ${APPVER}"
 !define MUI_ICON "${ICONFILE}"
 !define MUI_UNICON "${ICONFILE}"
 !define UNINSTALLKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Queuevid"
-VIProductVersion "1.5.0.0"
+VIProductVersion "${APPVER}"
 VIAddVersionKey /LANG=1033 "ProductName" "Queuevid"
-VIAddVersionKey /LANG=1033 "FileVersion" "1.5.0"
-VIAddVersionKey /LANG=1033 "ProductVersion" "1.5.0"
+VIAddVersionKey /LANG=1033 "FileVersion" "${APPVER}"
+VIAddVersionKey /LANG=1033 "ProductVersion" "${APPVER}"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "Queuevid contributors"
 !ifdef PORTABLE
   VIAddVersionKey /LANG=1033 "FileDescription" "Queuevid Portable"
@@ -25,7 +30,7 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "Queuevid contributors"
 !else
   VIAddVersionKey /LANG=1033 "FileDescription" "Queuevid Setup"
   InstallDir "$LOCALAPPDATA\Programs\Queuevid"
-  !define MUI_WELCOMEPAGE_TEXT "Install Queuevid for this Windows account. Setup includes the offline player and playback codecs.$\r$\n$\r$\nClose any running copy of Queuevid before continuing."
+  !define MUI_WELCOMEPAGE_TEXT "Install Queuevid for this Windows account. Setup includes the offline player.$\r$\n$\r$\nClose any running copy of Queuevid before continuing."
   !insertmacro MUI_PAGE_WELCOME
 !endif
 OutFile "${DEST}"
@@ -58,7 +63,8 @@ Section "Queuevid"
 !ifdef PORTABLE
   HideWindow
   ClearErrors
-  ExecWait '"$INSTDIR\Queuevid.exe"'
+  System::Call 'kernel32::GetCurrentProcessId() i.r0'
+  ExecWait '"$INSTDIR\Queuevid.exe" "--queuevid-portable=$EXEPATH" "--queuevid-launcher-pid=$0"'
   IfErrors 0 +2
     MessageBox MB_ICONSTOP "Windows could not start Queuevid. Check free space and folder access."
   SetOutPath "$TEMP"
@@ -68,13 +74,27 @@ Section "Queuevid"
   CreateShortCut "$SMPROGRAMS\Queuevid.lnk" "$INSTDIR\Queuevid.exe"
   CreateShortCut "$DESKTOP\Queuevid.lnk" "$INSTDIR\Queuevid.exe"
   WriteRegStr HKCU "${UNINSTALLKEY}" "DisplayName" "Queuevid"
-  WriteRegStr HKCU "${UNINSTALLKEY}" "DisplayVersion" "1.5.0"
+  WriteRegStr HKCU "${UNINSTALLKEY}" "DisplayVersion" "${APPVER}"
   WriteRegStr HKCU "${UNINSTALLKEY}" "Publisher" "Queuevid"
   WriteRegStr HKCU "${UNINSTALLKEY}" "DisplayIcon" "$INSTDIR\Queuevid.exe"
   WriteRegStr HKCU "${UNINSTALLKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTALLKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${UNINSTALLKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALLKEY}" "NoRepair" 1
+  ; Only an explicit, successful update relaunches the player silently.
+  IfErrors install_error
+  IfSilent 0 install_done
+  ${GetParameters} $0
+  ${GetOptions} $0 "/QUEUEVIDUPDATE" $1
+  IfErrors install_done
+  StrCmp $1 "" 0 install_done
+  Exec '"$INSTDIR\Queuevid.exe"'
+  IfErrors install_error install_done
+  install_error:
+    SetErrorLevel 2
+    Abort
+  install_done:
+    ClearErrors
 !endif
 SectionEnd
 

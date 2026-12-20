@@ -5,7 +5,6 @@ import { audioHandoff } from './background.js'
 import { timeline } from './timeline.js'
 import { frameTimes, prioritizePlayback } from './analysis.js'
 import * as bridge from './bridge.js'
-import { decode } from './codecs.js'
 import { softwarePlayback } from './software.js'
 import { streamFile } from './stream.js'
 import { listen, tracks } from './listen.js'
@@ -40,6 +39,9 @@ export function player(actions) {
     loop = false,
     speed = 1,
     proxy = false
+  // Only remember a successful route for this exact source object. Distinct
+  // recordings can share a filename, size and modification date.
+  const routes = new WeakMap()
   let resumeOnReady = false
   let method = 'native', retried = false, streamController, loadingTimer
   const loading = $('#openingMedia')
@@ -117,7 +119,6 @@ export function player(actions) {
       else if (method === 'slides') meta.push('Sample · Audio and stills')
       else if (method === 'stream') meta.push('Compatibility playback')
       else if (proxy) meta.push('Listen only')
-      else if (item.playbackFile) meta.push(item.name.split('.').pop().toUpperCase()+' · Playback copy')
       else meta.push(item.name.split('.').pop().toUpperCase())
       if (video.videoHeight) meta.push(video.videoHeight + 'p')
       if (video.videoHeight && item.frameDuration) meta.push(+(1 / item.frameDuration).toFixed(2) + ' fps')
@@ -209,17 +210,16 @@ export function player(actions) {
       ['Open media', actions.open],
     ])
   }
-  function load(next, start = 0, autoplay = false, file = next.playbackFile || next.file) {
+  function load(next, start = 0, autoplay = false, file = next.file) {
     prioritizePlayback(350)
     const same = next === item
     closeSource()
     if (!same && item) {
-      delete item.playbackFile
       if (item.linkedPath && !item.offline) item.file = null
     }
     item = next
     resumeOnReady = autoplay
-    proxy = file !== next.file && file !== next.playbackFile
+    proxy = file !== next.file
     if (!same) {
       history = []
       loop = false
@@ -231,7 +231,7 @@ export function player(actions) {
     video.poster = item.poster || item.thumbs?.[0]?.url || ''
     line.render(item)
     controls()
-    if (actions.software() && (file?.size || item.demo != null) && !proxy && !item.playbackFile)
+    if (actions.software() && (file?.size || item.demo != null) && !proxy)
       return useSoftware(start,autoplay)
     if (!file && item.demo != null) {
       return openNative(null, new URL('./assets/sample-' + item.demo + '.webm', document.baseURI).href)
@@ -245,24 +245,29 @@ export function player(actions) {
     }
     if (!file.size) return unavailable('This file is empty. Select a recording that contains media.')
     if (proxy) route('listen')
-    else if (item.playbackFile) route('copy')
+    if (!proxy && item.demo == null) {
+      const routeHint = routes.get(file)
+      if (routeHint === 'software') return useSoftware(start, autoplay)
+      if (routeHint === 'stream' || (item.track > 0 && !video.audioTracks?.length)) {
+        compatibility()
+        return
+      }
+    }
     openNative(file)
   }
   function openNative(file, directURL = '') {
     const old = source
-    source = directURL || URL.createObjectURL(file)
+    source = directURL || file?.queuevidURL || URL.createObjectURL(file)
     video.src = source
     if (old.startsWith('blob:')) URL.revokeObjectURL(old)
-    if (file) background.source(file, proxy || item.playbackFile ? 0 : item.track || 0, position)
+    if (file) background.source(file, proxy ? 0 : item.track || 0, position)
     video.playbackRate = speed
-    if (method === 'native' && item.track > 0 && !video.audioTracks?.length) {
-      run(() => swapAudio(item.track, resumeOnReady, position))
-    } else if (resumeOnReady) play()
+    if (resumeOnReady) play()
   }
   function play() {
     if (!item) return actions.restart()
     resumeOnReady = true
-    if (video.error && streamController && method === 'native') return
+    if (streamController && method === 'native' && (!source || video.error)) return
     if (method === 'software' && !software) return load(item, item.position || 0, true)
     if (!source && item.file) return
     if (!source) return actions.connect(item)
@@ -358,7 +363,9 @@ export function player(actions) {
     }
   }
   video.addEventListener('loadeddata', () => {
-    if (!video.error && !streamController?.signal.aborted) opening()
+    if (!item || video.src !== source || video.error || streamController?.signal.aborted) return
+    if (method === 'stream' && item.file) routes.set(item.file,'stream')
+    opening()
     if (method === 'slides') onClock()
   })
   video.ontimeupdate = sound.ontimeupdate = onClock
@@ -371,7 +378,7 @@ export function player(actions) {
   }
   video.onpause = sound.onpause = (event) => {
     if (media() !== event.target) return
-    if (!video.error && media().paused && !media().ended) resumeOnReady = false
+    if (!video.error && media().paused && !media().ended && (source || !streamController)) resumeOnReady = false
     cancelAnimationFrame(tick)
     controls()
     actions.changed()
@@ -407,7 +414,6 @@ export function player(actions) {
     if (target?.file?.size >= 64 && target.demo == null) {
       options.push(['Listen only', () => swapAudio(undefined,true,at)])
       if (method !== 'software') options.push(['Software playback', () => useSoftware(at,true)])
-      if (method !== 'copy') options.push(['Make a full copy', () => preparePlayback(at,true)])
     } else if (target?.demo != null) {
       options.push(['Retry', () => load(target, at, true)])
     }
@@ -451,6 +457,7 @@ export function player(actions) {
         ready(info) {
           if (!live()) return
           opening()
+          if (target.file && !actions.software()) routes.set(target.file,'software')
           target.duration = info.duration
           panel.hidden = info.video
           panel.style.backgroundImage = ''
@@ -532,8 +539,8 @@ export function player(actions) {
     const file = item.file
     let input
     try {
-      const { Input, BlobSource, ALL_FORMATS } = await import('./mediabunny.mjs')
-      input = new Input({formats:ALL_FORMATS,source:new BlobSource(file)})
+      const media = await import('./mediabunny.mjs')
+      input = new media.Input({formats:media.ALL_FORMATS,source:bridge.mediaSource(file,media)})
       const track = kind === 'video' ? await input.getPrimaryVideoTrack() : await input.getPrimaryAudioTrack()
       if (!track || current !== generation || method !== 'native' || video.error || !video.readyState) return
       if (kind === 'video' ? !video.videoWidth : video.webkitAudioDecodedByteCount === 0) compatibility()
@@ -570,26 +577,10 @@ export function player(actions) {
       }
       if (method === 'stream' || /WebM streaming|streaming playback|decoder did not respond/i.test(error.message))
         return useSoftware(at(),resumeOnReady)
-      recoverAudio(error)
-    }
-    async function recoverAudio(error) {
-      if (!target.file || generation !== current) return
-      const audioJob = new AbortController()
-      job?.abort()
-      job = audioJob
-      try {
-        const soundFile = await listen(target, audioJob.signal, {copyOnly:true})
-        if (generation !== current || audioJob.signal.aborted) return
-        load(target,at(),resumeOnReady,soundFile)
-        toast('Playing the audio track')
-      } catch {
-        if (generation !== current || audioJob.signal.aborted) return
-        const text = location.protocol === 'file:' ?
-          'Check the recording and make sure the whole Queuevid folder is extracted.' :
-          /decoder|secure|reopen|refresh/i.test(error?.message) ? error.message :
-          'No readable stream was found. Check the file or try another playback method.'
-        unavailable(text)
-      }
+      routes.delete(target.file)
+      const reason = /decoder|secure|reopen|refresh/i.test(error?.message) ? error.message :
+        'This recording has no readable stream. Check the original file or try another playback method.'
+      unavailable(reason)
     }
     streamFile({
       video, file:target.file, track:target.track || 0, position:at, signal, failed,
@@ -597,7 +588,7 @@ export function player(actions) {
         if (!valid()) return
         position = clamp(at(),0,Math.max(0,duration-.05))
         target.duration = duration
-        const resume = resumeOnReady || !video.paused
+        const resume = resumeOnReady || (video.readyState > 0 && !video.paused)
         background.reset()
         route('stream')
         if (source.startsWith('blob:')) URL.revokeObjectURL(source)
@@ -611,29 +602,6 @@ export function player(actions) {
     }).catch(failed)
   }
 
-  // A full conversion is a user-selected last resort. It never blocks a
-  // working native player or starts in response to a media element error.
-  async function preparePlayback(at, resume) {
-    if (!item?.file || item.demo != null) return
-    const current = generation
-    job?.abort()
-    const controller = new AbortController()
-    job = controller
-    const {signal} = controller
-    opening('Making a playback copy…')
-    try {
-      const native = await bridge.available() && (await bridge.setupStatus().catch(() => ({media:true}))).media
-      if (signal.aborted || current !== generation) return
-      const webm = !video.canPlayType('video/mp4; codecs="avc1.42E01E, mp4a.40.2"')
-      const compatible = await (native ? bridge.transcode(item, signal, webm) : decode(item, signal, webm))
-      if (signal.aborted || current !== generation) return
-      item.playbackFile = compatible
-      item.detailDone = item.thumbsDone = false
-      load(item, media().readyState ? media().currentTime : at, media().readyState ? playing() : resume, compatible)
-    } catch (error) {
-      if (!signal.aborted && current === generation) toast(error.message)
-    } finally { if (current === generation && job === controller) opening() }
-  }
   loading.querySelector('button').onclick = () => {
     if (software && !software.readyState) {
       releaseSoftware()
@@ -662,7 +630,7 @@ export function player(actions) {
       return unavailable('This recording could not be decoded. Try a different playback method.')
     }
     if (streamController) return
-    if (!retried && item.file?.size) {
+    if (!retried && item.file?.size && !item.file.queuevidURL) {
       retried = true
       // A stale file handle is an access problem. Retry a fresh, untyped
       // view of the bytes so a misleading file extension cannot force decoding.
@@ -672,6 +640,8 @@ export function player(actions) {
       file.slice(0,32).arrayBuffer().then(() => {
         if (current !== generation || !video.error) return
         position = at
+        // An untyped source has already been sniffed. Do not try identical bytes twice.
+        if (!file.type) return compatibility()
         openNative(file.slice(0,file.size,''))
       }, () => {
         if (current === generation) unavailable('The original file can no longer be read. Open it again from its folder.')
@@ -688,7 +658,7 @@ export function player(actions) {
     if (!target?.file) return time
     if (software) return clamp(time+dir/12,0,item.duration)
     if (!video.videoWidth && !proxy) return clamp(time + dir * 0.01, 0, item.duration)
-    const stamps = await frameTimes(target.playbackFile || target.file)
+    const stamps = await frameTimes(target.file)
     if (stamps.length) {
       let low = 0,
         high = stamps.length
@@ -745,7 +715,7 @@ export function player(actions) {
     job?.abort()
     job = new AbortController()
     toast('Preparing the audio track…')
-    const file = await listen({ ...target, file: target.playbackFile || target.file, track: target.playbackFile ? 0 : selected }, job.signal)
+    const file = await listen({ ...target, file: target.file, track: selected }, job.signal)
     if (id !== generation) return
     target.track = selected
     load(target, requested ?? video.currentTime, resume ?? playing(), file)
@@ -753,7 +723,7 @@ export function player(actions) {
   }
   async function chooseTrack() {
     if (!item?.file) return
-    const list = await tracks(item.playbackFile ? {...item,file:item.playbackFile} : item)
+    const list = await tracks(item)
     const native = video.audioTracks?.length === list.length
     const box = modal(
       'Audio tracks',
@@ -781,7 +751,7 @@ export function player(actions) {
           if (native) {
             item.track = i
             Array.from(video.audioTracks).forEach((track, j) => (track.enabled = j === i))
-            background.source(item.playbackFile || item.file, i)
+            background.source(item.file, i)
             actions.changed()
           } else run(() => swapAudio(i))
         }),
@@ -832,7 +802,6 @@ export function player(actions) {
       ['sliders-vertical', 'EQ & channel mixer', () => audio.open()],
       [proxy ? 'film' : 'audio-lines', proxy ? 'Return to video' : 'Listen only', swapAudio],
       ['list-music', 'Audio tracks', chooseTrack],
-      item?.file && item.demo == null && ['film', 'Make full playback copy', () => preparePlayback(media().currentTime,playing())],
       '-',
       ['zoom-in', 'Zoom in', () => touch.zoom(0.25)],
       ['zoom-out', 'Zoom out', () => touch.zoom(-0.25)],

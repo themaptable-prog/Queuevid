@@ -1748,6 +1748,17 @@ dialog::backdrop {
 #blank .flex { flex-wrap: wrap; justify-content: center; }
 #softwareVideo {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#050506;pointer-events:none}
 #stage[data-playback="software"] video {visibility:hidden}
+.releaseBox {
+  background: #1a1d23; border: 1px solid #343842; border-radius: 12px;
+  padding: 14px; margin: 0 0 14px;
+}
+.releaseBox > div:first-child, .updateActions {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+#releaseVersion {font-size:12px; margin-left:auto; font-variant-numeric:tabular-nums; color:#ff907c}
+.releaseBox p {font-size:13px; line-height:1.45; margin:6px 0 9px; overflow-wrap:anywhere}
+.releaseBox #offlineStatus {color:#b7bdc9}
+.updateActions button {min-height:36px; padding:8px 12px; font-size:13px}
 
 dialog.qv-mixer {
   --mx-accent: #ff7158;
@@ -23823,6 +23834,214 @@ Mediabunny was loaded twice. This will likely cause Mediabunny not to work corre
   }
 });
 
+// js/version.js
+var version = "2026.21.12.1";
+
+// js/web-update.js
+var webOrigin = /^https?:$/.test(location.protocol);
+var webRoot = new URL("./", location.href);
+var workerURL = new URL("sw.js", webRoot);
+var service = webOrigin && navigator.serviceWorker;
+var pending = "The complete update is not ready yet. Check again after the site finishes publishing.";
+var offline = "Reconnect to check for updates. You can keep using Queuevid offline.";
+function identify(worker) {
+  if (!worker) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => finish(null), 4e3);
+    function finish(result) {
+      clearTimeout(timer);
+      channel.port1.close();
+      resolve(result);
+    }
+    channel.port1.onmessage = (event) => finish(event.data);
+    try {
+      worker.postMessage("queuevid-version", [channel.port2]);
+    } catch {
+      finish(null);
+    }
+  });
+}
+var openedWith = service?.controller ? identify(service.controller) : null;
+async function published() {
+  if (!service) throw Error("Open the installed player over HTTPS or localhost to check for updates.");
+  const url = new URL(workerURL);
+  url.searchParams.set("check", Date.now());
+  let response;
+  try {
+    response = await fetch(url, {
+      cache: "no-store",
+      mode: "same-origin",
+      redirect: "error",
+      signal: AbortSignal.timeout(2e4)
+    });
+  } catch {
+    throw Error(navigator.onLine ? "Could not reach the Queuevid update site. Check your connection and try again." : offline);
+  }
+  if (!response.ok) throw Error(pending);
+  const source = await response.text();
+  const version2 = /^const version = '([a-f0-9]{12})'/m.exec(source)?.[1];
+  const release2 = /^const release = "(\d+(?:\.\d+){2,3})"/m.exec(source)?.[1];
+  if (!version2 || !release2) throw Error(pending);
+  return { version: version2, release: release2 };
+}
+function sameBuild(first, second) {
+  return first?.version === second.version && first.release === second.release;
+}
+async function checkWebUpdate(currentRelease) {
+  const target = await published();
+  const installed2 = await identify(service.controller);
+  const loaded = await openedWith;
+  const changed3 = currentRelease && String(currentRelease).replace(/^v/, "") !== target.release || loaded && !sameBuild(loaded, target);
+  const cached = sameBuild(installed2, target);
+  return { available: !!changed3 || !cached, version: target.release, ready: cached };
+}
+function activated(worker) {
+  if (!worker) throw Error(pending);
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => finish(false), 18e4);
+    function finish(ok) {
+      clearTimeout(timer);
+      worker.removeEventListener("statechange", check);
+      service.removeEventListener("controllerchange", check);
+      if (ok) resolve();
+      else reject(Error(pending));
+    }
+    function check() {
+      if (worker.state === "activated" && service.controller === worker) finish(true);
+      else if (worker.state === "redundant") finish(false);
+    }
+    worker.addEventListener("statechange", check);
+    service.addEventListener("controllerchange", check);
+    check();
+  });
+}
+async function update() {
+  const target = await published();
+  let reg = await service.getRegistration(webRoot.href);
+  if (reg?.scope === webRoot.href && reg.active?.scriptURL === workerURL.href) {
+    if (!reg.installing && !reg.waiting && !sameBuild(await identify(reg.active), target)) {
+      try {
+        await reg.update();
+      } catch {
+        throw Error(navigator.onLine ? pending : offline);
+      }
+    }
+  } else {
+    reg = await service.register(workerURL.href, { scope: webRoot.href, updateViaCache: "none" });
+  }
+  const worker = reg.installing || reg.waiting || reg.active;
+  await activated(worker);
+  if (reg.active !== worker || !sameBuild(await identify(worker), target)) throw Error(pending);
+  return { available: false, version: target.release, ready: true };
+}
+var applying;
+function applyWebUpdate() {
+  return applying ??= update().finally(() => {
+    applying = null;
+  });
+}
+
+// js/updates.js
+var desktop = location.protocol === "queuevid:";
+var folder = location.protocol === "file:";
+var local = ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
+var view = new EventTarget();
+var pending2;
+var busy = false;
+var status = "";
+var phase = "check";
+var changed = () => view.dispatchEvent(new Event("change"));
+function updatePanel() {
+  return '<section class="releaseBox" aria-label="Application updates"><div><strong>Queuevid</strong><span id="releaseVersion">v' + version + '</span></div><p id="offlineStatus">Checking offline availability\u2026</p><p role="status" id="updateStatus"></p><div class="updateActions"><button class="secondary" id="checkUpdates">Check for updates</button><button class="primary" id="applyUpdate" hidden></button></div></section>';
+}
+function bindUpdates(box, commit2) {
+  const section = box.querySelector(".releaseBox");
+  const check = section.querySelector("#checkUpdates");
+  const apply = section.querySelector("#applyUpdate");
+  const info = section.querySelector("#updateStatus");
+  if (folder) {
+    check.hidden = true;
+    info.textContent = "Open the installed app or the GitHub Pages site to update. Extracted folders are updated by replacing the files.";
+    return;
+  }
+  const channel = desktop ? "GitHub Releases" : local ? "the local server" : "the published site";
+  const hint = local ? "Debian uses Git. Sync the repository, restart the local server, then check for changes here." : "";
+  function reflect() {
+    if (!section.isConnected) return;
+    check.disabled = apply.disabled = busy;
+    check.textContent = local ? "Check local files" : "Check for updates";
+    apply.hidden = !pending2 || phase === "check";
+    apply.textContent = phase === "reload" ? "Restart Queuevid" : desktop ? "Update and restart" : "Download update";
+    info.textContent = status || hint;
+    info.hidden = !info.textContent;
+  }
+  async function perform(action) {
+    if (busy) return;
+    busy = true;
+    try {
+      await action();
+    } catch (error) {
+      status = error.message || "The update could not be completed. Your existing player is still available.";
+    } finally {
+      busy = false;
+      changed();
+    }
+  }
+  check.onclick = () => perform(async () => {
+    phase = "check";
+    pending2 = null;
+    status = "Checking " + channel + "\u2026";
+    changed();
+    if (desktop && !window.queuevidUpdates) throw Error("The desktop updater is unavailable. Reopen the complete Windows application.");
+    const release2 = desktop ? await window.queuevidUpdates.check() : await checkWebUpdate(version);
+    if (!release2.available) {
+      status = "Up to date \xB7 v" + version + (local ? " \xB7 Synced with the local server" : "");
+      return;
+    }
+    pending2 = release2;
+    phase = release2.ready && !desktop ? "reload" : "apply";
+    const source = desktop ? release2.kind === "portable" ? "portable Windows app" : "Windows installer" : "web player";
+    status = "v" + release2.version + " \xB7 " + source + (phase === "reload" ? " is ready. Restart when playback is finished." : desktop ? " is available. Updating will close and reopen Queuevid." : " is available. You can keep playing while it downloads.");
+  });
+  apply.onclick = () => perform(async () => {
+    if (!pending2) return;
+    if (phase === "reload") {
+      await commit2();
+      location.reload();
+      return;
+    }
+    status = "Downloading and verifying v" + pending2.version + "\u2026";
+    changed();
+    if (desktop) {
+      const stop2 = window.queuevidUpdates.onProgress((percent) => {
+        status = percent >= 100 ? "Checking the Windows download\u2026" : "Downloading v" + pending2.version + " \xB7 " + percent + "%";
+        changed();
+      });
+      try {
+        commit2();
+        await window.queuevidUpdates.install(pending2.version);
+        status = "Restarting Queuevid\u2026";
+      } finally {
+        if (typeof stop2 === "function") stop2();
+      }
+    } else {
+      pending2 = await applyWebUpdate();
+      phase = "reload";
+      status = "v" + pending2.version + " is ready. Restart when playback is finished.";
+    }
+  });
+  view.addEventListener("change", reflect);
+  const observer = new MutationObserver(() => {
+    if (!section.isConnected || !box.open) {
+      view.removeEventListener("change", reflect);
+      observer.disconnect();
+    }
+  });
+  observer.observe(box, { childList: true, attributes: true, attributeFilter: ["open"] });
+  reflect();
+}
+
 // js/icons.js
 var icons = {
   list: '<path d="M3 12h.01" />\n  <path d="M3 18h.01" />\n  <path d="M3 6h.01" />\n  <path d="M8 12h13" />\n  <path d="M8 18h13" />\n  <path d="M8 6h13" />',
@@ -24043,6 +24262,477 @@ function confirmAction(title, message, label, action) {
   };
 }
 
+// js/bridge.js
+var localOrigin = location.protocol === "http:" && location.hostname === "127.0.0.1";
+var sources = /* @__PURE__ */ new WeakMap();
+var originalLocations = /* @__PURE__ */ new WeakMap();
+var localReferences = /* @__PURE__ */ new Map();
+var statusPromise;
+async function call(operation, data, signal) {
+  if (!localOrigin) throw new Error("Launch the local Queuevid companion to use this feature.");
+  const binary = data instanceof Blob;
+  const response = await fetch("/api/" + operation, {
+    method: "POST",
+    headers: {
+      "X-Queuevid-Request": "1",
+      "Content-Type": binary ? "application/octet-stream" : "application/json"
+    },
+    body: binary ? data : JSON.stringify(data),
+    signal,
+    cache: "no-store",
+    redirect: "error"
+  });
+  if (!response.ok) {
+    const details2 = await response.json().catch(() => ({}));
+    throw new Error(details2.error || "The local service did not complete this request.");
+  }
+  return response;
+}
+async function query(operation, data, signal) {
+  return (await call(operation, data, signal)).json();
+}
+var setupStatus = () => query("setup/status", {});
+var installTools = (packages) => query("setup/install", { packages });
+async function available() {
+  if (!localOrigin) return false;
+  if (!statusPromise) {
+    statusPromise = query("status", {}).then((info) => info.app === "Queuevid" && info.version === 1).catch(() => {
+      statusPromise = null;
+      return false;
+    });
+  }
+  return statusPromise;
+}
+async function sourceID(file, signal) {
+  if (sources.has(file)) return sources.get(file);
+  if (!(file instanceof Blob)) throw new Error("Reopen the source file to continue.");
+  const job = query("stage", file, signal).then((result) => result.id);
+  sources.set(file, job);
+  job.catch(() => sources.delete(file));
+  return job;
+}
+async function frameAt(item, time, direction = 0) {
+  const id2 = await sourceID(item.file);
+  return (await query("frame", { id: id2, time, direction })).time;
+}
+async function exportClip(item, { start, end, fast = false, signal, audioTrack = 0 }) {
+  if (!(Number.isFinite(start) && start >= 0 && start < end && Number.isFinite(end)))
+    throw Error("Mark a valid clip before exporting.");
+  const id2 = await sourceID(item.file, signal);
+  const response = await call("media", { id: id2, start, end, fast, audioTrack }, signal);
+  const suffix = response.headers.get("X-Queuevid-Type");
+  const name = (item.name || item.file.name).replace(/\.[^.]*$/, "") + "-clip" + suffix;
+  const output = await response.blob();
+  if (!output.size) throw new Error("No frames were exported. Check the selected range.");
+  return new File([output], name, { type: output.type });
+}
+async function locate(item) {
+  const original = originalLocations.get(item.file) || savedLocation(item.sourcePath);
+  if (!original || !await available()) return false;
+  if (!original.remote && original.id && (await query("locate", { id: original.id })).found) return true;
+  await picker(original.remote, original);
+  return true;
+}
+function savedLocation(path) {
+  if (!path) return null;
+  if (path.startsWith("sftp://")) {
+    const place = remembered("remote").find((entry) => path.startsWith(entry.label.replace(/\/$/, "") + "/"));
+    if (!place) return null;
+    return { ...place, remote: true, path: path.slice(path.indexOf("/", 7)) };
+  }
+  if (!/^(\/|[a-z]:[\\/])/i.test(path)) return null;
+  const split = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  return { remote: false, path, directory: path.slice(0, split + 1) };
+}
+async function reconnect(item) {
+  const place = savedLocation(item.sourcePath);
+  if (!place || place.remote || !await available()) return null;
+  try {
+    const file = await openEntry(place, { path: place.path, name: item.name });
+    if (file.size === item.size && file.lastModified === item.modified) return file;
+  } catch {
+  }
+  return null;
+}
+async function materialize(file, signal) {
+  if (!file?.queuevidURL) return file;
+  const response = await fetch(file.queuevidURL, { signal, cache: "no-store", redirect: "error" });
+  if (!response.ok) throw Error("Reopen the original recording to keep it offline.");
+  const blob = await response.blob();
+  if (blob.size !== file.size) throw Error("The recording changed while being read.");
+  return new File([blob], file.name, { type: file.type, lastModified: file.lastModified });
+}
+function mediaSource(file, media) {
+  if (!file?.queuevidURL) return new media.BlobSource(file);
+  const controller = new AbortController();
+  return new media.StreamSource({
+    getSize: () => file.size,
+    maxCacheSize: 4 * 1024 * 1024,
+    prefetchProfile: "fileSystem",
+    async read(start, end) {
+      const response = await fetch(file.queuevidURL, {
+        signal: controller.signal,
+        cache: "no-store",
+        redirect: "error",
+        headers: { Range: "bytes=" + start + "-" + (end - 1) }
+      });
+      const expected = "bytes " + start + "-" + (end - 1) + "/" + file.size;
+      if (response.status !== 206 || response.headers.get("Content-Range") !== expected) {
+        await response.body?.cancel();
+        throw Error("The local recording changed. Reopen the file to continue.");
+      }
+      return response.body;
+    },
+    dispose: () => controller.abort()
+  });
+}
+async function openEntry(where, entry, session, signal) {
+  const mode = where.remote ? "remote" : "local";
+  const response = await call(mode + "/open", { session, path: entry.path, reference: !where.remote }, signal);
+  let file, id2;
+  if (!where.remote && response.headers.get("Content-Type")?.startsWith("application/json")) {
+    const info = await response.json();
+    id2 = info.id;
+    if (!/^[a-zA-Z0-9_-]{32}$/.test(id2)) throw Error("Invalid local recording reference.");
+    const existing = localReferences.get(id2);
+    if (existing && existing.queuevidPath === entry.path && existing.name === entry.name && existing.size === info.size && existing.lastModified === info.modified) {
+      localReferences.delete(id2);
+      localReferences.set(id2, existing);
+      return existing;
+    }
+    file = {
+      name: entry.name,
+      size: info.size,
+      type: info.type,
+      lastModified: info.modified,
+      queuevidURL: location.origin + "/api/local/stream/" + id2,
+      queuevidCreated: info.created || null
+    };
+    localReferences.set(id2, file);
+    if (localReferences.size > 32) localReferences.delete(localReferences.keys().next().value);
+  } else {
+    const blob = await response.blob();
+    const modified = entry.modified || Number(response.headers.get("X-Queuevid-Modified"));
+    file = new File([blob], entry.name, { type: blob.type, lastModified: modified });
+    id2 = response.headers.get("X-Queuevid-ID");
+    file.queuevidCreated = Number(response.headers.get("X-Queuevid-Created")) || null;
+  }
+  file.queuevidPath = where.remote ? "sftp://" + where.host + ":" + where.port + entry.path : entry.path;
+  originalLocations.set(file, { ...where, id: id2, path: entry.path });
+  sources.set(file, Promise.resolve(id2));
+  return file;
+}
+function pickSFTP() {
+  return picker(true);
+}
+function pickLocal(onFolder) {
+  return picker(false, null, onFolder);
+}
+function formatSize(bytes) {
+  if (!bytes) return "";
+  return bytes >= 1024 ** 3 ? (bytes / 1024 ** 3).toFixed(2) + " GB" : Math.ceil(bytes / 1024 ** 2) + " MB";
+}
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+function remembered(mode) {
+  try {
+    return JSON.parse(localStorage.getItem("queuevid.sources." + mode)) || [];
+  } catch {
+    return [];
+  }
+}
+function remember(mode, place) {
+  const saved = remembered(mode).filter((entry) => entry.label !== place.label);
+  try {
+    localStorage.setItem("queuevid.sources." + mode, JSON.stringify([place, ...saved].slice(0, 20)));
+  } catch {
+  }
+}
+function scanFolder(directory, recursive, signal) {
+  return query("local/scan", { directory, recursive }, signal);
+}
+async function folderThumbs(item, signal, update2) {
+  let start = 0;
+  const thumbs = [];
+  while (true) {
+    const result = await query("local/thumbs", {
+      path: item.sourcePath,
+      size: item.size,
+      modified: item.modified,
+      start
+    }, signal);
+    thumbs.push(...result.thumbs);
+    update2({ duration: result.duration, thumbs: thumbs.slice() });
+    if (!result.more) return;
+    start += 8;
+  }
+}
+async function picker(remote, original, onFolder) {
+  if (!await available()) throw new Error("Start the Queuevid companion and open its local URL.");
+  const mode = remote ? "remote" : "local";
+  const saved = remembered(mode);
+  const dialog = document.createElement("dialog");
+  dialog.className = "qv-bridge";
+  dialog.setAttribute("aria-label", remote ? "SFTP location" : "Local location");
+  dialog.innerHTML = `
+    <style>
+      dialog.qv-bridge { box-sizing:border-box; width:min(570px,94vw); max-height:90dvh; padding:20px; background:#191c23;
+        color:#fafafa; border-radius:16px; border:1px solid #363a41; font:14px/1.45 system-ui; overflow:auto }
+      .qv-bridge::backdrop { background:#050608bf }
+      .qv-bridge [hidden] { display:none!important }
+      .qv-bridge .qv-row,.qv-bridge .qv-path { display:flex; gap:10px; align-items:center; margin:10px 0 }
+      .qv-bridge h2 { flex:1; margin:0; font-size:19px; letter-spacing:-.02em }
+      .qv-bridge button { width:auto; border:none; min-height:36px; padding:7px 12px; border-radius:8px; cursor:pointer; color:#fff; background:#30343c }
+      .qv-bridge button.primary { background:#ff6046; color:#100c0b; font-weight:650 }
+      .qv-bridge button:disabled { opacity:.45; cursor:default }
+      .qv-bridge label { display:block; color:#c3c7ce; margin:8px 0; min-width:0 }
+      .qv-bridge input:not([type=checkbox]),.qv-bridge select { display:block; box-sizing:border-box; margin-top:4px;
+        width:100%; height:38px; font-size:16px; color:#fff; background:#101319; padding:0 10px; border:1px solid #373b44; border-radius:7px }
+      .qv-bridge .qv-row>label:first-child,.qv-bridge .qv-path input { flex:1; min-width:0; margin:0 }
+      .qv-bridge .qv-list { max-height:min(42dvh,370px); overflow:auto; margin:12px 0; border-block:1px solid #383c43 }
+      .qv-bridge .qv-list>* { display:flex; gap:10px; width:100%; margin:0; padding:10px 6px; cursor:pointer; align-items:center;
+        text-align:left; background:none; box-sizing:border-box; color:#fff; font-size:14px }
+      .qv-bridge .qv-list>*:hover,.qv-bridge .qv-list .target { background:#383e49 }
+      .qv-bridge .qv-list span { flex:1; min-width:0; white-space:normal; overflow-wrap:anywhere }
+      .qv-bridge small,.qv-bridge .qv-status { color:#b7bdc9; font-size:13px; overflow-wrap:anywhere }
+      .qv-bridge .qv-status[data-error] { color:#ff9988 }
+      .qv-bridge input[type=checkbox] { accent-color:#ff6046; width:18px; height:18px }
+      .qv-bridge .qv-key { overflow-wrap:anywhere; padding:12px; background:#101319; border-radius:10px; margin:12px 0 }
+      .qv-bridge .qv-key code { display:block; margin-top:10px; color:#e7edf5 }
+    </style>
+    <div class="qv-row"><h2></h2><button type="button" class="qv-close">Close</button></div>
+    <select aria-label="Recent locations" hidden><option value="">Recent locations</option></select>
+    <form>
+      <div class="qv-auth">
+        <div class="qv-row">
+          <label>Host<input name="host" autocapitalize="none" required></label>
+          <label style="width:90px">Port<input name="port" type="number" value="22" min="1" max="65535" required></label>
+        </div>
+        <label>Username<input name="username" autocapitalize="none" autocomplete="off" required></label>
+        <label>Password<input name="password" type="password" autocomplete="off" required></label>
+        <div class="qv-key" hidden>Confirm this fingerprint with the server owner before connecting.<code></code></div>
+      </div>
+      <div class="qv-path">
+        <button type="button" class="qv-up" hidden>Up</button>
+        <input name="directory" aria-label="Folder path" placeholder="Folder path" autocapitalize="none">
+        <button type="submit" class="qv-go">Open</button>
+      </div>
+    </form>
+    <div role="status" class="qv-status"></div>
+    <div class="qv-folder" hidden>
+      <button type="button" class="qv-import primary">Add this folder to library</button>
+      <label><input type="checkbox" class="qv-recursive"> Include subfolders</label>
+    </div>
+    <div class="qv-list" hidden></div>
+    <div class="qv-row qv-actions" hidden>
+      <label><input type="checkbox" class="qv-all"> All files</label>
+      <button type="button" class="primary qv-add" disabled>Add files</button>
+    </div>`;
+  document.body.append(dialog);
+  const find = (selector) => dialog.querySelector(selector);
+  const form = find("form");
+  const inputs = form.elements;
+  const recent2 = find("select");
+  const status2 = find(".qv-status");
+  const list2 = find(".qv-list");
+  const add = find(".qv-add");
+  const all = find(".qv-all");
+  const go2 = find(".qv-go");
+  const up2 = find(".qv-up");
+  const controller = new AbortController();
+  const signal = controller.signal;
+  let session, fingerprint, directory, parent, place, busy2 = false;
+  let files2 = [];
+  const selected = /* @__PURE__ */ new Set();
+  const close = () => dialog.close();
+  find("h2").textContent = original ? "File location" : remote ? "SFTP location" : "Local location";
+  find(".qv-close").onclick = close;
+  find(".qv-auth").hidden = !remote;
+  for (const field of find(".qv-auth").querySelectorAll("input")) field.disabled = !remote;
+  if (remote) go2.textContent = "Connect";
+  if (saved.length && !original) {
+    recent2.hidden = false;
+    saved.forEach((entry, index2) => recent2.add(new Option(entry.label, String(index2))));
+    recent2.onchange = () => {
+      if (recent2.value === "") return;
+      inputs.password.value = "";
+      fill(saved[Number(recent2.value)]);
+      if (!remote) form.requestSubmit();
+    };
+  }
+  function fill(where) {
+    inputs.host.value = where.host || "";
+    inputs.port.value = where.port || 22;
+    inputs.username.value = where.username || "";
+    inputs.directory.value = where.directory || "";
+    resetTrust();
+  }
+  function resetTrust() {
+    fingerprint = "";
+    find(".qv-key").hidden = true;
+    if (remote && !session) go2.textContent = "Connect";
+  }
+  find(".qv-auth").oninput = resetTrust;
+  function report2(text, error = false) {
+    status2.textContent = text;
+    status2.toggleAttribute("data-error", error);
+  }
+  function refresh() {
+    const checks = list2.querySelectorAll("input");
+    all.checked = !!checks.length && selected.size === checks.length;
+    all.disabled = !checks.length || busy2;
+    find(".qv-import").disabled = busy2 || inputs.directory.value !== directory;
+    add.disabled = !selected.size || busy2;
+    add.textContent = selected.size ? "Add " + selected.size + (selected.size === 1 ? " file" : " files") : "Add files";
+    for (const checkbox of checks) checkbox.checked = selected.has(checkbox.entry);
+  }
+  async function perform(task) {
+    if (busy2) return;
+    busy2 = true;
+    form.inert = list2.inert = true;
+    recent2.disabled = true;
+    refresh();
+    try {
+      await task();
+    } catch (error) {
+      if (!signal.aborted) report2(error.message, true);
+    } finally {
+      busy2 = false;
+      form.inert = list2.inert = false;
+      recent2.disabled = false;
+      refresh();
+    }
+  }
+  async function browse(path) {
+    report2("Reading folder\u2026");
+    const result = await query(mode + "/list", { session, directory: path }, signal);
+    find(".qv-folder").hidden = !onFolder;
+    directory = result.directory;
+    parent = result.parent;
+    inputs.directory.value = directory;
+    up2.hidden = !parent || parent === directory;
+    const entries = result.entries.sort(
+      (a, b2) => Number(b2.directory) - Number(a.directory) || a.name.localeCompare(b2.name, void 0, { numeric: true })
+    );
+    selected.clear();
+    list2.replaceChildren();
+    list2.hidden = false;
+    find(".qv-actions").hidden = !!original;
+    let target;
+    for (const entry of entries) {
+      const row = element(entry.directory ? "button" : "label", "");
+      if (entry.directory) {
+        row.type = "button";
+        row.append(element("small", "Folder"));
+        row.onclick = () => perform(() => browse(entry.path));
+      } else if (!original) {
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.entry = entry;
+        box.onchange = () => {
+          if (box.checked) selected.add(entry);
+          else selected.delete(entry);
+          refresh();
+        };
+        row.append(box);
+      }
+      row.append(
+        element("span", entry.name),
+        element("small", entry.directory ? "\u203A" : formatSize(entry.size))
+      );
+      if (original?.path === entry.path) {
+        target = row;
+        row.classList.add("target");
+      }
+      list2.append(row);
+    }
+    if (target) target.scrollIntoView({ block: "center" });
+    report2(
+      original ? original.path : !entries.length ? "No media or folders here." : remote ? "Selected files download to this device before playback." : "Select files to add to your library."
+    );
+  }
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    perform(async () => {
+      if (remote && !session) {
+        report2("Connecting\u2026");
+        place = {
+          host: inputs.host.value.trim(),
+          port: Number(inputs.port.value),
+          username: inputs.username.value
+        };
+        const result = await query(
+          "remote/connect",
+          { ...place, password: inputs.password.value, fingerprint },
+          signal
+        );
+        if (result.fingerprint) {
+          fingerprint = result.fingerprint;
+          find(".qv-key").hidden = false;
+          find("code").textContent = fingerprint;
+          go2.textContent = "Trust & connect";
+          report2("New server key for " + place.host);
+          return;
+        }
+        session = result.session;
+        inputs.password.value = "";
+        recent2.hidden = true;
+        find(".qv-auth").hidden = true;
+        for (const field of find(".qv-auth").querySelectorAll("input")) field.disabled = true;
+        go2.textContent = "Open";
+      }
+      await browse(inputs.directory.value);
+    });
+  };
+  inputs.directory.oninput = refresh;
+  find(".qv-import").onclick = () => perform(async () => {
+    report2("Scanning folder\u2026");
+    const result = await scanFolder(directory, find(".qv-recursive").checked, signal);
+    signal.throwIfAborted();
+    onFolder(result);
+    close();
+  });
+  up2.onclick = () => perform(() => browse(parent));
+  all.onchange = () => {
+    selected.clear();
+    if (all.checked) for (const box of list2.querySelectorAll("input")) selected.add(box.entry);
+    refresh();
+  };
+  add.onclick = () => perform(async () => {
+    const label = remote ? "sftp://" + place.host + ":" + place.port + directory : directory;
+    const where = { ...place, directory, label, remote };
+    const result = [];
+    for (const box of list2.querySelectorAll("input")) {
+      const entry = box.entry;
+      if (!selected.has(entry)) continue;
+      report2("Opening " + (result.length + 1) + " of " + selected.size + " \xB7 " + entry.name);
+      result.push(await openEntry(where, entry, session, signal));
+    }
+    remember(mode, where);
+    files2 = result;
+    close();
+  });
+  if (original) fill(original);
+  if (remote)
+    report2("The password stays in this session. Recent locations remember the address and username.");
+  const closed = new Promise((resolve) => {
+    dialog.onclose = resolve;
+  });
+  dialog.showModal();
+  if (!remote) form.requestSubmit();
+  await closed;
+  controller.abort();
+  inputs.password.value = "";
+  if (session) query("remote/close", { session }).catch(() => {
+  });
+  dialog.remove();
+  return files2;
+}
+
 // js/storage.js
 var scope = new URL("../", queuevidModuleURL).pathname;
 var fields = [
@@ -24169,8 +24859,9 @@ function save(items2, session) {
 }
 async function keep(item, enabled = true) {
   if (enabled && !item.file) throw new Error("Reconnect this file before keeping a copy.");
+  const copy = enabled && await materialize(item.file);
   await transaction(["copies"], "readwrite", (copies) => {
-    if (enabled) copies.put(item.file, item.id);
+    if (enabled) copies.put(copy, item.id);
     else copies.delete(item.id);
   });
   item.offline = enabled;
@@ -24195,7 +24886,7 @@ async function originalFile(item, prompt) {
   if (item.modified != null && file.lastModified !== item.modified) return null;
   return file;
 }
-function reconnect(item) {
+function reconnect2(item) {
   return originalFile(item, true);
 }
 async function load() {
@@ -24258,20 +24949,20 @@ async function pickFiles() {
     throw error;
   }
 }
-async function scanFolder(handle) {
+async function scanFolder2(handle) {
   if (!await permitted(handle, true)) throw new Error("Allow access to this folder to scan it.");
   const entries = [];
-  async function visit(directory, folder2) {
+  async function visit(directory, folder3) {
     for await (const child of directory.values()) {
       if (child.kind === "directory") {
         try {
-          await visit(child, folder2 + "/" + child.name);
+          await visit(child, folder3 + "/" + child.name);
         } catch (error) {
           if (!["NotAllowedError", "NotFoundError", "NotReadableError"].includes(error.name)) throw error;
         }
       } else {
         const file = await readFile(child, false);
-        if (file && isMedia(file)) entries.push({ file, handle: child, folder: folder2 });
+        if (file && isMedia(file)) entries.push({ file, handle: child, folder: folder3 });
       }
     }
   }
@@ -24313,7 +25004,7 @@ async function pickFolder() {
     if (error.name === "SecurityError") return inputFiles(true);
     throw error;
   }
-  const entries = await scanFolder(handle);
+  const entries = await scanFolder2(handle);
   try {
     const key = await folderKey(handle);
     await transaction(["folders"], "readwrite", (folders) => {
@@ -24323,434 +25014,6 @@ async function pickFolder() {
   } catch {
   }
   return entries;
-}
-
-// js/bridge.js
-var localOrigin = location.protocol === "http:" && location.hostname === "127.0.0.1";
-var sources = /* @__PURE__ */ new WeakMap();
-var originalLocations = /* @__PURE__ */ new WeakMap();
-var statusPromise;
-async function call(operation, data, signal) {
-  if (!localOrigin) throw new Error("Launch the local Queuevid companion to use this feature.");
-  const binary = data instanceof Blob;
-  const response = await fetch("/api/" + operation, {
-    method: "POST",
-    headers: {
-      "X-Queuevid-Request": "1",
-      "Content-Type": binary ? "application/octet-stream" : "application/json"
-    },
-    body: binary ? data : JSON.stringify(data),
-    signal,
-    cache: "no-store",
-    redirect: "error"
-  });
-  if (!response.ok) {
-    const details2 = await response.json().catch(() => ({}));
-    throw new Error(details2.error || "The local service did not complete this request.");
-  }
-  return response;
-}
-async function query(operation, data, signal) {
-  return (await call(operation, data, signal)).json();
-}
-var setupStatus = () => query("setup/status", {});
-var installTools = (packages) => query("setup/install", { packages });
-async function available() {
-  if (!localOrigin) return false;
-  if (!statusPromise) {
-    statusPromise = query("status", {}).then((info) => info.app === "Queuevid" && info.version === 1).catch(() => {
-      statusPromise = null;
-      return false;
-    });
-  }
-  return statusPromise;
-}
-async function sourceID(file, signal) {
-  if (!(file instanceof Blob)) throw new Error("Reopen the source file to continue.");
-  if (!sources.has(file)) {
-    const job = query("stage", file, signal).then((result) => result.id);
-    sources.set(file, job);
-    job.catch(() => sources.delete(file));
-  }
-  return sources.get(file);
-}
-async function frameAt(item, time, direction = 0) {
-  const id2 = await sourceID(item.file);
-  return (await query("frame", { id: id2, time, direction })).time;
-}
-async function render(item, options3, label) {
-  const { signal, ...settings2 } = options3;
-  const id2 = await sourceID(item.file, signal);
-  const response = await call("media", { id: id2, ...settings2 }, signal);
-  const suffix = response.headers.get("X-Queuevid-Type");
-  const name = (item.name || item.file.name).replace(/\.[^.]*$/, "") + label + suffix;
-  const output = await response.blob();
-  if (!output.size) throw new Error("No frames were exported. Check the selected range.");
-  return new File([output], name, { type: output.type });
-}
-function exportClip(item, { start, end, fast = false, signal, audioTrack = 0 }) {
-  return render(item, { start, end, fast, signal, audioTrack }, "-clip");
-}
-async function transcode(item, signal, webm = false) {
-  const file = await render(item, { signal, webm, audioTrack: item.track || 0 }, "-compatible");
-  const original = originalLocations.get(item.file);
-  if (original) {
-    originalLocations.set(file, original);
-    file.queuevidPath = item.file.queuevidPath;
-    file.queuevidCreated = item.file.queuevidCreated;
-  }
-  return file;
-}
-async function locate(item) {
-  const original = originalLocations.get(item.file) || savedLocation(item.sourcePath);
-  if (!original || !await available()) return false;
-  if (!original.remote && original.id && (await query("locate", { id: original.id })).found) return true;
-  await picker(original.remote, original);
-  return true;
-}
-function savedLocation(path) {
-  if (!path) return null;
-  if (path.startsWith("sftp://")) {
-    const place = remembered("remote").find((entry) => path.startsWith(entry.label.replace(/\/$/, "") + "/"));
-    if (!place) return null;
-    return { ...place, remote: true, path: path.slice(path.indexOf("/", 7)) };
-  }
-  if (!/^(\/|[a-z]:[\\/])/i.test(path)) return null;
-  const split = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
-  return { remote: false, path, directory: path.slice(0, split + 1) };
-}
-async function reconnect2(item) {
-  const place = savedLocation(item.sourcePath);
-  if (!place || place.remote || !await available()) return null;
-  try {
-    const file = await openEntry(place, { path: place.path, name: item.name });
-    if (file.size === item.size && file.lastModified === item.modified) return file;
-  } catch {
-  }
-  return null;
-}
-async function openEntry(where, entry, session, signal) {
-  const mode = where.remote ? "remote" : "local";
-  const response = await call(mode + "/open", { session, path: entry.path }, signal);
-  const blob = await response.blob();
-  const modified = entry.modified || Number(response.headers.get("X-Queuevid-Modified"));
-  const file = new File([blob], entry.name, { type: blob.type, lastModified: modified });
-  const id2 = response.headers.get("X-Queuevid-ID");
-  file.queuevidPath = where.remote ? "sftp://" + where.host + ":" + where.port + entry.path : entry.path;
-  file.queuevidCreated = Number(response.headers.get("X-Queuevid-Created")) || null;
-  originalLocations.set(file, { ...where, id: id2, path: entry.path });
-  sources.set(file, Promise.resolve(id2));
-  return file;
-}
-function pickSFTP() {
-  return picker(true);
-}
-function pickLocal(onFolder) {
-  return picker(false, null, onFolder);
-}
-function formatSize(bytes) {
-  if (!bytes) return "";
-  return bytes >= 1024 ** 3 ? (bytes / 1024 ** 3).toFixed(2) + " GB" : Math.ceil(bytes / 1024 ** 2) + " MB";
-}
-function element(tag, text, className) {
-  const node = document.createElement(tag);
-  node.textContent = text;
-  if (className) node.className = className;
-  return node;
-}
-function remembered(mode) {
-  try {
-    return JSON.parse(localStorage.getItem("queuevid.sources." + mode)) || [];
-  } catch {
-    return [];
-  }
-}
-function remember(mode, place) {
-  const saved = remembered(mode).filter((entry) => entry.label !== place.label);
-  try {
-    localStorage.setItem("queuevid.sources." + mode, JSON.stringify([place, ...saved].slice(0, 20)));
-  } catch {
-  }
-}
-function scanFolder2(directory, recursive, signal) {
-  return query("local/scan", { directory, recursive }, signal);
-}
-async function folderThumbs(item, signal, update) {
-  let start = 0;
-  const thumbs = [];
-  while (true) {
-    const result = await query("local/thumbs", {
-      path: item.sourcePath,
-      size: item.size,
-      modified: item.modified,
-      start
-    }, signal);
-    thumbs.push(...result.thumbs);
-    update({ duration: result.duration, thumbs: thumbs.slice() });
-    if (!result.more) return;
-    start += 8;
-  }
-}
-async function picker(remote, original, onFolder) {
-  if (!await available()) throw new Error("Start the Queuevid companion and open its local URL.");
-  const mode = remote ? "remote" : "local";
-  const saved = remembered(mode);
-  const dialog = document.createElement("dialog");
-  dialog.className = "qv-bridge";
-  dialog.setAttribute("aria-label", remote ? "SFTP location" : "Local location");
-  dialog.innerHTML = `
-    <style>
-      dialog.qv-bridge { box-sizing:border-box; width:min(570px,94vw); max-height:90dvh; padding:20px; background:#191c23;
-        color:#fafafa; border-radius:16px; border:1px solid #363a41; font:14px/1.45 system-ui; overflow:auto }
-      .qv-bridge::backdrop { background:#050608bf }
-      .qv-bridge [hidden] { display:none!important }
-      .qv-bridge .qv-row,.qv-bridge .qv-path { display:flex; gap:10px; align-items:center; margin:10px 0 }
-      .qv-bridge h2 { flex:1; margin:0; font-size:19px; letter-spacing:-.02em }
-      .qv-bridge button { width:auto; border:none; min-height:36px; padding:7px 12px; border-radius:8px; cursor:pointer; color:#fff; background:#30343c }
-      .qv-bridge button.primary { background:#ff6046; color:#100c0b; font-weight:650 }
-      .qv-bridge button:disabled { opacity:.45; cursor:default }
-      .qv-bridge label { display:block; color:#c3c7ce; margin:8px 0; min-width:0 }
-      .qv-bridge input:not([type=checkbox]),.qv-bridge select { display:block; box-sizing:border-box; margin-top:4px;
-        width:100%; height:38px; font-size:16px; color:#fff; background:#101319; padding:0 10px; border:1px solid #373b44; border-radius:7px }
-      .qv-bridge .qv-row>label:first-child,.qv-bridge .qv-path input { flex:1; min-width:0; margin:0 }
-      .qv-bridge .qv-list { max-height:min(42dvh,370px); overflow:auto; margin:12px 0; border-block:1px solid #383c43 }
-      .qv-bridge .qv-list>* { display:flex; gap:10px; width:100%; margin:0; padding:10px 6px; cursor:pointer; align-items:center;
-        text-align:left; background:none; box-sizing:border-box; color:#fff; font-size:14px }
-      .qv-bridge .qv-list>*:hover,.qv-bridge .qv-list .target { background:#383e49 }
-      .qv-bridge .qv-list span { flex:1; min-width:0; white-space:normal; overflow-wrap:anywhere }
-      .qv-bridge small,.qv-bridge .qv-status { color:#b7bdc9; font-size:13px; overflow-wrap:anywhere }
-      .qv-bridge .qv-status[data-error] { color:#ff9988 }
-      .qv-bridge input[type=checkbox] { accent-color:#ff6046; width:18px; height:18px }
-      .qv-bridge .qv-key { overflow-wrap:anywhere; padding:12px; background:#101319; border-radius:10px; margin:12px 0 }
-      .qv-bridge .qv-key code { display:block; margin-top:10px; color:#e7edf5 }
-    </style>
-    <div class="qv-row"><h2></h2><button type="button" class="qv-close">Close</button></div>
-    <select aria-label="Recent locations" hidden><option value="">Recent locations</option></select>
-    <form>
-      <div class="qv-auth">
-        <div class="qv-row">
-          <label>Host<input name="host" autocapitalize="none" required></label>
-          <label style="width:90px">Port<input name="port" type="number" value="22" min="1" max="65535" required></label>
-        </div>
-        <label>Username<input name="username" autocapitalize="none" autocomplete="off" required></label>
-        <label>Password<input name="password" type="password" autocomplete="off" required></label>
-        <div class="qv-key" hidden>Confirm this fingerprint with the server owner before connecting.<code></code></div>
-      </div>
-      <div class="qv-path">
-        <button type="button" class="qv-up" hidden>Up</button>
-        <input name="directory" aria-label="Folder path" placeholder="Folder path" autocapitalize="none">
-        <button type="submit" class="qv-go">Open</button>
-      </div>
-    </form>
-    <div role="status" class="qv-status"></div>
-    <div class="qv-folder" hidden>
-      <button type="button" class="qv-import primary">Add this folder to library</button>
-      <label><input type="checkbox" class="qv-recursive"> Include subfolders</label>
-    </div>
-    <div class="qv-list" hidden></div>
-    <div class="qv-row qv-actions" hidden>
-      <label><input type="checkbox" class="qv-all"> All files</label>
-      <button type="button" class="primary qv-add" disabled>Add files</button>
-    </div>`;
-  document.body.append(dialog);
-  const find = (selector) => dialog.querySelector(selector);
-  const form = find("form");
-  const inputs = form.elements;
-  const recent = find("select");
-  const status = find(".qv-status");
-  const list2 = find(".qv-list");
-  const add = find(".qv-add");
-  const all = find(".qv-all");
-  const go2 = find(".qv-go");
-  const up2 = find(".qv-up");
-  const controller = new AbortController();
-  const signal = controller.signal;
-  let session, fingerprint, directory, parent, place, busy = false;
-  let files2 = [];
-  const selected = /* @__PURE__ */ new Set();
-  const close = () => dialog.close();
-  find("h2").textContent = original ? "File location" : remote ? "SFTP location" : "Local location";
-  find(".qv-close").onclick = close;
-  find(".qv-auth").hidden = !remote;
-  for (const field of find(".qv-auth").querySelectorAll("input")) field.disabled = !remote;
-  if (remote) go2.textContent = "Connect";
-  if (saved.length && !original) {
-    recent.hidden = false;
-    saved.forEach((entry, index2) => recent.add(new Option(entry.label, String(index2))));
-    recent.onchange = () => {
-      if (recent.value === "") return;
-      inputs.password.value = "";
-      fill(saved[Number(recent.value)]);
-      if (!remote) form.requestSubmit();
-    };
-  }
-  function fill(where) {
-    inputs.host.value = where.host || "";
-    inputs.port.value = where.port || 22;
-    inputs.username.value = where.username || "";
-    inputs.directory.value = where.directory || "";
-    resetTrust();
-  }
-  function resetTrust() {
-    fingerprint = "";
-    find(".qv-key").hidden = true;
-    if (remote && !session) go2.textContent = "Connect";
-  }
-  find(".qv-auth").oninput = resetTrust;
-  function report2(text, error = false) {
-    status.textContent = text;
-    status.toggleAttribute("data-error", error);
-  }
-  function refresh() {
-    const checks = list2.querySelectorAll("input");
-    all.checked = !!checks.length && selected.size === checks.length;
-    all.disabled = !checks.length || busy;
-    find(".qv-import").disabled = busy || inputs.directory.value !== directory;
-    add.disabled = !selected.size || busy;
-    add.textContent = selected.size ? "Add " + selected.size + (selected.size === 1 ? " file" : " files") : "Add files";
-    for (const checkbox of checks) checkbox.checked = selected.has(checkbox.entry);
-  }
-  async function perform(task) {
-    if (busy) return;
-    busy = true;
-    form.inert = list2.inert = true;
-    recent.disabled = true;
-    refresh();
-    try {
-      await task();
-    } catch (error) {
-      if (!signal.aborted) report2(error.message, true);
-    } finally {
-      busy = false;
-      form.inert = list2.inert = false;
-      recent.disabled = false;
-      refresh();
-    }
-  }
-  async function browse(path) {
-    report2("Reading folder\u2026");
-    const result = await query(mode + "/list", { session, directory: path }, signal);
-    find(".qv-folder").hidden = !onFolder;
-    directory = result.directory;
-    parent = result.parent;
-    inputs.directory.value = directory;
-    up2.hidden = !parent || parent === directory;
-    const entries = result.entries.sort(
-      (a, b2) => Number(b2.directory) - Number(a.directory) || a.name.localeCompare(b2.name, void 0, { numeric: true })
-    );
-    selected.clear();
-    list2.replaceChildren();
-    list2.hidden = false;
-    find(".qv-actions").hidden = !!original;
-    let target;
-    for (const entry of entries) {
-      const row = element(entry.directory ? "button" : "label", "");
-      if (entry.directory) {
-        row.type = "button";
-        row.append(element("small", "Folder"));
-        row.onclick = () => perform(() => browse(entry.path));
-      } else if (!original) {
-        const box = document.createElement("input");
-        box.type = "checkbox";
-        box.entry = entry;
-        box.onchange = () => {
-          if (box.checked) selected.add(entry);
-          else selected.delete(entry);
-          refresh();
-        };
-        row.append(box);
-      }
-      row.append(
-        element("span", entry.name),
-        element("small", entry.directory ? "\u203A" : formatSize(entry.size))
-      );
-      if (original?.path === entry.path) {
-        target = row;
-        row.classList.add("target");
-      }
-      list2.append(row);
-    }
-    if (target) target.scrollIntoView({ block: "center" });
-    report2(
-      original ? original.path : !entries.length ? "No media or folders here." : remote ? "Selected files download to this device before playback." : "Select files to add to your library."
-    );
-  }
-  form.onsubmit = (event) => {
-    event.preventDefault();
-    perform(async () => {
-      if (remote && !session) {
-        report2("Connecting\u2026");
-        place = {
-          host: inputs.host.value.trim(),
-          port: Number(inputs.port.value),
-          username: inputs.username.value
-        };
-        const result = await query(
-          "remote/connect",
-          { ...place, password: inputs.password.value, fingerprint },
-          signal
-        );
-        if (result.fingerprint) {
-          fingerprint = result.fingerprint;
-          find(".qv-key").hidden = false;
-          find("code").textContent = fingerprint;
-          go2.textContent = "Trust & connect";
-          report2("New server key for " + place.host);
-          return;
-        }
-        session = result.session;
-        inputs.password.value = "";
-        recent.hidden = true;
-        find(".qv-auth").hidden = true;
-        for (const field of find(".qv-auth").querySelectorAll("input")) field.disabled = true;
-        go2.textContent = "Open";
-      }
-      await browse(inputs.directory.value);
-    });
-  };
-  inputs.directory.oninput = refresh;
-  find(".qv-import").onclick = () => perform(async () => {
-    report2("Scanning folder\u2026");
-    const result = await scanFolder2(directory, find(".qv-recursive").checked, signal);
-    signal.throwIfAborted();
-    onFolder(result);
-    close();
-  });
-  up2.onclick = () => perform(() => browse(parent));
-  all.onchange = () => {
-    selected.clear();
-    if (all.checked) for (const box of list2.querySelectorAll("input")) selected.add(box.entry);
-    refresh();
-  };
-  add.onclick = () => perform(async () => {
-    const label = remote ? "sftp://" + place.host + ":" + place.port + directory : directory;
-    const where = { ...place, directory, label, remote };
-    const result = [];
-    for (const box of list2.querySelectorAll("input")) {
-      const entry = box.entry;
-      if (!selected.has(entry)) continue;
-      report2("Opening " + (result.length + 1) + " of " + selected.size + " \xB7 " + entry.name);
-      result.push(await openEntry(where, entry, session, signal));
-    }
-    remember(mode, where);
-    files2 = result;
-    close();
-  });
-  if (original) fill(original);
-  if (remote)
-    report2("The password stays in this session. Recent locations remember the address and username.");
-  const closed = new Promise((resolve) => {
-    dialog.onclose = resolve;
-  });
-  dialog.showModal();
-  if (!remote) form.requestSubmit();
-  await closed;
-  controller.abort();
-  inputs.password.value = "";
-  if (session) query("remote/close", { session }).catch(() => {
-  });
-  dialog.remove();
-  return files2;
 }
 
 // js/export.js
@@ -24817,7 +25080,7 @@ function makeRecorder(stream, video) {
 }
 async function inspectCopyRanges(file, rows, signal) {
   const media = await Promise.resolve().then(() => (init_mediabunny(), mediabunny_exports));
-  const input = new media.Input({ formats: media.ALL_FORMATS, source: new media.BlobSource(file) });
+  const input = new media.Input({ formats: media.ALL_FORMATS, source: mediaSource(file, media) });
   try {
     const stream = await input.getPrimaryVideoTrack();
     if (!stream) return;
@@ -24838,7 +25101,7 @@ async function inspectCopyRanges(file, rows, signal) {
 }
 async function convert({ file, range, track, signal, onProgress, copy }) {
   const media = await Promise.resolve().then(() => (init_mediabunny(), mediabunny_exports));
-  const input = new media.Input({ formats: media.ALL_FORMATS, source: new media.BlobSource(file) });
+  const input = new media.Input({ formats: media.ALL_FORMATS, source: mediaSource(file, media) });
   try {
     const hasVideo = Boolean(await input.getPrimaryVideoTrack());
     const formats = [];
@@ -24903,7 +25166,7 @@ async function record({ item, range, preview: preview2, context, mix, track, sig
   }
   media.disablePictureInPicture = true;
   preview2.replaceChildren(media);
-  const url = URL.createObjectURL(file);
+  const url = file.queuevidURL || URL.createObjectURL(file);
   const output = context.createMediaStreamDestination();
   const source = context.createMediaElementSource(media);
   const stream = output.stream;
@@ -25007,7 +25270,7 @@ async function record({ item, range, preview: preview2, context, mix, track, sig
     media.removeAttribute("src");
     media.load();
     media.remove();
-    URL.revokeObjectURL(url);
+    if (url.startsWith("blob:")) URL.revokeObjectURL(url);
   }
 }
 function rangeRow(range, index2) {
@@ -25065,7 +25328,7 @@ async function openExport({ item, ranges, video, audio, toast: toast2 }) {
   const mode = get("select");
   const mix = get(".qe-mix input");
   const progress = get("progress");
-  const status = get(".qe-status");
+  const status2 = get(".qe-status");
   const done = get("footer button");
   const action = get(".primary");
   let controller;
@@ -25075,7 +25338,7 @@ async function openExport({ item, ranges, video, audio, toast: toast2 }) {
   let previousMethod;
   const selected = () => rows.filter((entry) => entry.check.checked);
   function sync() {
-    const busy = Boolean(controller);
+    const busy2 = Boolean(controller);
     const count = selected().length;
     const fast = mode.value === "copy" || mode.value === "fast";
     if (fast && !inspected && !inspecting) {
@@ -25087,20 +25350,20 @@ async function openExport({ item, ranges, video, audio, toast: toast2 }) {
         if (dialog.open) sync();
       });
     }
-    mode.disabled = busy || mode.options.length < 2;
-    mix.disabled = busy;
+    mode.disabled = busy2 || mode.options.length < 2;
+    mix.disabled = busy2;
     get(".qe-mix").hidden = !canRecord || !audio?.connectExport;
     get(".qe-help").textContent = modes[mode.value]?.[1] || "";
     for (const entry of rows) {
-      entry.check.disabled = busy;
+      entry.check.disabled = busy2;
       entry.hint.textContent = entry.estimate || "";
       entry.hint.hidden = !fast || !entry.copyRange;
     }
-    done.textContent = busy ? "Cancel export" : "Done";
+    done.textContent = busy2 ? "Cancel export" : "Done";
     action.textContent = count > 1 ? "Export " + count + " clips" : "Export";
-    action.disabled = busy || !mode.value || !count || fast && inspecting;
+    action.disabled = busy2 || !mode.value || !count || fast && inspecting;
     if (fast && inspecting) action.textContent = "Finding keyframes\u2026";
-    progress.hidden = !busy;
+    progress.hidden = !busy2;
   }
   async function run2() {
     const entries = selected();
@@ -25118,7 +25381,7 @@ async function openExport({ item, ranges, video, audio, toast: toast2 }) {
       }
       for (const [i17, entry] of entries.entries()) {
         signal.throwIfAborted();
-        status.textContent = "Exporting clip " + (i17 + 1) + " of " + entries.length + "\u2026";
+        status2.textContent = "Exporting clip " + (i17 + 1) + " of " + entries.length + "\u2026";
         const onProgress = (fraction) => {
           progress.value = (i17 + fraction) / entries.length;
         };
@@ -25149,9 +25412,9 @@ async function openExport({ item, ranges, video, audio, toast: toast2 }) {
         signal.throwIfAborted();
         entry.ready(file, item);
       }
-      status.textContent = "Download the finished clips before closing.";
+      status2.textContent = "Download the finished clips before closing.";
     } catch (error) {
-      status.textContent = signal.aborted ? "Export cancelled." : error.message || "Export failed. Try a different method.";
+      status2.textContent = signal.aborted ? "Export cancelled." : error.message || "Export failed. Try a different method.";
     } finally {
       context?.close().catch(() => {
       });
@@ -25198,7 +25461,6 @@ async function openExport({ item, ranges, video, audio, toast: toast2 }) {
 }
 
 // js/downloads.js
-var version = "1.5.0";
 var release = "https://github.com/themaptable-prog/Queuevid/releases/download/v" + version;
 function downloads(install2) {
   const showDownloads = location.hostname !== "127.0.0.1";
@@ -25213,10 +25475,10 @@ function downloads(install2) {
       <a data-package="portable" class="option" target="_blank" rel="noopener noreferrer"
          href="${release}/Queuevid-Portable-${version}-x64.exe">${icon("download")}<span>Download portable EXE
         <small>Open a single file without installing.</small></span></a>
-      <p role="status">Both downloads include the offline player and playback codecs.</p>
+      <p role="status">Both Windows versions work offline.</p>
       <hr><h3>Debian</h3>
-      <a class="option" href="./Queuevid-Debian-${version}.zip" download>${icon("download")}<span>Download Debian ZIP
-        <small>Extract it, then run <code>sh q</code> in the Queuevid folder.</small></span></a>` : ""}
+      <a class="option" href="https://github.com/themaptable-prog/Queuevid" target="_blank" rel="noopener noreferrer">${icon("folder-open")}<span>Open GitHub repository
+        <small>Sync with Git and run <code>sh q</code> in the Queuevid folder.</small></span></a>` : ""}
     </div>`);
   box.querySelector("#installWeb").onclick = () => {
     box.close();
@@ -25235,8 +25497,9 @@ var MAX_BYTES = 192 * 1024 * 1024;
 var CHUNK_SIZE = 512 * 1024;
 async function tracks(item) {
   if (!item?.file) return [];
-  const { Input, BlobSource, ALL_FORMATS } = await Promise.resolve().then(() => (init_mediabunny(), mediabunny_exports));
-  const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(item.file) });
+  const media = await Promise.resolve().then(() => (init_mediabunny(), mediabunny_exports));
+  const { Input, ALL_FORMATS } = media;
+  const input = new Input({ formats: ALL_FORMATS, source: mediaSource(item.file, media) });
   try {
     const audio = await input.getAudioTracks();
     return await Promise.all(
@@ -25328,7 +25591,7 @@ function playable(file, signal) {
   signal?.throwIfAborted();
   return new Promise((resolve, reject) => {
     const audio = document.createElement("audio");
-    const url = URL.createObjectURL(file);
+    const url = file.queuevidURL || URL.createObjectURL(file);
     const timeout = setTimeout(() => done(false), 8e3);
     const abort = () => done(false, signal.reason);
     function done(ok, error) {
@@ -25337,7 +25600,7 @@ function playable(file, signal) {
       audio.onloadeddata = audio.onerror = null;
       audio.removeAttribute("src");
       audio.load();
-      URL.revokeObjectURL(url);
+      if (url.startsWith("blob:")) URL.revokeObjectURL(url);
       if (error) reject(error);
       else resolve(ok);
     }
@@ -25387,7 +25650,7 @@ async function listen(item, signal, { copyOnly = false } = {}) {
   if (!item?.file) throw Error("Reconnect the source before listening.");
   const index2 = Number(item.track ?? 0);
   const media = await Promise.resolve().then(() => (init_mediabunny(), mediabunny_exports));
-  const input = new media.Input({ formats: media.ALL_FORMATS, source: new media.BlobSource(item.file) });
+  const input = new media.Input({ formats: media.ALL_FORMATS, source: mediaSource(item.file, media) });
   try {
     const audio = await input.getAudioTracks();
     signal?.throwIfAborted();
@@ -25437,13 +25700,16 @@ function audioHandoff(video, mixer) {
   let current = video;
   let file, track, job, delay, url, destination, start = 0;
   let unavailable2 = false;
-  let pending = false;
+  let pending3 = false;
   const portable = location.protocol !== "queuevid:";
-  const useAudio = () => portable && enabled() && document.hidden && document.pictureInPictureElement !== video;
+  const mobile = navigator.userAgentData?.mobile || /Android|iPhone|iPad/i.test(navigator.userAgent);
+  const saved = /* @__PURE__ */ new WeakMap();
+  const useAudio = () => portable && (mobile || !!url) && enabled() && document.hidden && document.pictureInPictureElement !== video;
   const media = () => current;
-  function status() {
+  function status2() {
     if (!enabled()) return "disabled";
     if (!portable) return "desktop";
+    if (!mobile && !url) return "browser";
     if (!file) return "empty";
     if (unavailable2) return "normal";
     if (url && sound.readyState && !sound.error) return "ready";
@@ -25453,7 +25719,7 @@ function audioHandoff(video, mixer) {
     video.dispatchEvent(new Event("backgroundstatus"));
   }
   function cancelSwitch() {
-    pending = false;
+    pending3 = false;
     if (destination) destination.element.pause();
     destination = null;
   }
@@ -25471,7 +25737,7 @@ function audioHandoff(video, mixer) {
       sound.removeAttribute("src");
       sound.load();
     }
-    if (url) URL.revokeObjectURL(url);
+    if (url?.startsWith("blob:")) URL.revokeObjectURL(url);
     url = null;
   }
   function reset() {
@@ -25534,15 +25800,19 @@ function audioHandoff(video, mixer) {
     job = controller;
     announce();
     const onlyAudio = file.type.startsWith("audio/") || video.readyState && !video.videoWidth;
-    const ready2 = onlyAudio ? Promise.resolve(file) : listen({ file, track }, controller.signal, { copyOnly: true });
+    const previous = saved.get(file)?.deref();
+    const ready2 = previous?.track === track ? Promise.resolve(previous.result) : onlyAudio ? Promise.resolve(file) : listen({ file, track }, controller.signal, { copyOnly: true });
     ready2.then((result) => {
       if (controller.signal.aborted) return;
-      url = URL.createObjectURL(result);
+      if (result !== file && result.size < 8 * 1024 * 1024) {
+        if (typeof WeakRef === "function") saved.set(file, new WeakRef({ track, result }));
+      }
+      url = result.queuevidURL || URL.createObjectURL(result);
       sound.src = url;
     }).catch(() => {
       if (!controller.signal.aborted) {
         unavailable2 = true;
-        pending = false;
+        pending3 = false;
         announce();
       }
     });
@@ -25551,24 +25821,24 @@ function audioHandoff(video, mixer) {
     if (!url || sound.src !== url) return;
     if (!Number.isFinite(sound.duration) || Number.isFinite(video.duration) && Math.abs(video.duration - sound.duration) > 0.5) {
       unavailable2 = true;
-      pending = false;
+      pending3 = false;
       announce();
       return;
     }
     announce();
-    if (pending && useAudio()) move(sound, true);
+    if (pending3 && useAudio()) move(sound, true);
   });
   sound.addEventListener("error", () => {
     if (!url || sound.src !== url) return;
     unavailable2 = true;
-    pending = false;
+    pending3 = false;
     announce();
     if (current === sound) move(video, false);
   });
   video.addEventListener("volumechange", copySettings);
   video.addEventListener("ratechange", copySettings);
   function visibility() {
-    const wanted = pending || !!destination || !current.paused;
+    const wanted = pending3 || !!destination || !current.paused;
     cancelSwitch();
     if (document.hidden && !enabled()) return pause();
     if (!useAudio()) {
@@ -25580,7 +25850,7 @@ function audioHandoff(video, mixer) {
     if (sound.readyState && !sound.error) {
       move(sound, true);
     } else {
-      pending = true;
+      pending3 = true;
       prepare();
     }
   }
@@ -25588,7 +25858,7 @@ function audioHandoff(video, mixer) {
     if (!portable || !enabled() || job || current !== video || video.paused) return;
     clearTimeout(delay);
     if (useAudio()) visibility();
-    else if (file?.size < 512 * 1024 * 1024) delay = setTimeout(prepare, 500);
+    else if (mobile && file?.size < 512 * 1024 * 1024 && !file.queuevidURL) delay = setTimeout(prepare, 1500);
   }
   video.addEventListener("playing", warm);
   video.addEventListener("enterpictureinpicture", visibility);
@@ -25608,7 +25878,7 @@ function audioHandoff(video, mixer) {
     pause,
     play,
     visibility,
-    status,
+    status: status2,
     prepare,
     preferenceChanged() {
       if (!enabled() && current === video && !destination) clearTrack();
@@ -25685,18 +25955,18 @@ function backgroundPlayback(deck2, queue2, settings2) {
 // js/setup.js
 async function companionSetup(onReady) {
   if (location.protocol === "queuevid:") {
-    modal("Playback codecs", '<p>The Windows app includes an offline decoder for WMV and other legacy formats. Queuevid tries direct playback first.</p><div class="actions"><button data-close class="primary">Done</button></div>');
+    modal("Playback", '<p>The Windows app includes an offline decoder for WMV and other legacy formats. Queuevid tries direct playback first.</p><div class="actions"><button data-close class="primary">Done</button></div>');
     return;
   }
-  const local2 = await available();
-  let native = local2 ? await setupStatus().catch(() => null) : null;
-  const box = modal("Playback & companion setup", '<div class="qv-setup"></div>');
+  const local3 = await available();
+  let native = local3 ? await setupStatus().catch(() => null) : null;
+  const box = modal("Playback and Debian tools", '<div class="qv-setup"></div>');
   const panel = box.querySelector(".qv-setup");
   let feedback = "";
   const isOpen = () => box.open && panel.isConnected;
-  function render2() {
+  function render() {
     if (!isOpen()) return;
-    panel.innerHTML = "<h3>Playback codecs</h3><p>Included with Queuevid. Direct playback starts first. Compatibility playback uses the built-in decoder on this device.</p><hr><h3>Debian companion</h3>" + (native ? "<p>FFmpeg and ffprobe \xB7 " + (native.media ? "Ready" : "Missing") + "<br>SFTP \xB7 " + (native.sftp ? "Ready" : "Missing") + "</p>" + (native.canInstall && (!native.sftp || !native.media) ? "<p>Choose what to install from your Debian repositories. Debian verifies the packages and handles any system authorisation.</p>" + (!native.media ? '<button data-native="media">Install Debian FFmpeg</button>' : "") + (!native.sftp ? '<button data-native="sftp">Install SFTP support</button>' : "") : "") + (!native.canInstall && (!native.media || !native.sftp) ? "<p>Installing optional system tools needs a Debian administrator session or desktop authorisation agent. Built-in playback works without them.</p>" : "") + '<p role="status">' + esc(native.message) + "</p>" : '<p>If the companion is running, open its local player. For a first launch, download the Python launcher and run it once from your Debian terminal. It opens Queuevid from wherever you saved it.</p><a class="secondary" href="http://127.0.0.1:8765/">Open local player</a> \xB7 <a href="./Queuevid.pyz" download>Download Queuevid.pyz</a><p><code>python3 Queuevid.pyz</code></p>') + '<p role="status" class="progress"></p><div class="actions">' + (typeof onReady === "function" ? '<button class="primary" data-retry>Play file</button>' : "") + "<button data-close>Done</button></div>";
+    panel.innerHTML = "<h3>Playback</h3><p>The player includes its own decoder. Debian tools are optional for export and SFTP.</p><hr><h3>Debian companion</h3>" + (native ? "<p>FFmpeg and ffprobe \xB7 " + (native.media ? "Ready" : "Missing") + "<br>SFTP \xB7 " + (native.sftp ? "Ready" : "Missing") + "</p>" + (native.canInstall && (!native.sftp || !native.media) ? "<p>Choose what to install from your Debian repositories. Debian verifies the packages and handles any system authorisation.</p>" + (!native.media ? '<button data-native="media">Install Debian FFmpeg</button>' : "") + (!native.sftp ? '<button data-native="sftp">Install SFTP support</button>' : "") : "") + (!native.canInstall && (!native.media || !native.sftp) ? "<p>Installing optional system tools needs a Debian administrator session or desktop authorisation agent. Built-in playback works without them.</p>" : "") + '<p role="status">' + esc(native.message) + "</p>" : '<p>Sync the Queuevid Git repository on Debian. Run <code>sh q</code> from its root and open the address shown in the menu.</p><a class="secondary" href="http://127.0.0.1:8765/">Open local player</a>') + '<p role="status" class="progress"></p><div class="actions">' + (typeof onReady === "function" ? '<button class="primary" data-retry>Play file</button>' : "") + "<button data-close>Done</button></div>";
     panel.querySelector(".progress").textContent = feedback;
     for (const b2 of panel.querySelectorAll("[data-native]")) {
       b2.disabled = native.running;
@@ -25704,11 +25974,11 @@ async function companionSetup(onReady) {
         for (const a of panel.querySelectorAll("[data-native]")) a.disabled = true;
         try {
           native = await installTools([b2.dataset.native]);
-          render2();
+          render();
           poll();
         } catch (e) {
           feedback = e.message;
-          render2();
+          render();
         }
       };
     }
@@ -25724,14 +25994,14 @@ async function companionSetup(onReady) {
     if (!isOpen()) return;
     try {
       native = await setupStatus();
-      render2();
+      render();
       poll();
     } catch (e) {
       feedback = e.message;
-      render2();
+      render();
     }
   }
-  render2();
+  render();
   poll();
 }
 
@@ -25746,7 +26016,7 @@ function gestures(surface, video, actions) {
   let panY = 0;
   let drag = null;
   let clickTimer = null;
-  function render2() {
+  function render() {
     const width = video.clientWidth;
     const height = video.clientHeight;
     const aspect = video.videoWidth / video.videoHeight || width / height;
@@ -25769,7 +26039,7 @@ function gestures(surface, video, actions) {
     const ratio = scale / start.scale;
     panX = anchor.x - (start.x - start.panX) * ratio;
     panY = anchor.y - (start.y - start.panY) * ratio;
-    render2();
+    render();
     actions.hint("Zoom " + Math.round(scale * 100) + "%");
   }
   function zoom(delta, anchor = { x: 0, y: 0 }) {
@@ -25783,7 +26053,7 @@ function gestures(surface, video, actions) {
   function fit() {
     scale = 1;
     panX = panY = 0;
-    render2();
+    render();
   }
   function reset() {
     clearTimeout(clickTimer);
@@ -25848,7 +26118,7 @@ function gestures(surface, video, actions) {
     if (drag.kind === "pan") {
       panX = drag.panX + dx;
       panY = drag.panY - dy2;
-      render2();
+      render();
     } else if (drag.kind === "seek") {
       if (!Number.isFinite(actions.media().duration)) return;
       const span = Math.min(actions.media().duration, 90);
@@ -25901,8 +26171,8 @@ function gestures(surface, video, actions) {
     },
     { passive: false }
   );
-  new ResizeObserver(render2).observe(video);
-  video.addEventListener("loadedmetadata", render2);
+  new ResizeObserver(render).observe(video);
+  video.addEventListener("loadedmetadata", render);
   return { fit, zoom, reset, brightness, getZoom: () => scale, getBrightness: () => light };
 }
 
@@ -26176,9 +26446,9 @@ function createAudio(video) {
     );
     const response2 = new Float32Array(count).fill(state2.preamp);
     const mag = new Float32Array(count);
-    const phase = new Float32Array(count);
+    const phase2 = new Float32Array(count);
     for (const filter of graph.filters) {
-      filter.getFrequencyResponse(hz, mag, phase);
+      filter.getFrequencyResponse(hz, mag, phase2);
       for (let i17 = 0; i17 < count; i17++) response2[i17] += 20 * Math.log10(mag[i17]);
     }
     ctx.fillStyle = "#ffffff30";
@@ -26383,8 +26653,9 @@ async function frameTimes(file, signal) {
   signal?.throwIfAborted();
   const saved = completed.get(file);
   if (saved) return saved;
-  const { Input, BlobSource, ALL_FORMATS, EncodedPacketSink } = await Promise.resolve().then(() => (init_mediabunny(), mediabunny_exports));
-  const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+  const media = await Promise.resolve().then(() => (init_mediabunny(), mediabunny_exports));
+  const { Input, ALL_FORMATS, EncodedPacketSink } = media;
+  const input = new Input({ source: mediaSource(file, media), formats: ALL_FORMATS });
   try {
     signal?.throwIfAborted();
     const track = await input.getPrimaryVideoTrack();
@@ -26431,8 +26702,9 @@ function difference(first, second) {
 }
 var deferUntil = 0;
 async function scan(file, duration) {
-  const { Input, BlobSource, ALL_FORMATS, VideoSampleSink } = await Promise.resolve().then(() => (init_mediabunny(), mediabunny_exports));
-  const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+  const media = await Promise.resolve().then(() => (init_mediabunny(), mediabunny_exports));
+  const { Input, ALL_FORMATS, VideoSampleSink } = media;
+  const input = new Input({ source: file.queuevidURL ? new media.UrlSource(file.queuevidURL, { getRetryDelay: () => null }) : new media.BlobSource(file), formats: ALL_FORMATS });
   try {
     const track = await input.getPrimaryVideoTrack();
     if (!track || !await track.canDecode()) throw Error("Sequential decoding is unavailable");
@@ -26441,7 +26713,7 @@ async function scan(file, duration) {
     const context = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
     const cuts = [];
     let lastUpdate = performance.now();
-    let previous, pending;
+    let previous, pending3;
     let motion = 0;
     for await (const frame of samples2.samples()) {
       while (deferUntil > performance.now()) {
@@ -26455,12 +26727,12 @@ async function scan(file, duration) {
       }
       const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
       if (previous) {
-        const flash = pending && difference(pending.before, pixels) < 0.06;
-        if (pending && !flash) cuts.push(pending.time);
-        pending = null;
+        const flash = pending3 && difference(pending3.before, pixels) < 0.06;
+        if (pending3 && !flash) cuts.push(pending3.time);
+        pending3 = null;
         const change = difference(previous, pixels);
         if (!flash && time > 0 && change > Math.max(0.105, Math.min(0.28, motion * 3.5))) {
-          pending = { before: previous, time };
+          pending3 = { before: previous, time };
         } else {
           motion = 0.9 * motion + 0.1 * change;
         }
@@ -26472,7 +26744,7 @@ async function scan(file, duration) {
       }
     }
     if (!previous) throw Error("No decoded frames");
-    if (pending) cuts.push(pending.time);
+    if (pending3) cuts.push(pending3.time);
     postMessage({ cuts, progress: 1 });
   } finally {
     input.dispose();
@@ -26506,9 +26778,10 @@ function envelope(duration) {
   }
   return { add, values };
 }
-async function streamAudio(file, duration, signal, update) {
-  const { Input, BlobSource, ALL_FORMATS, AudioBufferSink } = await Promise.resolve().then(() => (init_mediabunny(), mediabunny_exports));
-  const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+async function streamAudio(file, duration, signal, update2) {
+  const media = await Promise.resolve().then(() => (init_mediabunny(), mediabunny_exports));
+  const { Input, ALL_FORMATS, AudioBufferSink } = media;
+  const input = new Input({ source: mediaSource(file, media), formats: ALL_FORMATS });
   try {
     signal?.throwIfAborted();
     const track = await input.getPrimaryAudioTrack();
@@ -26522,7 +26795,7 @@ async function streamAudio(file, duration, signal, update) {
       peaks.add(buffer, timestamp);
       const now = performance.now();
       if (now - lastUpdate > 450) {
-        update(peaks.values(), Math.max(0, Math.min(1, timestamp / duration)));
+        update2(peaks.values(), Math.max(0, Math.min(1, timestamp / duration)));
         lastUpdate = now;
       }
       if (now - lastYield > 12) {
@@ -26535,14 +26808,14 @@ async function streamAudio(file, duration, signal, update) {
     input.dispose();
   }
 }
-async function waveform(file, duration, signal, update) {
+async function waveform(file, duration, signal, update2) {
   try {
-    const result = await streamAudio(file, duration, signal, update);
+    const result = await streamAudio(file, duration, signal, update2);
     if (result) return result;
   } catch {
     signal?.throwIfAborted();
   }
-  if (duration > 480 || file.size > 48 * 1024 * 1024) return [];
+  if (file.queuevidURL || duration > 480 || file.size > 48 * 1024 * 1024) return [];
   try {
     const context = new OfflineAudioContext(1, 1, 12e3);
     const data = await file.arrayBuffer();
@@ -26652,7 +26925,7 @@ async function withMedia(file, signal, job) {
   video.preload = "auto";
   video.muted = true;
   video.playsInline = true;
-  const url = URL.createObjectURL(file);
+  const url = file.queuevidURL || URL.createObjectURL(file);
   try {
     await waitMedia(video, "loadeddata", signal, () => {
       video.src = url;
@@ -26668,7 +26941,7 @@ async function withMedia(file, signal, job) {
     video.pause();
     video.removeAttribute("src");
     video.load();
-    URL.revokeObjectURL(url);
+    if (url.startsWith("blob:")) URL.revokeObjectURL(url);
   }
 }
 async function seek(video, time, signal) {
@@ -26691,7 +26964,7 @@ function thumbnailer(video, maxWidth, maxHeight) {
   };
 }
 function preview(item, time, signal) {
-  return withMedia(item.playbackFile || item.file, signal, async (video) => {
+  return withMedia(item.file, signal, async (video) => {
     if (!video.videoWidth) return "";
     await seek(video, time, signal);
     return thumbnailer(video, 360, 216)();
@@ -26742,7 +27015,7 @@ function estimateFrameDuration(video, signal) {
     video.play().catch(finish);
   });
 }
-async function scanEveryFrame(file, duration, signal, update) {
+async function scanEveryFrame(file, duration, signal, update2) {
   signal?.throwIfAborted();
   let worker;
   try {
@@ -26769,7 +27042,7 @@ async function scanEveryFrame(file, duration, signal, update) {
     worker.onmessage = ({ data }) => {
       if (data.failed || data.progress === 1) return done(data.cuts);
       watch();
-      update(data.cuts, data.progress);
+      update2(data.cuts, data.progress);
     };
     signal?.addEventListener("abort", abort, { once: true });
     watch();
@@ -26786,7 +27059,7 @@ function atOrBefore(times, time) {
   }
   return low;
 }
-async function scanScenes(video, times, signal, update) {
+async function scanScenes(video, times, signal, update2) {
   const canvas = document.createElement("canvas");
   canvas.width = 32;
   canvas.height = 18;
@@ -26822,7 +27095,7 @@ async function scanScenes(video, times, signal, update) {
     }
     previous = next;
     if (performance.now() - lastUpdate > 350) {
-      update(cuts.slice(), time / duration);
+      update2(cuts.slice(), time / duration);
       lastUpdate = performance.now();
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
@@ -26850,20 +27123,20 @@ async function details(video, file, signal, emit) {
   const times = await frameTimes(file, signal);
   const frameDuration = typicalFrameDuration(times) || await estimateFrameDuration(video, signal);
   if (frameDuration) emit({ frameDuration });
-  const update = (cuts2, progress) => {
+  const update2 = (cuts2, progress) => {
     emit({ cuts: cuts2, progress: audioWeight + (1 - audioWeight) * progress });
   };
   const pixels = video.videoWidth * video.videoHeight * times.length;
   let cuts;
   if (times.length && times.length <= 1e4 && pixels < 4e9 && window.VideoDecoder && window.OffscreenCanvas) {
-    cuts = await scanEveryFrame(file, video.duration, signal, update);
+    cuts = await scanEveryFrame(file, video.duration, signal, update2);
   }
-  cuts ??= await scanScenes(video, times, signal, update);
+  cuts ??= await scanScenes(video, times, signal, update2);
   emit({ cuts, progress: 1 });
 }
 async function analyze(item, { signal, onUpdate, mode = "thumbs" } = {}) {
   signal?.throwIfAborted();
-  const file = item.playbackFile || item.file;
+  const file = item.file;
   const saved = await readAnalysis(item, mode);
   signal?.throwIfAborted();
   if (saved) {
@@ -26941,7 +27214,7 @@ function timeline(video, actions) {
       ctx.fillRect(i17 * 3, (height - h) / 2, 2, h);
     });
   }
-  function update() {
+  function update2() {
     const position = hover ?? (actions.media().readyState ? actions.media().currentTime : item?.position || 0);
     $("#player").style.setProperty("--progress", pct(position));
     $("#elapsed").textContent = fmt(position);
@@ -26978,7 +27251,7 @@ function timeline(video, actions) {
     $("#dots").innerHTML = dots;
     $("#marks").innerHTML = marks2;
   }
-  function render2(next = item) {
+  function render(next = item) {
     if (item !== next) {
       item = next;
       stripKey = "";
@@ -27014,7 +27287,7 @@ function timeline(video, actions) {
     }
     if (waveSource !== item?.peaks) measure();
     marks();
-    update();
+    update2();
   }
   function toggleFilm(force = !expanded) {
     expanded = force;
@@ -27022,7 +27295,7 @@ function timeline(video, actions) {
     btn("film").classList.toggle("on", expanded);
     btn("film").dispatchEvent(new Event("timelinechange"));
     stripKey = "";
-    render2();
+    render();
     if (!item?.thumbs?.length && item?.file) actions.index(item);
   }
   function showPreview(time) {
@@ -27030,7 +27303,7 @@ function timeline(video, actions) {
     fineJob?.abort();
     const box = $("#preview");
     hover = time;
-    update();
+    update2();
     box.hidden = time == null;
     if (time == null) return;
     actions.wake();
@@ -27112,20 +27385,20 @@ function timeline(video, actions) {
   }
   new ResizeObserver(() => {
     measure();
-    render2();
+    render();
   }).observe(track);
   video.addEventListener("progress", () => {
     $("#buffer").style.width = video.buffered.length ? pct(video.buffered.end(video.buffered.length - 1)) : "0%";
   });
-  return { render: render2, update, marks, toggleFilm, showPreview };
+  return { render, update: update2, marks, toggleFilm, showPreview };
 }
 
 // js/codecs.js
-var desktop = location.protocol === "queuevid:";
-var folder = location.protocol === "file:";
-var local;
+var desktop2 = location.protocol === "queuevid:";
+var folder2 = location.protocol === "file:";
+var local2;
 function loadLocal() {
-  if (!local) local = new Promise((resolve, reject) => {
+  if (!local2) local2 = new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = new URL("./local-decoder.js", queuevidModuleURL);
     script.onload = () => {
@@ -27134,21 +27407,21 @@ function loadLocal() {
     };
     script.onerror = () => {
       script.remove();
-      local = null;
+      local2 = null;
       reject(Error("Reopen the complete extracted folder."));
     };
     document.head.append(script);
   });
-  return local;
+  return local2;
 }
 function decoderWorker(name) {
-  if (!folder) return new Worker(new URL("./" + name, queuevidModuleURL));
+  if (!folder2) return new Worker(new URL("./" + name, queuevidModuleURL));
   const script = new Blob([window.queuevidLocalDecoder[name]], { type: "text/javascript" });
-  const workerURL = URL.createObjectURL(script);
+  const workerURL2 = URL.createObjectURL(script);
   try {
-    return new Worker(workerURL);
+    return new Worker(workerURL2);
   } finally {
-    URL.revokeObjectURL(workerURL);
+    URL.revokeObjectURL(workerURL2);
   }
 }
 var files = [
@@ -27156,15 +27429,15 @@ var files = [
   ["ffmpeg-core.wasm", "ffmpeg-core-0.12.10.bin", "9f57947a5bd530d8f00c5b3f2cb2a3492faa7e5d823315342d6a8656d0a6b7b7"]
 ];
 async function installed() {
-  return !!globalThis.crypto?.subtle && typeof Worker === "function" && (desktop || typeof DecompressionStream === "function");
+  return !!globalThis.crypto?.subtle && typeof Worker === "function" && (desktop2 || typeof DecompressionStream === "function");
 }
 async function readVerified([raw, compressed, expected], signal) {
-  const name = desktop ? raw : compressed;
+  const name = desktop2 ? raw : compressed;
   const url = new URL("../codecs/" + name, queuevidModuleURL);
   let bytes;
   try {
     let response;
-    if (folder) {
+    if (folder2) {
       const assets = await loadLocal();
       signal?.throwIfAborted();
       const data2 = atob(assets[name]);
@@ -27185,38 +27458,27 @@ async function readVerified([raw, compressed, expected], signal) {
   if (actual !== expected) throw Error("The built-in decoder failed verification. Refresh the site or reinstall the complete app.");
   return bytes;
 }
+var engine;
+async function initialize() {
+  if (!await installed()) throw Error("Open Queuevid in a recent browser over HTTPS or localhost, or use the desktop app.");
+  const [js2, binary] = await Promise.all(files.map((file) => readVerified(file)));
+  const wasm = folder2 ? binary : await WebAssembly.compile(binary);
+  return { js: js2, wasm };
+}
 async function decoderAssets(signal) {
   signal?.throwIfAborted();
-  if (!await installed()) throw Error("Open Queuevid in a recent browser over HTTPS or localhost, or use the desktop app.");
-  const [js2, wasm] = await Promise.all(files.map((file) => readVerified(file, signal)));
+  engine ??= initialize().catch((error) => {
+    engine = null;
+    throw error;
+  });
+  const { js: js2, wasm } = await engine;
   signal?.throwIfAborted();
-  const url = folder ? "data:text/javascript;base64," + window.queuevidLocalDecoder[files[0][1]] : URL.createObjectURL(new Blob([js2], { type: "text/javascript" }));
+  const url = folder2 ? "data:text/javascript;base64," + window.queuevidLocalDecoder[files[0][1]] : URL.createObjectURL(new Blob([js2], { type: "text/javascript" }));
   return { url, wasm };
-}
-async function decode(item, signal, webm) {
-  if (item.file.size > 512 * 1024 * 1024) throw Error("Use the Debian companion for full conversion over 512 MiB.");
-  const { url, wasm } = await decoderAssets(signal);
-  let worker;
-  let abort;
-  try {
-    signal?.throwIfAborted();
-    worker = decoderWorker("codec-worker.js");
-    return await new Promise((resolve, reject) => {
-      abort = () => reject(new DOMException("Cancelled", "AbortError"));
-      signal?.addEventListener("abort", abort, { once: true });
-      worker.onmessage = ({ data }) => data.error ? reject(Error(data.error)) : resolve(data.file);
-      worker.onerror = () => reject(Error("The built-in decoder stopped. Try another file or the Debian companion."));
-      worker.postMessage({ url, wasm, file: item.file, webm, track: item.track || 0 }, [wasm]);
-    });
-  } finally {
-    signal?.removeEventListener("abort", abort);
-    worker?.terminate();
-    URL.revokeObjectURL(url);
-  }
 }
 async function localSample(index2, signal) {
   const name = "sample-" + index2 + ".webm";
-  if (!folder) return (await fetch(new URL("../assets/" + name, queuevidModuleURL), { signal })).blob();
+  if (!folder2) return (await fetch(new URL("../assets/" + name, queuevidModuleURL), { signal })).blob();
   const data = atob((await loadLocal())[name]);
   return new File([Uint8Array.from(data, (c) => c.charCodeAt(0))], name, { type: "video/webm" });
 }
@@ -27441,7 +27703,7 @@ function softwarePlayback({ file, demo, track, canvas, video, mixer, signal, at:
     worker = decoderWorker("stream-worker.js");
     worker.onerror = () => fail(Error("The software player could not start."));
     worker.onmessage = handle;
-    worker.postMessage({ type: "open", url, wasm: assets.wasm, file, track }, [assets.wasm]);
+    worker.postMessage({ type: "open", url, wasm: assets.wasm, file, track });
   }
   signal.addEventListener("abort", dispose, { once: true });
   open().catch(fail);
@@ -27449,17 +27711,33 @@ function softwarePlayback({ file, demo, track, canvas, video, mixer, signal, at:
 }
 
 // js/stream.js
+var beginnings = /* @__PURE__ */ new WeakMap();
+var recent = /* @__PURE__ */ new Set();
+function remember2(file, track, info, part) {
+  if (part.start !== 0 || part.bytes.byteLength > 512 * 1024) return;
+  const prior = beginnings.get(file);
+  if (prior) recent.delete(prior);
+  const record2 = { info, track, part };
+  beginnings.set(file, record2);
+  recent.add(record2);
+  if (recent.size > 12) {
+    const oldest = recent.values().next().value;
+    recent.delete(oldest);
+    oldest.part = null;
+  }
+}
 async function streamFile({ video, file, track, position, signal, attach, failed }) {
   if (typeof MediaSource === "undefined") throw Error("Streaming playback is unavailable here.");
   const { url, wasm } = await decoderAssets(signal);
   let worker, source, buffer, duration, firstTime, eager = false;
-  let busy = false, ticket = 0, waiting, timer, stopped = false;
+  let busy2 = false, ticket = 0, waiting, timer, stopped = false;
   const complete = /* @__PURE__ */ new Set();
   const part = 2;
   const ahead = 8;
-  const startOf = (n) => n ? 1 + (n - 1) * part : 0;
-  const count = () => 1 + Math.max(0, Math.ceil((duration - 1 - 0.2) / part));
-  const blockAt = (time) => Math.min(count() - 1, time < 1 ? 0 : 1 + Math.floor((time - 1) / part));
+  const lead = 0.5;
+  const startOf = (n) => n ? lead + (n - 1) * part : 0;
+  const count = () => 1 + Math.max(0, Math.ceil((duration - lead - 0.2) / part));
+  const blockAt = (time) => Math.min(count() - 1, time < lead ? 0 : 1 + Math.floor((time - lead) / part));
   function close() {
     if (stopped) return;
     stopped = true;
@@ -27477,7 +27755,7 @@ async function streamFile({ video, file, track, position, signal, attach, failed
     timer = setTimeout(() => fail(Error("The decoder did not respond.")), 22e3);
   }
   function want(index2) {
-    busy = true;
+    busy2 = true;
     const start = startOf(index2);
     const end = index2 === count() - 1 ? duration : startOf(index2 + 1);
     timeout();
@@ -27499,7 +27777,7 @@ async function streamFile({ video, file, track, position, signal, attach, failed
           return;
         }
       }
-      if (busy) return;
+      if (busy2) return;
       if (source.readyState === "open" && buffer.buffered.length) {
         const ranges = buffer.buffered;
         const from = startOf(Math.max(0, index2 - 10));
@@ -27561,16 +27839,29 @@ async function streamFile({ video, file, track, position, signal, attach, failed
         info = data;
         duration = info.duration;
         firstTime = Math.max(0, Math.min(position(), duration - 0.05));
-        want(blockAt(firstTime));
+        if (source) {
+          busy2 = false;
+          pump();
+        } else want(blockAt(firstTime));
       } else if (data.type === "segment" && data.id === ticket) {
-        busy = false;
+        busy2 = false;
+        remember2(file, track, info, data);
         waiting = data;
         if (!source) playBuffer(info);
         else pump();
       }
     };
     timeout();
-    worker.postMessage({ type: "open", url, wasm, file, track }, [wasm]);
+    worker.postMessage({ type: "open", url, wasm, file, track });
+    const cached = beginnings.get(file);
+    if (cached?.part && cached.track === track && position() < lead) {
+      busy2 = true;
+      info = cached.info;
+      duration = info.duration;
+      firstTime = position();
+      waiting = cached.part;
+      playBuffer(info);
+    }
   } catch (error) {
     fail(error);
   }
@@ -27597,6 +27888,7 @@ function player(actions) {
     tap: tapScreen
   });
   let item = null, source = "", generation = 0, position = 0, history2 = [], loop = false, speed = 1, proxy = false;
+  const routes2 = /* @__PURE__ */ new WeakMap();
   let resumeOnReady = false;
   let method = "native", retried = false, streamController, loadingTimer;
   const loading = $("#openingMedia");
@@ -27658,7 +27950,6 @@ function player(actions) {
       else if (method === "slides") meta.push("Sample \xB7 Audio and stills");
       else if (method === "stream") meta.push("Compatibility playback");
       else if (proxy) meta.push("Listen only");
-      else if (item.playbackFile) meta.push(item.name.split(".").pop().toUpperCase() + " \xB7 Playback copy");
       else meta.push(item.name.split(".").pop().toUpperCase());
       if (video.videoHeight) meta.push(video.videoHeight + "p");
       if (video.videoHeight && item.frameDuration) meta.push(+(1 / item.frameDuration).toFixed(2) + " fps");
@@ -27743,17 +28034,16 @@ function player(actions) {
       ["Open media", actions.open]
     ]);
   }
-  function load3(next, start = 0, autoplay = false, file = next.playbackFile || next.file) {
+  function load3(next, start = 0, autoplay = false, file = next.file) {
     prioritizePlayback(350);
     const same = next === item;
     closeSource();
     if (!same && item) {
-      delete item.playbackFile;
       if (item.linkedPath && !item.offline) item.file = null;
     }
     item = next;
     resumeOnReady = autoplay;
-    proxy = file !== next.file && file !== next.playbackFile;
+    proxy = file !== next.file;
     if (!same) {
       history2 = [];
       loop = false;
@@ -27765,7 +28055,7 @@ function player(actions) {
     video.poster = item.poster || item.thumbs?.[0]?.url || "";
     line.render(item);
     controls2();
-    if (actions.software() && (file?.size || item.demo != null) && !proxy && !item.playbackFile)
+    if (actions.software() && (file?.size || item.demo != null) && !proxy)
       return useSoftware(start, autoplay);
     if (!file && item.demo != null) {
       return openNative(null, new URL("./assets/sample-" + item.demo + ".webm", document.baseURI).href);
@@ -27779,24 +28069,29 @@ function player(actions) {
     }
     if (!file.size) return unavailable2("This file is empty. Select a recording that contains media.");
     if (proxy) route("listen");
-    else if (item.playbackFile) route("copy");
+    if (!proxy && item.demo == null) {
+      const routeHint = routes2.get(file);
+      if (routeHint === "software") return useSoftware(start, autoplay);
+      if (routeHint === "stream" || item.track > 0 && !video.audioTracks?.length) {
+        compatibility();
+        return;
+      }
+    }
     openNative(file);
   }
   function openNative(file, directURL = "") {
     const old = source;
-    source = directURL || URL.createObjectURL(file);
+    source = directURL || file?.queuevidURL || URL.createObjectURL(file);
     video.src = source;
     if (old.startsWith("blob:")) URL.revokeObjectURL(old);
-    if (file) background.source(file, proxy || item.playbackFile ? 0 : item.track || 0, position);
+    if (file) background.source(file, proxy ? 0 : item.track || 0, position);
     video.playbackRate = speed;
-    if (method === "native" && item.track > 0 && !video.audioTracks?.length) {
-      run(() => swapAudio(item.track, resumeOnReady, position));
-    } else if (resumeOnReady) play();
+    if (resumeOnReady) play();
   }
   function play() {
     if (!item) return actions.restart();
     resumeOnReady = true;
-    if (video.error && streamController && method === "native") return;
+    if (streamController && method === "native" && (!source || video.error)) return;
     if (method === "software" && !software) return load3(item, item.position || 0, true);
     if (!source && item.file) return;
     if (!source) return actions.connect(item);
@@ -27806,10 +28101,10 @@ function player(actions) {
       if (error.name === "NotAllowedError") toast("Tap Play to resume.");
     });
   }
-  function seek2(time, remember2 = true, previous = media().currentTime) {
+  function seek2(time, remember3 = true, previous = media().currentTime) {
     if (!item || !source || !Number.isFinite(time)) return;
     time = clamp(time, 0, item.duration || media().duration || 0);
-    if (remember2 && Math.abs(time - previous) > 0.04) {
+    if (remember3 && Math.abs(time - previous) > 0.04) {
       history2.push(previous);
       if (history2.length > 50) history2.shift();
     }
@@ -27892,7 +28187,9 @@ function player(actions) {
     }
   };
   video.addEventListener("loadeddata", () => {
-    if (!video.error && !streamController?.signal.aborted) opening2();
+    if (!item || video.src !== source || video.error || streamController?.signal.aborted) return;
+    if (method === "stream" && item.file) routes2.set(item.file, "stream");
+    opening2();
     if (method === "slides") onClock();
   });
   video.ontimeupdate = sound.ontimeupdate = onClock;
@@ -27905,7 +28202,7 @@ function player(actions) {
   }
   video.onpause = sound.onpause = (event) => {
     if (media() !== event.target) return;
-    if (!video.error && media().paused && !media().ended) resumeOnReady = false;
+    if (!video.error && media().paused && !media().ended && (source || !streamController)) resumeOnReady = false;
     cancelAnimationFrame(tick);
     controls2();
     actions.changed();
@@ -27941,7 +28238,6 @@ function player(actions) {
     if (target?.file?.size >= 64 && target.demo == null) {
       options3.push(["Listen only", () => swapAudio(void 0, true, at2)]);
       if (method !== "software") options3.push(["Software playback", () => useSoftware(at2, true)]);
-      if (method !== "copy") options3.push(["Make a full copy", () => preparePlayback(at2, true)]);
     } else if (target?.demo != null) {
       options3.push(["Retry", () => load3(target, at2, true)]);
     }
@@ -27993,6 +28289,7 @@ function player(actions) {
         ready(info) {
           if (!live()) return;
           opening2();
+          if (target.file && !actions.software()) routes2.set(target.file, "software");
           target.duration = info.duration;
           panel.hidden = info.video;
           panel.style.backgroundImage = "";
@@ -28072,8 +28369,8 @@ function player(actions) {
     const file = item.file;
     let input;
     try {
-      const { Input, BlobSource, ALL_FORMATS } = await Promise.resolve().then(() => (init_mediabunny(), mediabunny_exports));
-      input = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) });
+      const media2 = await Promise.resolve().then(() => (init_mediabunny(), mediabunny_exports));
+      input = new media2.Input({ formats: media2.ALL_FORMATS, source: mediaSource(file, media2) });
       const track = kind === "video" ? await input.getPrimaryVideoTrack() : await input.getPrimaryAudioTrack();
       if (!track || current !== generation || method !== "native" || video.error || !video.readyState) return;
       if (kind === "video" ? !video.videoWidth : video.webkitAudioDecodedByteCount === 0) compatibility();
@@ -28111,23 +28408,9 @@ function player(actions) {
       }
       if (method === "stream" || /WebM streaming|streaming playback|decoder did not respond/i.test(error.message))
         return useSoftware(at2(), resumeOnReady);
-      recoverAudio(error);
-    }
-    async function recoverAudio(error) {
-      if (!target.file || generation !== current) return;
-      const audioJob = new AbortController();
-      job?.abort();
-      job = audioJob;
-      try {
-        const soundFile = await listen(target, audioJob.signal, { copyOnly: true });
-        if (generation !== current || audioJob.signal.aborted) return;
-        load3(target, at2(), resumeOnReady, soundFile);
-        toast("Playing the audio track");
-      } catch {
-        if (generation !== current || audioJob.signal.aborted) return;
-        const text = location.protocol === "file:" ? "Check the recording and make sure the whole Queuevid folder is extracted." : /decoder|secure|reopen|refresh/i.test(error?.message) ? error.message : "No readable stream was found. Check the file or try another playback method.";
-        unavailable2(text);
-      }
+      routes2.delete(target.file);
+      const reason = /decoder|secure|reopen|refresh/i.test(error?.message) ? error.message : "This recording has no readable stream. Check the original file or try another playback method.";
+      unavailable2(reason);
     }
     streamFile({
       video,
@@ -28136,15 +28419,15 @@ function player(actions) {
       position: at2,
       signal,
       failed,
-      attach(mediaSource, duration) {
+      attach(mediaSource2, duration) {
         if (!valid()) return;
         position = clamp(at2(), 0, Math.max(0, duration - 0.05));
         target.duration = duration;
-        const resume = resumeOnReady || !video.paused;
+        const resume = resumeOnReady || video.readyState > 0 && !video.paused;
         background.reset();
         route("stream");
         if (source.startsWith("blob:")) URL.revokeObjectURL(source);
-        source = URL.createObjectURL(mediaSource);
+        source = URL.createObjectURL(mediaSource2);
         video.src = source;
         video.playbackRate = speed;
         background.source(target.file, target.track || 0, position);
@@ -28152,29 +28435,6 @@ function player(actions) {
         controls2();
       }
     }).catch(failed);
-  }
-  async function preparePlayback(at2, resume) {
-    if (!item?.file || item.demo != null) return;
-    const current = generation;
-    job?.abort();
-    const controller = new AbortController();
-    job = controller;
-    const { signal } = controller;
-    opening2("Making a playback copy\u2026");
-    try {
-      const native = await available() && (await setupStatus().catch(() => ({ media: true }))).media;
-      if (signal.aborted || current !== generation) return;
-      const webm = !video.canPlayType('video/mp4; codecs="avc1.42E01E, mp4a.40.2"');
-      const compatible = await (native ? transcode(item, signal, webm) : decode(item, signal, webm));
-      if (signal.aborted || current !== generation) return;
-      item.playbackFile = compatible;
-      item.detailDone = item.thumbsDone = false;
-      load3(item, media().readyState ? media().currentTime : at2, media().readyState ? playing() : resume, compatible);
-    } catch (error) {
-      if (!signal.aborted && current === generation) toast(error.message);
-    } finally {
-      if (current === generation && job === controller) opening2();
-    }
   }
   loading.querySelector("button").onclick = () => {
     if (software && !software.readyState) {
@@ -28204,7 +28464,7 @@ function player(actions) {
       return unavailable2("This recording could not be decoded. Try a different playback method.");
     }
     if (streamController) return;
-    if (!retried && item.file?.size) {
+    if (!retried && item.file?.size && !item.file.queuevidURL) {
       retried = true;
       const current = generation;
       const file = item.file;
@@ -28212,6 +28472,7 @@ function player(actions) {
       file.slice(0, 32).arrayBuffer().then(() => {
         if (current !== generation || !video.error) return;
         position = at2;
+        if (!file.type) return compatibility();
         openNative(file.slice(0, file.size, ""));
       }, () => {
         if (current === generation) unavailable2("The original file can no longer be read. Open it again from its folder.");
@@ -28228,7 +28489,7 @@ function player(actions) {
     if (!target?.file) return time;
     if (software) return clamp(time + dir / 12, 0, item.duration);
     if (!video.videoWidth && !proxy) return clamp(time + dir * 0.01, 0, item.duration);
-    const stamps = await frameTimes(target.playbackFile || target.file);
+    const stamps = await frameTimes(target.file);
     if (stamps.length) {
       let low = 0, high = stamps.length;
       while (low < high) {
@@ -28281,7 +28542,7 @@ function player(actions) {
     job?.abort();
     job = new AbortController();
     toast("Preparing the audio track\u2026");
-    const file = await listen({ ...target, file: target.playbackFile || target.file, track: target.playbackFile ? 0 : selected }, job.signal);
+    const file = await listen({ ...target, file: target.file, track: selected }, job.signal);
     if (id2 !== generation) return;
     target.track = selected;
     load3(target, requested ?? video.currentTime, resume ?? playing(), file);
@@ -28289,7 +28550,7 @@ function player(actions) {
   }
   async function chooseTrack() {
     if (!item?.file) return;
-    const list2 = await tracks(item.playbackFile ? { ...item, file: item.playbackFile } : item);
+    const list2 = await tracks(item);
     const native = video.audioTracks?.length === list2.length;
     const box = modal(
       "Audio tracks",
@@ -28303,7 +28564,7 @@ function player(actions) {
         if (native) {
           item.track = i17;
           Array.from(video.audioTracks).forEach((track, j2) => track.enabled = j2 === i17);
-          background.source(item.playbackFile || item.file, i17);
+          background.source(item.file, i17);
           actions.changed();
         } else run(() => swapAudio(i17));
       }
@@ -28354,7 +28615,6 @@ function player(actions) {
       ["sliders-vertical", "EQ & channel mixer", () => audio.open()],
       [proxy ? "film" : "audio-lines", proxy ? "Return to video" : "Listen only", swapAudio],
       ["list-music", "Audio tracks", chooseTrack],
-      item?.file && item.demo == null && ["film", "Make full playback copy", () => preparePlayback(media().currentTime, playing())],
       "-",
       ["zoom-in", "Zoom in", () => touch.zoom(0.25)],
       ["zoom-out", "Zoom out", () => touch.zoom(-0.25)],
@@ -28467,7 +28727,7 @@ function queue(state2, actions) {
   const entries = () => tab === "queue" ? state2.queue : selected?.ids;
   const item = (id2) => actions.items().find((x) => x.id === id2);
   function persist() {
-    render2();
+    render();
     actions.save();
   }
   function goto(index2, autoplay = true, start = 0) {
@@ -28576,12 +28836,12 @@ function queue(state2, actions) {
     selected = list2;
     anchor = 0;
     tab = "lists";
-    render2();
+    render();
   }
   function selectQueue() {
     selected = null;
     tab = "queue";
-    render2();
+    render();
   }
   function reorder(from, to2) {
     const ids = entries();
@@ -28635,10 +28895,10 @@ function queue(state2, actions) {
     const current = tab === "queue" ? state2.index === i17 && actions.current() === media : anchor === i17;
     const poster2 = media.poster || media.thumbs?.[0]?.url;
     const type = media.name.split(".").pop().toUpperCase();
-    const status = media.demo != null ? media.demo === 0 ? "900p" : "540p" : !media.file && !media.offline && !media.linkedPath ? "Reconnect" : media.status;
-    return '<article draggable="true" class="qRow ' + (current ? "current" : "") + '" data-pos="' + i17 + '"><span class="grip">' + icon("grip-vertical") + '</span><button class="info" title="' + esc(media.name) + '"><span class="poster">' + (poster2 ? '<img alt="" draggable="false" src="' + esc(poster2) + '">' : icon("audio-lines")) + (current && tab === "queue" ? "<em><b></b><b></b><b></b></em>" : "") + (media.duration ? "<time>" + fmt(media.duration) + "</time>" : "") + '</span><span class="grow"><span class="qTitle ellipsis">' + esc(media.title) + '</span><span class="qMeta ellipsis">' + esc(type) + " &nbsp;\xB7&nbsp; " + esc(status) + '</span></span></button><button data-act="rowMenu" aria-label="Options for ' + esc(media.title) + '">' + icon("ellipsis-vertical") + "</button></article>";
+    const status2 = media.demo != null ? media.demo === 0 ? "900p" : "540p" : !media.file && !media.offline && !media.linkedPath ? "Reconnect" : media.status;
+    return '<article draggable="true" class="qRow ' + (current ? "current" : "") + '" data-pos="' + i17 + '"><span class="grip">' + icon("grip-vertical") + '</span><button class="info" title="' + esc(media.name) + '"><span class="poster">' + (poster2 ? '<img alt="" draggable="false" src="' + esc(poster2) + '">' : icon("audio-lines")) + (current && tab === "queue" ? "<em><b></b><b></b><b></b></em>" : "") + (media.duration ? "<time>" + fmt(media.duration) + "</time>" : "") + '</span><span class="grow"><span class="qTitle ellipsis">' + esc(media.title) + '</span><span class="qMeta ellipsis">' + esc(type) + " &nbsp;\xB7&nbsp; " + esc(status2) + '</span></span></button><button data-act="rowMenu" aria-label="Options for ' + esc(media.title) + '">' + icon("ellipsis-vertical") + "</button></article>";
   }
-  function render2() {
+  function render() {
     btn("queueMenu").hidden = tab === "lists" && !selected;
     btn("queueMenu").title = tab === "lists" ? "Playlist options" : "Queue options";
     btn("queueMenu").setAttribute("aria-label", btn("queueMenu").title);
@@ -28682,7 +28942,7 @@ function queue(state2, actions) {
       ]);
     } else if (selected) {
       anchor = i17;
-      render2();
+      render();
     } else goto(i17);
   });
   rows.ondragstart = (e) => {
@@ -28763,7 +29023,7 @@ function queue(state2, actions) {
     );
   }
   return {
-    render: render2,
+    render,
     show(name) {
       if (name === "lists") selectList();
       else selectQueue();
@@ -28812,8 +29072,8 @@ function options2(values, selected) {
   return values.map((value) => `<option${value === selected ? " selected" : ""}>${esc(value)}</option>`).join("");
 }
 function statusMenu(item) {
-  const status = item.status || statuses[0];
-  return `<select class="lib-status" data-status="${statuses.indexOf(status)}" aria-label="Review status for ${esc(fileTitle(item))}">${options2(statuses, status)}</select>`;
+  const status2 = item.status || statuses[0];
+  return `<select class="lib-status" data-status="${statuses.indexOf(status2)}" aria-label="Review status for ${esc(fileTitle(item))}">${options2(statuses, status2)}</select>`;
 }
 function date(value) {
   if (value == null || value === "" || !Number.isFinite(+value) || +value <= 0) return "\u2014";
@@ -28963,7 +29223,7 @@ function library(actions) {
   drawer.id = "expanded-frames";
   const currentSize = () => sizes[preferences.librarySize] || sizes[1];
   let descending = false;
-  let folder2 = null;
+  let folder3 = null;
   let anchor = null;
   let highlighted = null;
   let initial = true;
@@ -28988,7 +29248,7 @@ function library(actions) {
   function filteredItems() {
     const query2 = search.value.trim().toLowerCase();
     const items2 = actions.items().filter((item) => {
-      if (folder2 !== null && (item.folder || "") !== folder2) return false;
+      if (folder3 !== null && (item.folder || "") !== folder3) return false;
       const value = filter.value;
       if (statuses.includes(value) && value !== (item.status || statuses[0])) return false;
       if (value === "With notes" && !item.notes?.length) return false;
@@ -29092,7 +29352,7 @@ function library(actions) {
     const image = row.querySelector(".poster img");
     if (image) actions.thumbnails.watch(image, item);
   }
-  function render2() {
+  function render() {
     const previous = expanded;
     collapse();
     observer.disconnect();
@@ -29112,8 +29372,8 @@ function library(actions) {
     direction.title = descending ? "Sort ascending" : "Sort descending";
     direction.setAttribute("aria-label", direction.title);
     setSize();
-    location2.hidden = folder2 === null;
-    location2.innerHTML = folder2 === null ? "" : button("allFolders", "x", "Clear folder filter", folder2 || "Local files");
+    location2.hidden = folder3 === null;
+    location2.innerHTML = folder3 === null ? "" : button("allFolders", "x", "Clear folder filter", folder3 || "Local files");
     const isList = mode === "compact" || mode === "detailed";
     const headers = Object.entries(columns).slice(0, mode === "compact" ? 2 : 4);
     const header = isList && visible.length ? `<div class="lib-columns">${headers.map(
@@ -29140,7 +29400,7 @@ function library(actions) {
     }
     syncSelection();
   }
-  function update(item) {
+  function update2(item) {
     const row = rows.get(item.id);
     if (!row || root.hidden) return;
     row.querySelector(".lib-length").textContent = lengthText(item);
@@ -29157,25 +29417,25 @@ function library(actions) {
     if (expanded === item) updateSheet(drawer, item);
   }
   function clearFilters() {
-    folder2 = highlighted = anchor = null;
+    folder3 = highlighted = anchor = null;
     search.value = "";
     filter.selectedIndex = 0;
     picked.clear();
   }
-  function show(view2) {
-    const nextReview = view2 === "review";
+  function show(view3) {
+    const nextReview = view3 === "review";
     if (initial || nextReview !== review) clearFilters();
-    if (view2 === "library") collapse();
+    if (view3 === "library") collapse();
     initial = false;
     review = nextReview;
-    render2();
+    render();
   }
   function locate3(item) {
     clearFilters();
     review = false;
-    folder2 = item.folder || "";
+    folder3 = item.folder || "";
     highlighted = item.id;
-    render2();
+    render();
     requestAnimationFrame(() => rows.get(item.id)?.scrollIntoView({ block: "center" }));
   }
   function toggle(item, extend = false) {
@@ -29193,18 +29453,18 @@ function library(actions) {
   function orderBy(key) {
     descending = sort.value === key ? !descending : recentFirst.includes(key);
     sort.value = key;
-    render2();
+    render();
   }
   sort.onchange = () => {
     descending = recentFirst.includes(sort.value);
-    render2();
+    render();
   };
-  search.oninput = filter.onchange = render2;
+  search.oninput = filter.onchange = render;
   layout2.onclick = (event) => {
     const mode = event.target.closest("button")?.dataset.layout;
     if (!modes2.includes(mode) || mode === preferences.libraryView) return;
     preferences.libraryView = mode;
-    render2();
+    render();
     actions.save();
   };
   root.addEventListener("keydown", (event) => {
@@ -29214,7 +29474,7 @@ function library(actions) {
   });
   direction.onclick = () => {
     descending = !descending;
-    render2();
+    render();
   };
   density.onclick = () => {
     preferences.librarySize = (preferences.librarySize + 1) % sizes.length;
@@ -29232,7 +29492,7 @@ function library(actions) {
     for (const item of items2) item.status = event.target.value;
     actions.change(items2[0]);
     picked.clear();
-    render2();
+    render();
   };
   selection.onclick = (event) => {
     const key = event.target.closest("[data-lib]")?.dataset.lib;
@@ -29243,15 +29503,15 @@ function library(actions) {
     syncSelection();
   };
   location2.onclick = () => {
-    folder2 = highlighted = null;
-    render2();
+    folder3 = highlighted = null;
+    render();
   };
   results.onchange = (event) => {
     if (!event.target.matches(".lib-status")) return;
     const item = visible[event.target.closest("[data-row]").dataset.row];
     item.status = event.target.value;
     actions.change(item);
-    render2();
+    render();
   };
   let hold;
   let suppressClick = false;
@@ -29288,7 +29548,7 @@ function library(actions) {
     const key = target.dataset.lib;
     if (key === "clear") {
       clearFilters();
-      render2();
+      render();
       return;
     }
     const row = target.closest("[data-row]");
@@ -29325,9 +29585,9 @@ function library(actions) {
         actions.menu(event, item);
         break;
       case "folder":
-        folder2 = item.folder;
+        folder3 = item.folder;
         highlighted = null;
-        render2();
+        render();
         break;
       case "reviewNext":
         actions.reviewNext(item);
@@ -29360,7 +29620,7 @@ function library(actions) {
             if (index2 < 0) return;
             entries.splice(index2, 1);
             actions.change(item);
-            render2();
+            render();
           }
         );
         break;
@@ -29376,14 +29636,14 @@ function library(actions) {
       row?.classList.add("lib-current");
     }
     if (!row) return;
-    const status = (expanded === item ? drawer : row).querySelector(".lib-status");
-    if (status && status.value !== item.status) {
-      status.value = item.status;
-      status.dataset.status = status.selectedIndex;
+    const status2 = (expanded === item ? drawer : row).querySelector(".lib-status");
+    if (status2 && status2.value !== item.status) {
+      status2.value = item.status;
+      status2.dataset.status = status2.selectedIndex;
     }
-    update(item);
+    update2(item);
   }
-  return { show, render: render2, update, selected, locate: locate3, current };
+  return { show, render, update: update2, selected, locate: locate3, current };
 }
 
 // js/workspace.js
@@ -29445,10 +29705,10 @@ function workspace(state2, deck2, save3) {
     pin.title = pinned ? "Unpin player while browsing" : "Pin player at the top";
     pin.setAttribute("aria-label", pin.title);
   }
-  let pending;
+  let pending3;
   function schedule() {
-    cancelAnimationFrame(pending);
-    pending = requestAnimationFrame(resize);
+    cancelAnimationFrame(pending3);
+    pending3 = requestAnimationFrame(resize);
   }
   const observer = new ResizeObserver(schedule);
   for (const el2 of [$("#bar"), $("#sharedTools"), $("#timeline"), $("#topOverlay"), $("#bottomOverlay"), $(".paneBar")]) observer.observe(el2);
@@ -29749,17 +30009,17 @@ function previews(getActive) {
     if (hidden()) return 0;
     const now = performance.now();
     const chosen = chosenRow(now);
-    let changed2 = 0;
+    let changed3 = 0;
     for (const entry of visible) {
       if (mode !== "off" && mode !== "all" && chosen !== entry.row) continue;
       const count = frames(entry.item).length;
       if (count < 2 || !entry.image.isConnected) continue;
       advance(entry, count, direction < 0 ? -1 : 1);
       entry.due = mode === "off" ? 0 : now + interval;
-      changed2++;
+      changed3++;
     }
     refresh();
-    return changed2;
+    return changed3;
   }
   const observer = new IntersectionObserver((changes) => {
     for (const { target, isIntersecting } of changes) {
@@ -31314,19 +31574,19 @@ async function sampleFile(item) {
   item.size = item.file.size;
   return item.file;
 }
-function indexer(update) {
-  const pending = [];
+function indexer(update2) {
+  const pending3 = [];
   let running, delay;
   function schedule(item, mode = "thumbs", priority = false) {
     if (!item || item.demo != null || item[mode + "Done"]) return;
     if (running?.item === item && running.mode === mode) return;
-    const i17 = pending.findIndex((t) => t.item === item && t.mode === mode);
+    const i17 = pending3.findIndex((t) => t.item === item && t.mode === mode);
     if (i17 >= 0) {
       if (!priority) return;
-      pending.splice(i17, 1);
+      pending3.splice(i17, 1);
     }
-    if (priority) pending.unshift({ item, mode });
-    else pending.push({ item, mode });
+    if (priority) pending3.unshift({ item, mode });
+    else pending3.push({ item, mode });
     if (!running && !delay) delay = setTimeout(next, 60);
   }
   function cancel() {
@@ -31343,35 +31603,35 @@ function indexer(update) {
   }
   async function next() {
     delay = null;
-    if (running || !pending.length) return;
-    const task = pending.shift();
+    if (running || !pending3.length) return;
+    const task = pending3.shift();
     const { mode, item } = task;
     const controller = new AbortController();
     running = { ...task, controller };
     function accept(patch) {
       if (!patch || controller.signal.aborted) return;
       Object.assign(item, patch);
-      update(item, mode);
+      update2(item, mode);
     }
     try {
       if (item.file || item.linkedPath && mode === "thumbs") await analyze(item, { mode, signal: controller.signal, onUpdate: accept });
       else accept(await readAnalysis(item, mode));
       item[mode + "Done"] = true;
     } catch (error) {
-      if (controller.signal.aborted) pending.push(task);
+      if (controller.signal.aborted) pending3.push(task);
       else item[mode + "Done"] = true;
     } finally {
       running = null;
-      if (pending.length) delay = setTimeout(next, 80);
+      if (pending3.length) delay = setTimeout(next, 80);
     }
   }
   return { schedule, active: active2, cancel };
 }
 
 // js/app.js
-var desktop2 = location.protocol === "queuevid:";
+var desktop3 = location.protocol === "queuevid:";
 var temporary = new URLSearchParams(location.search).has("temporary");
-btn("downloads").hidden = desktop2 || location.hostname === "127.0.0.1";
+btn("downloads").hidden = desktop3 || location.hostname === "127.0.0.1";
 decorate();
 async function within(operation, milliseconds, fallback) {
   let timer;
@@ -31458,7 +31718,7 @@ var deck = player({
     index.active(item);
     list.updateItem(item);
   },
-  changed,
+  changed: changed2,
   connect,
   companionInfo: companionSetup,
   ended: () => list.move(1, true),
@@ -31474,9 +31734,9 @@ var deck = player({
 var layout = workspace(state, deck, save2);
 var browsing = () => page === "library" || page === "review";
 var list = queue(state, {
-  openLists: () => view("lists"),
+  openLists: () => view2("lists"),
   openQueue: () => {
-    if (page === "lists") view("queue");
+    if (page === "lists") view2("queue");
   },
   thumbnails,
   items: () => items,
@@ -31487,7 +31747,7 @@ var list = queue(state, {
   menu,
   reviewNext,
   save: save2,
-  library: () => view("library"),
+  library: () => view2("library"),
   restart: () => {
     deck.seek(0, false);
     deck.play();
@@ -31506,7 +31766,7 @@ var browser = library({
   items: () => items,
   current: active,
   menu,
-  change: changed,
+  change: changed2,
   reviewNext,
   exportRanges,
   note,
@@ -31530,7 +31790,7 @@ function commit() {
   state.rate = deck.getSpeed();
   state.level = deck.video.volume;
   state.stopped = !active();
-  save(items, state).catch(() => {
+  return save(items, state).catch(() => {
     unavailable = true;
     toast("Session storage is unavailable. Changes will last for this tab.");
   });
@@ -31539,12 +31799,12 @@ function save2() {
   clearTimeout(saving);
   saving = setTimeout(commit, 160);
 }
-function changed() {
+function changed2() {
   list.render();
   if (browsing()) browser.current();
   save2();
 }
-function view(name) {
+function view2(name) {
   if (name === "player") {
     deck.focus(false);
     window.scrollTo(0, 0);
@@ -31583,7 +31843,7 @@ async function load2(item, start = 0, autoplay = true) {
   if (!item.file && (item.offline || item.handle)) await restore(item);
   if (seq !== request) return;
   if (!item.file && item.linkedPath) {
-    const file = await reconnect2(item);
+    const file = await reconnect(item);
     if (seq !== request) return;
     item.file = file;
   }
@@ -31593,7 +31853,7 @@ async function load2(item, start = 0, autoplay = true) {
   layout.surface(item);
   if (browsing()) browser.current();
   thumbnails.refresh();
-  changed();
+  changed2();
   revealCurrent();
 }
 function stop() {
@@ -31602,21 +31862,22 @@ function stop() {
   layout.surface(null);
   if (browsing()) browser.current();
   thumbnails.refresh();
-  changed();
+  changed2();
 }
-function fileIdentity(file, folder2) {
-  return JSON.stringify([file.name, file.size, file.lastModified, folder2]);
+function fileIdentity(file, folder3) {
+  return JSON.stringify([file.name, file.size, file.lastModified, folder3]);
 }
 function fromFile(entry) {
   const { file, handle } = entry;
   const sourcePath = file.queuevidPath || "";
-  const folder2 = entry.folder || sourcePath.replace(/[/\\][^/\\]+$/, "") || "";
-  const id2 = fileIdentity(file, folder2);
+  const folder3 = entry.folder || sourcePath.replace(/[/\\][^/\\]+$/, "") || "";
+  const id2 = fileIdentity(file, folder3);
   const known = items.find((x) => x.id === id2);
   if (known) {
     known.file = file;
     if (handle) known.handle = handle;
     if (sourcePath) known.sourcePath = sourcePath;
+    if (file.queuevidURL) known.linkedPath = true;
     known.thumbsDone = known.detailDone = false;
     return known;
   }
@@ -31624,7 +31885,7 @@ function fromFile(entry) {
     id: id2,
     name: file.name,
     title: file.name.replace(/\.[^.]+$/, "") || file.name,
-    folder: folder2,
+    folder: folder3,
     size: file.size,
     type: file.type,
     modified: file.lastModified,
@@ -31636,7 +31897,8 @@ function fromFile(entry) {
     status: "Unreviewed",
     file,
     handle,
-    sourcePath
+    sourcePath,
+    linkedPath: !!file.queuevidURL
   };
   items.push(item);
   return item;
@@ -31677,9 +31939,9 @@ function importFolder(result) {
     ...state.pathFolders.filter((f) => f.directory !== result.directory),
     { directory: result.directory, recursive: result.recursive }
   ];
-  view("library");
+  view2("library");
   browser.render();
-  changed();
+  changed2();
   toast(added + " new files \xB7 " + result.entries.length + " found" + (result.skipped ? " \xB7 " + result.skipped + " inaccessible entries" : ""));
 }
 function ingest(entries, mode = "open") {
@@ -31693,7 +31955,7 @@ function ingest(entries, mode = "open") {
     list.setQueue(added.map((x) => x.id));
     if (!$("#player").classList.contains("pinned")) window.scrollTo(0, 0);
   } else if (mode === "library") {
-    view("library");
+    view2("library");
     toast(added.length + " files added to the library");
   } else {
     if (!state.queue.length)
@@ -31708,14 +31970,14 @@ function ingest(entries, mode = "open") {
   if (browsing()) browser.render();
   save2();
 }
-async function pick(mode = "open", folder2 = false) {
-  const entries = await (folder2 ? pickFolder() : pickFiles());
+async function pick(mode = "open", folder3 = false) {
+  const entries = await (folder3 ? pickFolder() : pickFiles());
   ingest(entries, mode);
 }
 async function connect(item) {
   if (!item) return;
   if (item.demo != null) await sampleFile(item);
-  if (!item.file) item.file = await reconnect(item) || await reconnect2(item);
+  if (!item.file) item.file = await reconnect2(item) || await reconnect(item);
   if (!item.file) {
     const entries = await pickFiles();
     const match = entries.find(
@@ -31750,7 +32012,7 @@ function exportReview() {
 }
 async function sources2() {
   const folders = unavailable ? [] : await within(getFolders().catch(() => []), 1200, []);
-  const local2 = await within(available(), 1500, false);
+  const local3 = await within(available(), 1500, false);
   const choices = [
     ["files", "Open files", () => pick()],
     ["folder-open", "Open folder", () => pick("open", true)],
@@ -31758,20 +32020,20 @@ async function sources2() {
     [
       "hard-drive",
       "Browse by full path",
-      local2 ? async () => ingest((await pickLocal(importFolder)).map((file) => ({ file }))) : companionSetup
+      local3 ? async () => ingest((await pickLocal(importFolder)).map((file) => ({ file }))) : companionSetup
     ],
     [
       "server",
       "SFTP location",
-      local2 ? async () => ingest((await pickSFTP()).map((file) => ({ file }))) : companionSetup
+      local3 ? async () => ingest((await pickSFTP()).map((file) => ({ file }))) : companionSetup
     ]
   ];
   const parts = choices.map(
-    ([glyph, label], i17) => '<button class="option" data-choice="' + i17 + '">' + icon(glyph) + esc(label) + (i17 >= 3 && !local2 ? '<small style="color:var(--muted)">Local companion</small>' : "") + "</button>"
+    ([glyph, label], i17) => '<button class="option" data-choice="' + i17 + '">' + icon(glyph) + esc(label) + (i17 >= 3 && !local3 ? '<small style="color:var(--muted)">Local companion</small>' : "") + "</button>"
   );
-  const paths = local2 ? state.pathFolders : [];
+  const paths = local3 ? state.pathFolders : [];
   if (paths.length) parts.push("<hr><p>Saved full-path folders \xB7 tap to rescan</p>");
-  paths.forEach((folder2, i17) => parts.push('<div class="item"><button class="option" style="width:auto" data-path="' + i17 + '">' + icon("folder") + esc(folder2.directory) + (folder2.recursive ? " (subfolders)" : "") + '</button><button title="Forget folder" data-forget-path="' + i17 + '">' + icon("x") + "</button></div>"));
+  paths.forEach((folder3, i17) => parts.push('<div class="item"><button class="option" style="width:auto" data-path="' + i17 + '">' + icon("folder") + esc(folder3.directory) + (folder3.recursive ? " (subfolders)" : "") + '</button><button title="Forget folder" data-forget-path="' + i17 + '">' + icon("x") + "</button></div>"));
   if (folders.length) parts.push("<hr><p>Saved folders</p>");
   folders.forEach(
     (handle, i17) => parts.push(
@@ -31780,12 +32042,12 @@ async function sources2() {
   );
   const box = modal("Open media", parts.join(""));
   box.querySelectorAll("[data-path]").forEach((b2) => b2.onclick = () => {
-    const folder2 = paths[+b2.dataset.path];
+    const folder3 = paths[+b2.dataset.path];
     box.close();
-    run(async () => importFolder(await scanFolder2(folder2.directory, folder2.recursive)));
+    run(async () => importFolder(await scanFolder(folder3.directory, folder3.recursive)));
   });
   box.querySelectorAll("[data-forget-path]").forEach((b2) => b2.onclick = () => {
-    state.pathFolders = state.pathFolders.filter((folder2) => folder2 !== paths[+b2.dataset.forgetPath]);
+    state.pathFolders = state.pathFolders.filter((folder3) => folder3 !== paths[+b2.dataset.forgetPath]);
     save2();
     run(sources2);
   });
@@ -31798,7 +32060,7 @@ async function sources2() {
   box.querySelectorAll("[data-folder]").forEach(
     (b2) => b2.onclick = () => {
       box.close();
-      run(async () => ingest(await scanFolder(folders[+b2.dataset.folder]), "library"));
+      run(async () => ingest(await scanFolder2(folders[+b2.dataset.folder]), "library"));
     }
   );
   box.querySelectorAll("[data-forget]").forEach(
@@ -31844,7 +32106,7 @@ async function exportRanges(item, ranges) {
   if (!item) return toast("Open a file first.");
   if (item.demo != null) await sampleFile(item);
   await restore(item);
-  if (!item.file && item.linkedPath) item.file = await reconnect2(item);
+  if (!item.file && item.linkedPath) item.file = await reconnect(item);
   if (!item.file) return toast("Reconnect this file to export it.");
   return openExport({ item, ranges, video: item === active() ? deck.video : null, audio: deck.audio, toast });
 }
@@ -31871,7 +32133,7 @@ function reviewNext(item) {
     if (browsing()) browser.render();
     toast("Review complete for this file");
   }
-  changed();
+  changed2();
 }
 function remove(targets) {
   if (!targets.length) return;
@@ -31888,7 +32150,7 @@ function remove(targets) {
       for (const saved of state.playlists) saved.ids = saved.ids.filter(keep2);
       state.index = Math.min(before, state.queue.length - 1);
       if (ids.has(active()?.id)) stop();
-      changed();
+      changed2();
       browser.render();
       commit();
     }
@@ -31896,13 +32158,13 @@ function remove(targets) {
 }
 async function locate2(item) {
   if (item.sourcePath && await locate(item)) return;
-  view("library");
+  view2("library");
   browser.locate(item);
 }
-async function offline(item) {
+async function offline2(item) {
   if (unavailable) return toast("Reopen your saved library to change offline copies.");
   await restore(item);
-  if (!item.file && item.linkedPath) item.file = await reconnect2(item);
+  if (!item.file && item.linkedPath) item.file = await reconnect(item);
   if (!item.file) return connect(item);
   if (!item.offline) toast("Saving a copy on this device\u2026");
   await keep(item, !item.offline);
@@ -31911,9 +32173,9 @@ async function offline(item) {
   toast(item.offline ? "Available offline" : "Offline copy removed");
 }
 function menu(e, item, extra = []) {
-  const changeStatus = (status) => {
-    item.status = status;
-    changed();
+  const changeStatus = (status2) => {
+    item.status = status2;
+    changed2();
     if (browsing()) browser.render();
   };
   popup(e, [
@@ -31928,7 +32190,7 @@ function menu(e, item, extra = []) {
     item.demo == null && [
       item.offline ? "cloud-download" : "download",
       item.offline ? "Remove offline copy" : item.file || item.linkedPath ? "Keep offline" : "Reconnect file",
-      () => offline(item)
+      () => offline2(item)
     ],
     [
       "flag",
@@ -32004,7 +32266,7 @@ function bindPreviews(box) {
     value.value = Number(speed.value) + " s";
     speed.setAttribute("aria-valuetext", value.value);
   }
-  function update() {
+  function update2() {
     if (state.previewMode !== mode.value) previewPaused = false;
     state.previewFade = fade.checked;
     state.previewMode = mode.value;
@@ -32013,9 +32275,9 @@ function bindPreviews(box) {
     applyPreviewSettings();
     save2();
   }
-  fade.onchange = update;
-  mode.onchange = update;
-  speed.oninput = update;
+  fade.onchange = update2;
+  mode.onchange = update2;
+  speed.oninput = update2;
   reflect();
 }
 function previewSettings() {
@@ -32025,8 +32287,8 @@ function previewSettings() {
 function showBackgroundStatus() {
   const info = $("#backgroundStatus");
   if (!info) return;
-  const status = deck.background.status();
-  if ($("#stage").dataset.playback === "software" && status !== "disabled" && !desktop2) {
+  const status2 = deck.background.status();
+  if ($("#stage").dataset.playback === "software" && status2 !== "disabled" && !desktop3) {
     info.textContent = "Software playback uses Web Audio. The browser may pause it when the screen locks.";
     $("#prepareAudio").hidden = true;
     return;
@@ -32034,19 +32296,20 @@ function showBackgroundStatus() {
   info.textContent = {
     disabled: "Hiding the player pauses playback.",
     desktop: "The app keeps playing when minimised or when the display turns off.",
+    browser: "Queuevid keeps the current recording playing when you switch tabs.",
     empty: "Open a file to check background audio.",
     normal: "No separate audio track is ready. Try Listen only in Playback options if sound stops.",
     ready: "Background audio ready for this file.",
     waiting: "Prepare this file before locking the screen, or let Queuevid prepare it during playback.",
     working: "Preparing background audio on this device\u2026"
-  }[status];
-  $("#prepareAudio").hidden = status !== "waiting";
+  }[status2];
+  $("#prepareAudio").hidden = status2 !== "waiting";
 }
 deck.video.addEventListener("backgroundstatus", showBackgroundStatus);
 function settings() {
   const box = modal(
     "Settings",
-    '<img alt="Queuevid" src="./assets/cover.jpg" class="cover"><button class="option" data-act="workspace">' + icon("panel-top") + 'Player layout</button><label class="check"><input type="checkbox" id="remember" ' + (state.restore ? "checked" : "") + '> Restore the last position on launch</label><label class="check"><input id="background" type="checkbox" ' + (state.background ? "checked" : "") + '> Continue playing in the background</label><p id="backgroundStatus" role="status"></p><button class="secondary" id="prepareAudio" hidden>Prepare background audio</button><hr><label class="check"><input id="softwarePlayback" type="checkbox" ' + (state.software ? "checked" : "") + "> Software playback</label><p>If even the samples fail, try this on your device. It plays audio and draws video up to 480 \xD7 270 at 12 fps.</p><hr>" + previewControls() + '<hr><button class="option" id="install">' + icon("download") + 'Install or download Queuevid</button><button class="option" id="keys">' + icon("keyboard") + 'Keyboard shortcuts</button><button class="option" id="samples">' + icon("film") + 'Load sample queue</button><button class="option" id="guide">' + icon("server") + 'Playback codecs &amp; companion setup</button><p id="offlineStatus">Checking offline availability\u2026</p>'
+    updatePanel() + '<button class="option" data-act="workspace">' + icon("panel-top") + 'Player layout</button><label class="check"><input type="checkbox" id="remember" ' + (state.restore ? "checked" : "") + '> Restore the last position on launch</label><label class="check"><input id="background" type="checkbox" ' + (state.background ? "checked" : "") + '> Continue playing in the background</label><p id="backgroundStatus" role="status"></p><button class="secondary" id="prepareAudio" hidden>Prepare background audio</button><hr><label class="check"><input id="softwarePlayback" type="checkbox" ' + (state.software ? "checked" : "") + "> Software playback</label><p>If even the samples fail, try this on your device. It plays audio and draws video up to 480 \xD7 270 at 12 fps.</p><hr>" + previewControls() + '<hr><button class="option" id="install">' + icon("download") + 'Install or download Queuevid</button><button class="option" id="keys">' + icon("keyboard") + 'Keyboard shortcuts</button><button class="option" id="samples">' + icon("film") + 'Load sample queue</button><button class="option" id="guide">' + icon("server") + "Playback and Debian tools</button>"
   );
   bindPreviews(box);
   $("#remember").onchange = (e) => {
@@ -32059,7 +32322,7 @@ function settings() {
     deck.reloadPlayback();
     showBackgroundStatus();
   };
-  $("#install").hidden = desktop2;
+  $("#install").hidden = desktop3;
   $("#install").onclick = () => downloads(install);
   $("#keys").onclick = shortcuts;
   $("#background").onchange = (e) => {
@@ -32084,17 +32347,9 @@ function settings() {
     );
   };
   const info = $("#offlineStatus");
-  if (/^https?:$/.test(location.protocol) && "serviceWorker" in navigator) {
-    const update = document.createElement("a");
-    update.className = "option";
-    update.href = "./update.html";
-    update.target = "_blank";
-    update.rel = "noopener";
-    update.innerHTML = icon("rotate-ccw") + "Check for updates";
-    info.after(update);
-  }
+  bindUpdates(box, commit);
   const showStatus = () => {
-    info.textContent = "Queuevid 1.5.0 \xB7 " + offlineStatus;
+    info.textContent = offlineStatus;
     if (unavailable) info.textContent += " \xB7 Temporary library";
   };
   showStatus();
@@ -32107,11 +32362,11 @@ function posterStep(direction) {
 var commands = {
   ...list.commands,
   ...deck.commands,
-  player: () => view("player"),
-  library: () => view("library"),
-  review: () => view("review"),
-  lists: () => view("lists"),
-  queue: () => view("queue"),
+  player: () => view2("player"),
+  library: () => view2("library"),
+  review: () => view2("review"),
+  lists: () => view2("lists"),
+  queue: () => view2("queue"),
   pin: layout.togglePin,
   workspace: layout.settings,
   filters(button2) {
@@ -32227,7 +32482,7 @@ async function boot() {
   list.render();
   deck.volume(state.level);
   deck.setSpeed(state.rate);
-  view(state.tab);
+  view2(state.tab);
   ready = true;
   document.documentElement.dataset.ready = "true";
   $("#startup").hidden = true;
@@ -32245,13 +32500,13 @@ async function boot() {
     }));
   }
 }
-var offlineStatus = desktop2 ? "Windows desktop \xB7 Ready offline" : "Preparing offline access\u2026";
+var offlineStatus = desktop3 ? "Windows desktop \xB7 Ready offline" : "Preparing offline access\u2026";
 function cacheStatus(message) {
   offlineStatus = message;
   window.dispatchEvent(new Event("queuevid-cache"));
 }
 async function cachePlayer() {
-  if (desktop2) return;
+  if (desktop3) return;
   if (location.protocol === "file:") return cacheStatus("Playing from the extracted folder");
   if (!("serviceWorker" in navigator)) return cacheStatus("App caching requires HTTPS or localhost.");
   try {

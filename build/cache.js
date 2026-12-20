@@ -1,15 +1,36 @@
 const prefix = 'queuevid:' + self.registration.scope + ':'
 const cacheName = prefix + version
-self.addEventListener('install', event => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(cacheName)
-    // addAll commits atomically. A missing asset or stale 200 response during
-    // deployment must leave the currently active offline player intact.
-    await cache.addAll(Object.entries(manifest).map(([url, hash]) =>
-      new Request(url, { cache: 'reload', integrity: 'sha256-' + hash })))
-    await self.skipWaiting()
-  })())
-})
+// Reuse verified offline assets on upgrades, especially the built-in decoder.
+// Populate a separate cache so a failed or incomplete deployment cannot
+// replace the working player. User media lives outside these app caches.
+async function installPlayer() {
+  const keys = (await caches.keys()).filter(key => key.startsWith(prefix) && key !== cacheName)
+  const previous = keys.length ? await caches.open(keys.at(-1)) : null
+  const cache = await caches.open(cacheName)
+  const missing = []
+  try {
+    for (const [path,hash] of Object.entries(manifest)) {
+      if (previous) {
+        const response = await previous.match(path)
+        if (response?.ok) {
+          const bytes = await response.clone().arrayBuffer()
+          const digest = await crypto.subtle.digest('SHA-256',bytes)
+          if (btoa(String.fromCharCode(...new Uint8Array(digest))) === hash) {
+            await cache.put(path,response)
+            continue
+          }
+        }
+      }
+      missing.push(new Request(path,{cache:'reload', mode:'same-origin', redirect:'error', integrity:'sha256-' + hash}))
+    }
+    if (missing.length) await cache.addAll(missing)
+  } catch (error) {
+    await caches.delete(cacheName)
+    throw error
+  }
+  await self.skipWaiting()
+}
+self.addEventListener('install', event => event.waitUntil(installPlayer()))
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     for (const key of await caches.keys()) {

@@ -1,3 +1,4 @@
+import { updatePanel,bindUpdates } from './updates.js'
 import {
   $,
   btn,
@@ -181,7 +182,7 @@ function commit() {
   state.rate = deck.getSpeed()
   state.level = deck.video.volume
   state.stopped = !active()
-  store.save(items, state).catch(() => {
+  return store.save(items, state).catch(() => {
     unavailable = true
     toast('Session storage is unavailable. Changes will last for this tab.')
   })
@@ -267,6 +268,7 @@ function fromFile(entry) {
     known.file = file
     if (handle) known.handle = handle
     if (sourcePath) known.sourcePath = sourcePath
+    if (file.queuevidURL) known.linkedPath = true
     known.thumbsDone = known.detailDone = false
     return known
   }
@@ -287,6 +289,7 @@ function fromFile(entry) {
     file,
     handle,
     sourcePath,
+    linkedPath: !!file.queuevidURL,
   }
   items.push(item)
   return item
@@ -699,6 +702,7 @@ function showBackgroundStatus() {
   info.textContent = {
     disabled: 'Hiding the player pauses playback.',
     desktop: 'The app keeps playing when minimised or when the display turns off.',
+    browser: 'Queuevid keeps the current recording playing when you switch tabs.',
     empty: 'Open a file to check background audio.',
     normal: 'No separate audio track is ready. Try Listen only in Playback options if sound stops.',
     ready: 'Background audio ready for this file.',
@@ -712,7 +716,7 @@ deck.video.addEventListener('backgroundstatus', showBackgroundStatus)
 function settings() {
   const box = modal(
     'Settings',
-    '<img alt="Queuevid" src="./assets/cover.jpg" class="cover"><button class="option" data-act="workspace">' + icon('panel-top') + 'Player layout</button><label class="check"><input type="checkbox" id="remember" ' +
+    updatePanel() + '<button class="option" data-act="workspace">' + icon('panel-top') + 'Player layout</button><label class="check"><input type="checkbox" id="remember" ' +
       (state.restore ? 'checked' : '') +
       '> Restore the last position on launch</label><label class="check"><input id="background" type="checkbox" '+(state.background?'checked':'')+'> Continue playing in the background</label>' +
       '<p id="backgroundStatus" role="status"></p><button class="secondary" id="prepareAudio" hidden>Prepare background audio</button><hr>' +
@@ -726,7 +730,7 @@ function settings() {
       icon('film') +
       'Load sample queue</button><button class="option" id="guide">' +
       icon('server') +
-      'Playback codecs &amp; companion setup</button><p id="offlineStatus">Checking offline availability…</p>',
+      'Playback and Debian tools</button>',
   )
   bindPreviews(box)
   $('#remember').onchange = (e) => {
@@ -761,17 +765,9 @@ function settings() {
     )
   }
   const info = $('#offlineStatus')
-  if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) {
-    const update = document.createElement('a')
-    update.className = 'option'
-    update.href = './update.html'
-    update.target = '_blank'
-    update.rel = 'noopener'
-    update.innerHTML = icon('rotate-ccw') + 'Check for updates'
-    info.after(update)
-  }
+  bindUpdates(box, commit)
   const showStatus = () => {
-    info.textContent = 'Queuevid 1.5.0 · ' + offlineStatus
+    info.textContent = offlineStatus
     if (unavailable) info.textContent += ' · Temporary library'
   }
   showStatus()

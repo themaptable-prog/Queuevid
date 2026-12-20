@@ -11,8 +11,9 @@ export function difference(first, second) {
 
 let deferUntil = 0
 async function scan(file, duration) {
-  const { Input, BlobSource, ALL_FORMATS, VideoSampleSink } = await import('./mediabunny.mjs')
-  const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS })
+  const media = await import('./mediabunny.mjs')
+  const { Input, ALL_FORMATS, VideoSampleSink } = media
+  const input = new Input({ source: file.queuevidURL ? new media.UrlSource(file.queuevidURL, {getRetryDelay: () => null}) : new media.BlobSource(file), formats: ALL_FORMATS })
   try {
     const track = await input.getPrimaryVideoTrack()
     if (!track || !(await track.canDecode())) throw Error('Sequential decoding is unavailable')

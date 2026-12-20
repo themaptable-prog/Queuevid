@@ -1,3 +1,4 @@
+import { mediaSource } from './bridge.js'
 import { available, exportClip } from './bridge.js'
 
 const AudioEngine = window.AudioContext || window.webkitAudioContext
@@ -70,7 +71,7 @@ function makeRecorder(stream, video) {
 
 async function inspectCopyRanges(file, rows, signal) {
   const media = await import('./mediabunny.mjs')
-  const input = new media.Input({ formats: media.ALL_FORMATS, source: new media.BlobSource(file) })
+  const input = new media.Input({ formats: media.ALL_FORMATS, source: mediaSource(file, media) })
   try {
     const stream = await input.getPrimaryVideoTrack()
     if (!stream) return
@@ -94,7 +95,7 @@ async function inspectCopyRanges(file, rows, signal) {
 // Avoid full-file reads. The browser only needs the container index and the selected packets.
 async function convert({ file, range, track, signal, onProgress, copy }) {
   const media = await import('./mediabunny.mjs')
-  const input = new media.Input({ formats: media.ALL_FORMATS, source: new media.BlobSource(file) })
+  const input = new media.Input({ formats: media.ALL_FORMATS, source: mediaSource(file, media) })
   try {
     const hasVideo = Boolean(await input.getPrimaryVideoTrack())
     const formats = []
@@ -171,7 +172,7 @@ async function record({ item, range, preview, context, mix, track, signal, onPro
   }
   media.disablePictureInPicture = true
   preview.replaceChildren(media)
-  const url = URL.createObjectURL(file)
+  const url = file.queuevidURL || URL.createObjectURL(file)
   const output = context.createMediaStreamDestination()
   const source = context.createMediaElementSource(media)
   const stream = output.stream
@@ -276,7 +277,7 @@ async function record({ item, range, preview, context, mix, track, signal, onPro
     media.removeAttribute('src')
     media.load()
     media.remove()
-    URL.revokeObjectURL(url)
+    if (url.startsWith('blob:')) URL.revokeObjectURL(url)
   }
 }
 

@@ -1,11 +1,13 @@
+import { mediaSource } from './bridge.js'
 // Local audio proxies are transient. The source used for clips remains the original File.
 const MAX_BYTES = 192 * 1024 * 1024
 const CHUNK_SIZE = 512 * 1024
 
 export async function tracks(item) {
   if (!item?.file) return []
-  const { Input, BlobSource, ALL_FORMATS } = await import('./mediabunny.mjs')
-  const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(item.file) })
+  const media = await import('./mediabunny.mjs')
+  const { Input, ALL_FORMATS } = media
+  const input = new Input({ formats: ALL_FORMATS, source: mediaSource(item.file, media) })
   try {
     const audio = await input.getAudioTracks()
     return await Promise.all(
@@ -107,7 +109,7 @@ function playable(file, signal) {
   signal?.throwIfAborted()
   return new Promise((resolve, reject) => {
     const audio = document.createElement('audio')
-    const url = URL.createObjectURL(file)
+    const url = file.queuevidURL || URL.createObjectURL(file)
     const timeout = setTimeout(() => done(false), 8000)
     const abort = () => done(false, signal.reason)
     function done(ok, error) {
@@ -116,7 +118,7 @@ function playable(file, signal) {
       audio.onloadeddata = audio.onerror = null
       audio.removeAttribute('src')
       audio.load()
-      URL.revokeObjectURL(url)
+      if (url.startsWith('blob:')) URL.revokeObjectURL(url)
       if (error) reject(error)
       else resolve(ok)
     }
@@ -169,7 +171,7 @@ export async function listen(item, signal, { copyOnly = false } = {}) {
   if (!item?.file) throw Error('Reconnect the source before listening.')
   const index = Number(item.track ?? 0)
   const media = await import('./mediabunny.mjs')
-  const input = new media.Input({ formats: media.ALL_FORMATS, source: new media.BlobSource(item.file) })
+  const input = new media.Input({ formats: media.ALL_FORMATS, source: mediaSource(item.file, media) })
   try {
     const audio = await input.getAudioTracks()
     signal?.throwIfAborted()

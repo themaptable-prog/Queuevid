@@ -1730,3 +1730,14 @@ dialog::backdrop {
 #blank .flex { flex-wrap: wrap; justify-content: center; }
 #softwareVideo {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#050506;pointer-events:none}
 #stage[data-playback="software"] video {visibility:hidden}
+.releaseBox {
+  background: #1a1d23; border: 1px solid #343842; border-radius: 12px;
+  padding: 14px; margin: 0 0 14px;
+}
+.releaseBox > div:first-child, .updateActions {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+#releaseVersion {font-size:12px; margin-left:auto; font-variant-numeric:tabular-nums; color:#ff907c}
+.releaseBox p {font-size:13px; line-height:1.45; margin:6px 0 9px; overflow-wrap:anywhere}
+.releaseBox #offlineStatus {color:#b7bdc9}
+.updateActions button {min-height:36px; padding:8px 12px; font-size:13px}

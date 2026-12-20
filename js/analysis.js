@@ -107,7 +107,7 @@ async function withMedia(file, signal, job) {
   video.preload = 'auto'
   video.muted = true
   video.playsInline = true
-  const url = URL.createObjectURL(file)
+  const url = file.queuevidURL || URL.createObjectURL(file)
   try {
     await waitMedia(video, 'loadeddata', signal, () => {
       video.src = url
@@ -124,7 +124,7 @@ async function withMedia(file, signal, job) {
     video.pause()
     video.removeAttribute('src')
     video.load()
-    URL.revokeObjectURL(url)
+    if (url.startsWith('blob:')) URL.revokeObjectURL(url)
   }
 }
 
@@ -150,7 +150,7 @@ function thumbnailer(video, maxWidth, maxHeight) {
 }
 
 export function preview(item, time, signal) {
-  return withMedia(item.playbackFile || item.file, signal, async (video) => {
+  return withMedia(item.file, signal, async (video) => {
     if (!video.videoWidth) return ''
     await seek(video, time, signal)
     return thumbnailer(video, 360, 216)()
@@ -342,7 +342,7 @@ async function details(video, file, signal, emit) {
 
 export async function analyze(item, { signal, onUpdate, mode = 'thumbs' } = {}) {
   signal?.throwIfAborted()
-  const file = item.playbackFile || item.file
+  const file = item.file
   const saved = await readAnalysis(item, mode)
   signal?.throwIfAborted()
   if (saved) {

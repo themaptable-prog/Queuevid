@@ -2,6 +2,25 @@
 // the part being viewed. Native playback never starts this worker.
 import { decoderAssets, decoderWorker } from './codecs.js'
 
+// Only retain a short opening block for a few recent files. Weak keys avoid
+// retaining file handles. Reopening the same recording can start while the
+// new decoder is still opening the input for the remainder.
+const beginnings = new WeakMap()
+const recent = new Set()
+function remember(file, track, info, part) {
+  if (part.start !== 0 || part.bytes.byteLength > 512 * 1024) return
+  const prior = beginnings.get(file)
+  if (prior) recent.delete(prior)
+  const record = {info,track,part}
+  beginnings.set(file,record)
+  recent.add(record)
+  if (recent.size > 12) {
+    const oldest = recent.values().next().value
+    recent.delete(oldest)
+    oldest.part = null
+  }
+}
+
 export async function streamFile({ video, file, track, position, signal, attach, failed }) {
   if (typeof MediaSource === 'undefined') throw Error('Streaming playback is unavailable here.')
   const {url, wasm} = await decoderAssets(signal)
@@ -10,11 +29,12 @@ export async function streamFile({ video, file, track, position, signal, attach,
   const complete = new Set()
   const part = 2
   const ahead = 8
-  // A one-second opening block starts playback earlier. Fold short tails
+  // A half-second opening block starts playback earlier. Fold short tails
   // into the preceding block to tolerate imprecise container durations.
-  const startOf = n => n ? 1 + (n-1)*part : 0
-  const count = () => 1 + Math.max(0, Math.ceil((duration-1-.2)/part))
-  const blockAt = time => Math.min(count()-1, time < 1 ? 0 : 1 + Math.floor((time-1)/part))
+  const lead = .5
+  const startOf = n => n ? lead + (n-1)*part : 0
+  const count = () => 1 + Math.max(0, Math.ceil((duration-lead-.2)/part))
+  const blockAt = time => Math.min(count()-1, time < lead ? 0 : 1 + Math.floor((time-lead)/part))
   function close() {
     if (stopped) return
     stopped = true
@@ -116,15 +136,28 @@ export async function streamFile({ video, file, track, position, signal, attach,
         info = data
         duration = info.duration
         firstTime = Math.max(0,Math.min(position(),duration-.05))
-        want(blockAt(firstTime))
+        if (source) {
+          busy = false
+          pump()
+        } else want(blockAt(firstTime))
       } else if (data.type === 'segment' && data.id === ticket) {
         busy = false
+        remember(file,track,info,data)
         waiting = data
         if (!source) playBuffer(info)
         else pump()
       }
     }
     timeout()
-    worker.postMessage({type:'open',url,wasm,file,track},[wasm])
+    worker.postMessage({type:'open',url,wasm,file,track})
+    const cached = beginnings.get(file)
+    if (cached?.part && cached.track===track && position()<lead) {
+      busy = true
+      info = cached.info
+      duration = info.duration
+      firstTime = position()
+      waiting = cached.part
+      playBuffer(info)
+    }
   } catch (error) { fail(error) }
 }

@@ -1,3 +1,4 @@
+import { mediaSource } from './bridge.js'
 // Keep just the last displayed movie's timestamp table. An open library may
 // contain more recordings than would comfortably fit in memory as frame indexes.
 let completed = new WeakMap()
@@ -7,8 +8,9 @@ export async function frameTimes(file, signal) {
   const saved = completed.get(file)
   if (saved) return saved
 
-  const { Input, BlobSource, ALL_FORMATS, EncodedPacketSink } = await import('./mediabunny.mjs')
-  const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS })
+  const media = await import('./mediabunny.mjs')
+  const { Input, ALL_FORMATS, EncodedPacketSink } = media
+  const input = new Input({ source: mediaSource(file, media), formats: ALL_FORMATS })
   try {
     signal?.throwIfAborted()
     const track = await input.getPrimaryVideoTrack()
