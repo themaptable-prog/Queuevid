@@ -42,7 +42,10 @@ The public version uses `vYYYY.DD.MM.#`. For example, 21 December 2026 starts at
 Queuevid opens in player-only view. Tap the picture or move the mouse to reveal the seek bar. The panel icon switches between **Show controls and tabs** and **Focus on video**. The timeline starts collapsed. Use the folder button to open media or the three dots for **Player settings**. Press **Esc** to leave focus view.
 
 - The tabs start in **Queue**, **Playlists**, **Library**, **Review** order. Hold a tab for a moment and drag it to another position. You can also focus a tab and press **Alt + Left** or **Alt + Right**. Queuevid remembers the order. With an unpinned player, the tabs stay at the top and a play/pause shortcut appears on their left as the player scrolls offscreen.
-- When the tabs are visible on a wide desktop, the player starts in a movable, resizable panel inside the app. Drag its top bar or bottom-right corner. The diagonal down-left arrow snaps the player above the tabs. Tap the pin to keep it there. Tap again to unpin. While the up-right arrow appears, tap it within 3.3 seconds to pop out again. The separate Picture-in-Picture button opens an operating-system window for supported videos.
+- On a desktop browser, **Separate window** is the default. The first eligible Play action or opening the tabs with a recording loaded requests a real, resizable player window. Choose the diagonal arrow **Pop out player** to open it explicitly. Browsers require a gesture for each pop-up. If blocked, playback stays here and you can allow pop-ups for this site. Installed and native editions start in their own window and can separate the player when you open the tabs.
+- The original window keeps the media lists and a compact transport. Select another file there to change the linked player. Click the title to bring the player to the front. **Dock player** brings playback back above the lists at its current position. The pin cycles through scrolling and pinned layouts. Tap the up-right arrow while it appears to pop out again. Closing the linked window returns the player paused.
+- **New player** (the plus at the top of the picture) opens another window with an empty queue. **File options → Play in new window** starts that file in its own player. Each new player has separate transport, seek position, volume and queue. Use the panel icon inside any player to reveal its own tabs. Players share Library, Review and saved playlists. A new player’s queue is temporary. Save it as a playlist to keep it. Only the original session is remembered on restart.
+- The operating system controls window placement. If you want a video to stay above other apps, use **Playback options → Picture-in-picture** for a supported video. The browser decides how many Picture-in-Picture views it supports.
 - Phones and tablets keep the docked player. **Layout** controls the height, overlay or menu bars, pin and ambient background. **Reset layout** restores balanced sizing. Shared controls sit between the picture and tabs.
 - In a supported touch browser, the first tap on the video or Play requests app fullscreen. The tabs and dialogs remain accessible. Use the top fullscreen button or **Settings** to toggle the browser bars. Turn off **Hide browser bars on the first player tap** to keep them visible. Browser permission and device support determine whether fullscreen works. Installed standalone apps skip the browser-bar prompt.
 - **Layout → Tap controls** and **Settings → Tap controls** adjust jump and centre buttons. The default is 13% of the shorter side with a 76 px minimum. The centre button is larger. Buttons shrink on small screens when needed to fit. Toggle each jump independently. Turn off the centre button to play or pause by tapping the picture. Scrub previews are 50% larger where space allows.
@@ -67,10 +70,21 @@ Queuevid never converts an entire movie to begin playback. It opens native forma
 
 ## Sessions and collections
 
-- Opening files, dropping them onto the player or opening a folder starts a queue without adding anything to Library. **Remember current session** is on by default. Reloading the same tab keeps its place. A new session opens with an empty queue and offers **Resume session**. The first launch includes the sample queue. Older installations keep their existing lists during the upgrade.
+- Opening files or a folder starts a queue without adding anything to Library. Dropping media adds it to the existing queue. **Remember current session** is on by default. Reloading the same tab keeps its place. A new session opens with an empty queue and offers **Resume session**. The first launch includes the sample queue. Older installations keep their existing lists during the upgrade.
 - **End session** clears the live queue and saved resume offer. **Stop** closes the current recording and leaves the queue in place. Turn off **Remember current session** to discard the saved offer and keep the queue in memory only. Library, Review, playlists and layout choices are separate. File access can expire, so a restored session may need **Reconnect**.
 - Use a file’s options to add it to Library, Review or a playlist. In Library or Review, choose **Manage** for files, folders, the entire queue or saved locations. Adding a note, saving a range or flagging a file also adds it to Review. To save a queue-only file offline, choose **Keep offline in Library**.
 - File options and list menus remove individual entries or the contents of a folder. You can include subfolders. Library removal lets you choose other affected lists individually. All other lists are kept by default. Forget a saved folder shortcut separately in Locations. Removing the last reference can discard Queuevid’s notes and cached copy. **Original files and folders stay on disk.**
+
+## Dropping files and building playlists
+
+Drag files or entire folders from the file manager. Queuevid includes subfolders and skips unsupported files. Look for the destination label while dragging. Dropping onto the player or a neutral area appends to Queue. Dropping onto a tab or its file area adds to that collection. Drop directly on a playlist name, into an open playlist or into its **Add media** dialog. If you drop on Playlists with no playlist selected, choose an existing list or create one. Dropping into a collection leaves the queue alone.
+
+1. Open **Playlists → New playlist** and enter a name. This creates an empty list. **Save queue as playlist** is a separate shortcut.
+2. Open the list and choose **Add media**. Append the current queue, another playlist, all of Library, selected Library folders, individual files or a folder from the device.
+3. When choosing Library folders, search by path and select one or more. **Include subfolders** applies to the selection. Overlapping folders count each file once per selection.
+4. Choose **Play from selected** to start a playlist, or **Add all to queue** to append it. A playlist stores file references. Later changes to the source list leave the copied entries in place. Adding the same file again deliberately keeps repeats.
+
+When a browser cannot expose folders through drag and drop, use **Choose a folder**. Some browsers require selecting the original file again after a restart. Queuevid leaves your original files unchanged.
 
 ## Review a recording
 
@@ -111,6 +125,8 @@ The editable source uses ES modules with relative imports. The web build bundles
 | File selection and persistence | `js/storage.js` exports pickFiles, pickFolder, load, save, keep and reconnect |
 | Frame previews and sound | `js/analysis.js` exports analyze, preview and frameTimes. Keep waveform, scene-worker, frame-times and the bundled Mediabunny module together |
 | Thumbnail playback | `js/previews.js` exports previews(getActive). Register each image with watch(image, item), then set mode, seconds, paused and fade with configure. Use step(1) or step(-1) for manual changes. Call destroy when done. |
+| Folder drops | `js/drop.js` exports configureDrops, captureDrop and readDropEntries. Capture within the drag event before starting asynchronous reads. |
+| Playlist additions | `js/playlist-sources.js` offers queue, playlist, library, folder and file sources through callbacks in `js/queue.js`. |
 | Player layout | `js/workspace.js`, `js/player-window.js`, `js/tabs.js` and `js/screen.js` handle placement, tab order and fullscreen. Include the associated styles from build/site.mjs and markup from build/player.html. |
 | Tap targets | `js/touch-controls.js` and `js/touch-controls.css` handle the button bank and preview sizing. |
 | Session storage | `js/session.js` separates the current queue, resume offer, persistent memberships and layout settings. |

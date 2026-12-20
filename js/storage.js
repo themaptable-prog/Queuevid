@@ -117,19 +117,48 @@ async function transaction(names, mode, start) {
 
 // Store the queue, metadata and removals as a single commit. Never persist
 // object URLs, live preview arrays, playing elements or in-memory files.
-export function save(items, session) {
-  const records = items.map((item) => {
+function recordsFor(items) {
+  return items.map(item => {
     const record = {}
     for (const key of fields) if (item[key] !== undefined) record[key] = item[key]
     return record
   })
-  const ids = new Set(records.map((record) => record.id))
-  return transaction(['state', 'copies'], 'readwrite', (state, copies) => {
-    state.put({ items: records, session }, 'current')
-    const keys = copies.getAllKeys()
-    keys.onsuccess = () => {
-      for (const id of keys.result) if (!ids.has(id)) copies.delete(id)
+}
+function write(state, copies, items, session, owner) {
+  const ids = new Set(items.map(record => record.id))
+  state.put({items,session,owner}, 'current')
+  const keys = copies.getAllKeys()
+  keys.onsuccess = () => {
+    for (const id of keys.result) if (!ids.has(id)) copies.delete(id)
+  }
+}
+export function save(items, session, owner) {
+  const records = recordsFor(items)
+  return transaction(['state','copies'],'readwrite',(state,copies) => {
+    write(state,copies,records,session,owner)
+  })
+}
+
+// A player that outlives its list window can still save explicit changes.
+// Guard the read + write in one transaction. Leave the original queue and
+// preferences untouched, and never overwrite a newer window's profile.
+export function saveCollections(items, {playlists,pathFolders}, owner) {
+  const records = recordsFor(items)
+  return transaction(['state','copies'],'readwrite',(state,copies) => {
+    let saved = false
+    const read = state.get('current')
+    read.onsuccess = () => {
+      if (read.result?.owner !== owner) return
+      const session = {...read.result.session,playlists,pathFolders}
+      const keep = new Set(session.savedSession?.queue)
+      for (const list of playlists) for (const id of list.ids) keep.add(id)
+      const referenced = records.filter(item => item.inReview || item.inLibrary || keep.has(item.id))
+      try {
+        write(state,copies,referenced,session,owner)
+        saved = true
+      } catch { state.transaction.abort() }
     }
+    return () => saved
   })
 }
 

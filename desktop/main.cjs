@@ -36,9 +36,9 @@ async function respond(request) {
   }
 }
 
-// Hold the system awake only while the main player is running with background
-// playback enabled. The display can turn off independently.
-function manageBackgroundPlayback(window) {
+// Each player owns its own suspension blocker. Pausing or closing one window
+// must not interrupt the others.
+function manageBackgroundPlayback(window, page) {
   const view = window.webContents
   let blocker = null
   let locked = false
@@ -49,7 +49,7 @@ function manageBackgroundPlayback(window) {
     if (!view.isDestroyed()) view.setBackgroundThrottling(true)
   }
   view.ipc.on('queuevid:background-playback', (event, keepPlaying) => {
-    if (event.senderFrame !== view.mainFrame || event.senderFrame.url !== home) return
+    if (event.senderFrame !== view.mainFrame || event.senderFrame?.url !== page) return
     if (keepPlaying === false) return release()
     if (keepPlaying === true && blocker === null) {
       blocker = powerSaveBlocker.start('prevent-app-suspension')
@@ -79,32 +79,55 @@ function manageBackgroundPlayback(window) {
   })
 }
 
-let player
+function playerOptions() {
+  return {
+    minWidth: 340, minHeight: 220, resizable: true, title: 'Queuevid',
+    backgroundColor: '#0d0e11', icon: path.join(site, 'assets', 'icon-512.png'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      nodeIntegration: false, contextIsolation: true, sandbox: true,
+      webSecurity: true, webviewTag: false
+    }
+  }
+}
+
+const childURL = /^queuevid:\/\/player\/#qv-player-[a-f0-9]{32}$/
+
+function configurePlayer(window, page) {
+  const view = window.webContents
+  manageBackgroundPlayback(window, page)
+  view.setWindowOpenHandler(({url, postBody}) => {
+    if (view.getURL() !== page || postBody || !childURL.test(url)) return {action: 'deny'}
+    return {
+      action: 'allow',
+      outlivesOpener: true,
+      overrideBrowserWindowOptions: playerOptions()
+    }
+  })
+  view.on('did-create-window', (child, {url}) => {
+    if (!childURL.test(url)) return child.destroy()
+    configurePlayer(child, url)
+  })
+  view.on('will-navigate', (event, url) => {
+    if ((event.url ?? url) !== page) event.preventDefault()
+  })
+}
+
 async function start() {
   app.setAppUserModelId('Queuevid.Player')
   protocol.handle('queuevid', respond)
   session.defaultSession.setPermissionRequestHandler((_web, _permission, answer) => answer(false))
   Menu.setApplicationMenu(null)
-  player = new BrowserWindow({
-    width: 1366, height: 890, minWidth: 700, minHeight: 510, title: 'Queuevid',
-    backgroundColor: '#0d0e11', icon: path.join(site, 'assets', 'icon-512.png'),
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.cjs'),
-      nodeIntegration: false, contextIsolation: true, sandbox: true
-    }
-  })
-  manageBackgroundPlayback(player)
+  const player = new BrowserWindow({width: 880, height: 535, ...playerOptions()})
+  configurePlayer(player, home)
   if (process.platform === 'win32') require('./updates.cjs').attachUpdates(player, app, home)
-  player.webContents.setWindowOpenHandler(() => ({action: 'deny'}))
-  player.webContents.on('will-navigate', (event, url) => {
-    if (url !== home) event.preventDefault()
-  })
   await player.loadURL(home)
 }
 
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => {
+    const player = BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0]
     if (player?.isMinimized()) player.restore()
     player?.focus()
   })

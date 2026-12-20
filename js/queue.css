@@ -20,3 +20,64 @@
   #side #sidebottom button, #side #sidebottom .add { padding-inline: 4px }
   #side .queueTools #sidebottom { gap: 2px }
 }
+
+#side #sidebottom :is([data-act=playlistMedia],[data-act=emptyPlaylist]) {
+  color: var(--bright);
+}
+#side .playlistEmpty {
+  padding-block: clamp(20px, 6vh, 50px);
+  text-wrap: balance;
+}
+#side .playlistEmpty strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #e4e5e8;
+  font-weight: 590;
+}
+#side .listName small { flex-shrink: 0 }
+#modal .playlistSources span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#modal .playlistSources small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+#modal .playlistSources [data-source="files"] {
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  padding-top: 16px;
+}
+#modal .playlistFolders {
+  max-height: min(44dvh, 380px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-block: 1px solid var(--line);
+}
+#modal .playlistFolders label {
+  padding: 12px 8px;
+  gap: 12px;
+  font-size: 14px;
+}
+#modal .playlistFolders label:hover { background: #ffffff08 }
+#modal .playlistFolders label:has(input:disabled) { opacity: .45; cursor: default }
+#modal .playlistFolders label:has(input:checked:not(:disabled)) { color: #fff; background: #ff614c12 }
+#modal .playlistFolders input { flex: none; width: 17px; height: 17px; margin: 0 }
+#modal .playlistFolders small { color: var(--muted); margin-left: auto }
+@container (max-width: 540px) {
+  #side #sidebottom [data-act="appendList"] span { display: none }
+}
+@container (max-width: 400px) {
+  #side #sidebottom [data-act="playList"] span { display: none }
+}
+@container (max-width: 330px) {
+  #side #sidebottom [data-act="newList"] span { display: none }
+}
+#modal:has(.playlistSources) h2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}

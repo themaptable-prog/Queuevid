@@ -1,0 +1,54 @@
+/* The browser owns window movement, stacking and resizing. When detached,
+   only the list controls and a transport remain in the originating window. */
+#player.detached #stage, #player.detached #timeline, #player.detached #sharedTools .tools { display: none }
+#player.detached #sharedTools { justify-content: flex-end; padding-block: 4px }
+#player.detached #posterControls { border:0; margin-inline-start:auto }
+#remoteControls {
+  display:flex;
+  gap: 6px;
+  padding: 12px;
+  align-items: center;
+  border-radius: 12px 12px 0 0;
+  border-bottom: 1px solid var(--line,#33343a);
+}
+#remoteControls .grow { min-width: 0; justify-content: flex-start; gap: 10px }
+#remoteName { font-size:15px; color:#fafafa }
+#remoteClock { color:#b6bac5; font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap }
+#remoteControls [data-act=play] { width:38px; height:38px; border-radius:50%; background:var(--bright); color:#101115 }
+#remoteControls [data-act=play] .ico { fill:currentColor; width:19px; height:19px }
+#remoteControls [data-act=snap] { font-size:13px; padding-inline:12px; background:#282930 }
+[data-act=detach] .ico,[data-act=snap] .ico,.paneBar [data-act=pin]:is([data-action=snap],[data-action=pop]) .ico {
+  transform:rotate(45deg);
+}
+#bar [data-window-action] { font-size:13px; color:#e9eaf0 }
+#bar [data-window-action] svg { width:17px }
+#player:not(.focus) #topOverlay [data-window-action] { display:none }
+#player.focus #transport [data-act="layout"] { display:flex }
+#idleTools { flex-wrap: wrap; justify-content:flex-end }
+#topOverlay [data-window-action] { flex-shrink:0 }
+#player.detached .paneBar [data-act=pin] { color:var(--bright) }
+@media (max-width: 1050px) {
+  #bar [data-window-action] span { display:none }
+  #bar [data-window-action] { padding-inline:6px; gap:0 }
+}
+@media (max-width: 760px) {
+  #bar [data-window-action] { padding-inline: 5px; min-width:26px }
+  #remoteClock { display:none }
+}
+@media (max-width: 590px) {
+  #bar:has([data-window-action]:not([hidden])) .brand { font-size:0; gap:0 }
+  #bar:has([data-window-action]:not([hidden])) [data-act=downloads] { display:none }
+  #bar:has([data-window-action]:not([hidden])) { gap:2px }
+  #remoteControls [data-act=snap] span { display:none }
+  #remoteControls { gap:2px; padding:7px }
+  #remoteControls .grow .ico { display:none }
+}
+@media (max-width: 430px) {
+  #bar:has([data-window-action]:not([hidden])) [data-act=appFull] { display:none }
+  #topOverlay:has([data-window-action]:not([hidden])) [data-act=bookmark] {display:none}
+}
+@media (max-width: 370px) {
+  #bar:has([data-window-action]:not([hidden])) .brand { display:none }
+  #bar:has([data-window-action]:not([hidden])) .grow { flex:0 0 0 }
+  #bar:has([data-window-action]:not([hidden])) { justify-content:space-between }
+}

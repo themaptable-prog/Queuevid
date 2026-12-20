@@ -1,4 +1,9 @@
+import { playlistSources } from './playlist-sources.js'
 import { $, btn, esc, fmt, icon, toast, run, popup, modal, ask, confirmAction } from './ui.js'
+
+// The same in-memory array is shared only by this family of player windows.
+// IndexedDB omits non-enumerable symbol properties when cloning the array.
+const listChannel = Symbol.for('queuevid.listChanges')
 
 // Keep the host or drive as the root. Comparing complete path components
 // avoids treating e.g. "Clips 2" as part of "Clips".
@@ -78,9 +83,53 @@ export function queue(state, actions) {
     anchor = 0
   const entries = () => (tab === 'queue' ? state.queue : selected?.ids)
   const item = (id) => actions.items().find((x) => x.id === id)
-  function persist() {
+  let channel, shownIDs, suspended = false
+  function receiveChange({detail}) {
+    if (detail.origin === receiveChange || suspended) return
+    if (detail.playlist) {
+      if (tab !== 'lists') return
+      if (selected && selected !== detail.playlist && detail.playlist !== true) return
+      // Preserve the selected track when an earlier row is removed or moved.
+      if (selected && shownIDs && selected.ids[anchor] !== shownIDs[anchor]) {
+        const next = selected.ids.indexOf(shownIDs[anchor])
+        if (next >= 0) anchor = next
+      }
+    } else {
+      if (detail.queue !== state.queue) return
+      $('#count').textContent = state.queue.length
+      if (tab !== 'queue') return
+    }
+    dragging = null
+    render()
+  }
+  function subscribe() {
+    if (suspended || channel && channel === state.playlists[listChannel]) return
+    channel?.removeEventListener('change', receiveChange)
+    if (!state.playlists[listChannel]) {
+      Object.defineProperty(state.playlists, listChannel, {value: new EventTarget()})
+    }
+    channel = state.playlists[listChannel]
+    channel.addEventListener('change', receiveChange)
+  }
+  window.addEventListener('pagehide', () => {
+    suspended = true
+    channel?.removeEventListener('change', receiveChange)
+    channel = null
+  })
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted) return
+    suspended = false
+    render()
+  })
+  function notify(playlist = null) {
+    channel?.dispatchEvent(new CustomEvent('change', {
+      detail: {origin:receiveChange, playlist, queue:state.queue},
+    }))
+  }
+  function persist(playlist = null) {
     render()
     actions.save()
+    notify(playlist)
   }
   function goto(index, autoplay = true, start = 0) {
     const next = item(state.queue[index])
@@ -90,7 +139,10 @@ export function queue(state, actions) {
   }
   function open(target, time = 0) {
     let index = state.queue.indexOf(target.id)
-    if (index === -1) index = state.queue.push(target.id) - 1
+    if (index === -1) {
+      index = state.queue.push(target.id) - 1
+      notify()
+    }
     return goto(index, true, time)
   }
   function move(step, ended = false) {
@@ -117,60 +169,115 @@ export function queue(state, actions) {
     toast(ids.length + ' added to queue')
     persist()
   }
-  function newList(ids = state.queue) {
-    ask('Save playlist', 'Playlist name', '', (name) => {
-      const list = { name, ids: [...ids] }
+  function selectedPlaylist() {
+    return tab === 'lists' && state.tab === 'lists' && !$('#side').hidden && state.playlists.includes(selected)
+      ? selected : null
+  }
+  function revealPlaylist(list) {
+    actions.openLists()
+    selectList(list)
+  }
+  function available(ids) {
+    // Another window may remove a file's last reference while the playlist
+    // name or source dialog is still open. Never persist an orphan ID.
+    const known = new Set(actions.items().map(file => file.id))
+    if (ids.every(id => known.has(id))) return true
+    toast('The source changed. Choose the files again.')
+    return false
+  }
+  function newList(getIDs, title = 'New playlist') {
+    ask(title, 'Playlist name', '', (name) => {
+      const ids = getIDs?.() || []
+      if (getIDs && (!ids.length || !available(ids))) return
+      const list = {name, ids: [...ids]}
       state.playlists.push(list)
-      actions.openLists()
-      selectList(list)
-      toast('Playlist saved')
+      revealPlaylist(list)
+      toast('Playlist created')
       actions.save()
+      notify(list)
+    }, 'Create playlist')
+  }
+  function saveQueue() {
+    const ids = [...state.queue]
+    newList(ids.length ? () => ids : null, 'Save queue as playlist')
+  }
+  function destination(create, existing) {
+    const lists = [...state.playlists]
+    const box = modal('Add to playlist',
+      '<div class="playlistSources"><button class="option">' + icon('plus') + 'New playlist</button>' +
+      lists.map(list => '<button class="option">' + icon('list-music') + '<span>' + esc(list.name) +
+        '<small>' + list.ids.length + (list.ids.length === 1 ? ' file' : ' files') + '</small></span></button>',
+      ).join('') + '</div>')
+    box.querySelectorAll('.option').forEach((button, i) => {
+      button.onclick = () => {
+        box.close()
+        run(() => i ? existing(lists[i - 1]) : create())
+      }
+    })
+  }
+  function insert(list, ids, after = list.ids.length - 1, reveal = false) {
+    if (!state.playlists.includes(list)) return toast('This playlist is no longer available')
+    if (!ids.length || !available(ids)) return
+    const at = after + 1
+    if (selected === list && list.ids.length && at <= anchor) anchor += ids.length
+    // Array spreads into splice can overflow the argument stack on large folders.
+    list.ids = list.ids.slice(0,at).concat(ids,list.ids.slice(at))
+    if (reveal && list !== selectedPlaylist()) revealPlaylist(list)
+    else render()
+    actions.save()
+    notify(list)
+    const name = list.name.length > 30 ? list.name.slice(0, 28) + '…' : list.name
+    toast(ids.length + ' added to ' + name)
+  }
+  function appendToPlaylist(list, itemsOrFactory) {
+    // A deferred drop stays outside the media store until its destination
+    // is confirmed. Dismissing either dialog leaves every collection intact.
+    const getIDs = () => {
+      const items = typeof itemsOrFactory === 'function' ? itemsOrFactory() : itemsOrFactory
+      return (items || []).map(file => file.id)
+    }
+    const append = target => {
+      if (!state.playlists.includes(target)) return toast('This playlist is no longer available')
+      insert(target, getIDs(), target.ids.length - 1, true)
+    }
+    if (list) append(list)
+    else destination(() => newList(getIDs), append)
+  }
+  function addToSelected() {
+    const target = selectedPlaylist()
+    if (!target) return
+    playlistSources({
+      target, state, folderPaths,
+      library: actions.items().filter(file => file.inLibrary),
+      addIDs: ids => insert(target, ids),
+      addEntries: entries => {
+        if (entries.length) appendToPlaylist(target, () => actions.importEntries(entries))
+      },
     })
   }
   function choosePlaylist(items) {
-    const ids = items.map((x) => x.id)
-    const lists = state.playlists
-    const box = modal(
-      'Add to playlist',
-      '<button class="option">' +
-        icon('plus') +
-        'New playlist</button>' +
-        lists
-          .map((list) => '<button class="option">' + icon('list-video') + esc(list.name) + '</button>')
-          .join(''),
-    )
-    box.querySelectorAll('.option').forEach(
-      (b, i) =>
-        (b.onclick = () => {
-          if (!i) {
-            box.close()
-            newList(ids)
-            return
-          }
-          const list = lists[i - 1]
-          const options = list.ids
-            .map(
-              (id, j) => '<option value="' + j + '">' + (j + 1) + ' · ' + esc(item(id)?.title) + '</option>',
-            )
-            .join('')
-          modal(
-            list.name,
-            '<div class="item"><label for="after">Insert after</label><select id="after" style="max-width:100%"><option value="-1">Start of playlist</option>' +
-              options +
-              '</select></div><div class="actions"><button class="secondary">Add next</button><button class="primary">Add to end</button></div>',
-          )
-          $('#after').value = list === selected ? String(anchor) : String(list.ids.length - 1)
-          box.querySelectorAll('.actions button').forEach(
-            (button, k) =>
-              (button.onclick = () => {
-                list.ids.splice(k ? list.ids.length : +$('#after').value + 1, 0, ...ids)
-                box.close()
-                persist()
-                toast('Added to ' + list.name)
-              }),
-          )
-        }),
-    )
+    const ids = items.map(file => file.id)
+    destination(() => newList(() => ids), list => {
+      const lookup = new Map(actions.items().map(file => [file.id, file]))
+      const previous = list.ids
+      const options = previous.map((id, i) =>
+        '<option value="' + i + '">' + (i + 1) + ' · ' + esc(lookup.get(id)?.title) + '</option>',
+      ).join('')
+      const box = modal(
+        list.name,
+        '<div class="item"><label for="after">Insert after</label><select id="after" style="max-width:100%"><option value="-1">Start of playlist</option>' +
+          options +
+          '</select></div><div class="actions"><button class="secondary">Add next</button><button class="primary">Add to end</button></div>',
+      )
+      $('#after').value = list === selected ? String(anchor) : String(list.ids.length - 1)
+      box.querySelectorAll('.actions button').forEach((button, k) => {
+        button.onclick = () => {
+          box.close()
+          if (!k && list.ids !== previous) return toast('The playlist changed. Choose the insertion point again.')
+          insert(list, ids, k ? list.ids.length - 1 : +$('#after').value)
+        }
+      })
+    })
   }
   function setQueue(ids, index = 0, play = true) {
     state.queue = [...ids]
@@ -219,7 +326,7 @@ export function queue(state, actions) {
       anchor = order.indexOf(anchor)
       selected.ids = sorted
     }
-    persist()
+    persist(selected)
   }
   function removeEntries(matches, playlist = selected, advance = true) {
     // Track positions, not file IDs. The same file may appear more than once.
@@ -248,7 +355,7 @@ export function queue(state, actions) {
         else actions.stop()
       }
     }
-    persist()
+    persist(playlist)
   }
   function removeIds(ids) {
     const removed = new Set(ids)
@@ -322,7 +429,8 @@ export function queue(state, actions) {
   }
   function emptyList() {
     if (selected) {
-      return '<div class="empty">' + icon('list-music') + 'This playlist is empty. Use Add to playlist on any file.</div>'
+      return '<div class="empty playlistEmpty">' + icon('list-music') +
+        '<strong>This playlist is empty</strong>Drop files or folders here, or use Add media.</div>'
     }
     const count = actions.resumeCount?.() || 0
     const resume = count && actions.resumeSession
@@ -334,6 +442,10 @@ export function queue(state, actions) {
       (actions.pick ? 'pickQueueFiles' : 'open') + '">Open files</button>' + resume + '</div></div>'
   }
   function render() {
+    subscribe()
+    if (selected && !state.playlists.includes(selected)) selected = null
+    if (selected) anchor = Math.max(0, Math.min(anchor, selected.ids.length - 1))
+    shownIDs = selected?.ids
     btn('queueMenu').hidden = tab === 'lists' && !selected
     btn('queueMenu').title = tab === 'lists' ? 'Playlist options' : 'Queue options'
     btn('queueMenu').setAttribute('aria-label',btn('queueMenu').title)
@@ -357,9 +469,12 @@ export function queue(state, actions) {
               '</button>',
           )
           .join('') ||
-        '<div class="empty">' + icon('list-music') + 'Save the current queue as your first playlist.</div>'
+        '<div class="empty playlistEmpty">' + icon('list-music') +
+        '<strong>No playlists yet</strong>Create an empty playlist or drop files and folders here.</div>'
       bottom.innerHTML =
-        '<button class="add" data-act="newList">' + icon('plus') + 'Save queue as playlist</button>'
+        '<button class="add" data-act="emptyPlaylist">' + icon('plus') + 'New playlist</button>' +
+        (state.queue.length ? '<button data-act="newList" aria-label="Save queue as playlist" title="Save queue as playlist">' +
+          icon('list-plus') + '<span>Save queue as playlist</span></button>' : '')
       return
     }
     const lookup = new Map(actions.items().map((x) => [x.id, x]))
@@ -377,7 +492,7 @@ export function queue(state, actions) {
         icon('chevron-left') +
         '<span class="ellipsis">' +
         esc(selected.name) +
-        '</span></button>'
+        '</span><small>' + ids.length + (ids.length === 1 ? ' file' : ' files') + '</small></button>'
       : ''
     rows.innerHTML = title + (html || emptyList())
     for (const image of rows.querySelectorAll('.poster img')) {
@@ -385,11 +500,11 @@ export function queue(state, actions) {
       actions.thumbnails.watch(image, lookup.get(ids[pos]))
     }
     bottom.innerHTML = selected
-      ? '<button class="add" data-act="playList">' +
-        icon('play') +
-        'Play from selected</button><button data-act="appendList">' +
-        icon('list-end') +
-        'Add all to queue</button>'
+      ? '<button class="add" data-act="playlistMedia">' + icon('plus') + 'Add media</button>' +
+        '<button data-act="playList" title="Play from selected" aria-label="Play from selected">' +
+        icon('play') + '<span>Play from selected</span></button>' +
+        '<button data-act="appendList" title="Add all to queue" aria-label="Add all to queue">' +
+        icon('list-end') + '<span>Add all to queue</span></button>'
       : '<button class="add" data-act="addFiles">' +
         icon('plus') +
         'Add to queue</button><div class="flex"><span class="grow">' +
@@ -418,7 +533,7 @@ export function queue(state, actions) {
           : '') +
         '</div>'
     if (selected && !ids.length) {
-      for (const button of bottom.querySelectorAll('button')) button.disabled = true
+      for (const button of bottom.querySelectorAll('[data-act=playList],[data-act=appendList]')) button.disabled = true
     }
   }
   rows.addEventListener('click', (e) => {
@@ -427,13 +542,19 @@ export function queue(state, actions) {
     if (list) return selectList(state.playlists[+list.dataset.list])
     if (!el) return
     const i = +el.dataset.pos
-    const media = item(entries()[i])
+    const ids = entries()
+    const media = item(ids?.[i])
+    if (!media) return render()
     if (e.target.closest('[data-act=rowMenu]')) {
+      const guarded = action => () => {
+        if (ids !== entries() || ids[i] !== media.id) return toast('The list changed. Select the file again.')
+        action()
+      }
       actions.menu(e, media, [
-        i > 0 && ['move-up', 'Move up', () => reorder(i, i - 1)],
-        i < entries().length - 1 && ['move-down', 'Move down', () => reorder(i, i + 1)],
-        ['x', selected ? 'Remove from playlist' : 'Remove from queue', () => removeEntries((_, index) => index === i)],
-        media.folder && ['folder', selected ? 'Remove folder from playlist…' : 'Remove folder from queue…', () => removeFolder(media)],
+        i > 0 && ['move-up', 'Move up', guarded(() => reorder(i, i - 1))],
+        i < ids.length - 1 && ['move-down', 'Move down', guarded(() => reorder(i, i + 1))],
+        ['x', selected ? 'Remove from playlist' : 'Remove from queue', guarded(() => removeEntries((_, index) => index === i))],
+        media.folder && ['folder', selected ? 'Remove folder from playlist…' : 'Remove folder from queue…', guarded(() => removeFolder(media))],
       ])
     } else if (selected) {
       anchor = i
@@ -477,37 +598,41 @@ export function queue(state, actions) {
   }
   function queueMenu(el) {
     const ids = new Set(entries())
+    const target = selected
     const folderAction = actions.items().some((file) => file.folder && ids.has(file.id)) &&
-      ['folder', 'Remove a folder…', () => removeFolder()]
+      ['folder', 'Remove a folder…', () => target === selected && removeFolder()]
     popup(
       el,
       selected
         ? [
-            selected.ids.length > 0 && ['play', 'Play playlist', () => setQueue(selected.ids)],
+            ['plus', 'Add media', addToSelected],
+            target.ids.length > 0 && ['play', 'Play playlist', () => target === selected && setQueue(target.ids)],
             folderAction,
             [
               'pencil',
               'Rename playlist',
               () =>
-                ask('Rename playlist', 'Name', selected.name, (name) => {
-                  selected.name = name
-                  persist()
+                ask('Rename playlist', 'Name', target.name, (name) => {
+                  if (!state.playlists.includes(target)) return toast('Playlist already removed')
+                  target.name = name
+                  persist(target)
                 }),
             ],
             [
               'trash-2',
               'Remove playlist',
               () =>
-                confirmAction('Remove playlist?', 'Remove “' + selected.name + '”? Files and other lists stay unchanged.', 'Remove', () => {
-                  state.playlists.splice(state.playlists.indexOf(selected), 1)
-                  selectList()
-                  persist()
+                confirmAction('Remove playlist?', 'Remove “' + target.name + '”? Files and other lists stay unchanged.', 'Remove', () => {
+                  const index = state.playlists.indexOf(target)
+                  if (index < 0) return toast('Playlist already removed')
+                  state.playlists.splice(index, 1)
+                  persist(target)
                 }),
               'danger',
             ],
           ]
         : [
-            ['list-plus', 'Save queue as playlist', () => newList()],
+            ['list-plus', 'Save queue as playlist', saveQueue],
             ['library', 'Choose from library', actions.library],
             ['circle-check', 'Mark reviewed and play next', () => actions.reviewNext(actions.current())],
             ['square', 'Stop and close file', actions.stop],
@@ -532,6 +657,9 @@ export function queue(state, actions) {
     },
     updateItem,
     removeIds,
+    selectedPlaylist,
+    playlistsChanged: () => notify(true),
+    appendToPlaylist,
     setQueue,
     move,
     open,
@@ -544,7 +672,9 @@ export function queue(state, actions) {
       resumeSession: () => actions.resumeSession?.(),
       endSession: () => actions.endSession?.(),
       backToLists: () => selectList(),
-      newList: () => newList(),
+      emptyPlaylist: () => newList(),
+      playlistMedia: addToSelected,
+      newList: saveQueue,
       shuffle,
       repeat,
       queueMenu,

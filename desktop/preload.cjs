@@ -27,8 +27,9 @@ window.addEventListener('DOMContentLoaded', () => {
   update()
 }, { once: true })
 
-// Narrow, isolated desktop update controls. No raw IPC event or object is exposed.
-if (process.isMainFrame && process.platform === 'win32') {
+// Only the original window can start an update. Extra players only need the
+// isolated playback observer above.
+if (process.isMainFrame && process.platform === 'win32' && window.location.href === 'queuevid://player/') {
   async function invoke(action,...args) {
     const reply = await ipcRenderer.invoke('queuevid:update-' + action,...args)
     if (reply?.error) throw new Error(reply.error)

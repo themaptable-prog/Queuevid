@@ -1,6 +1,6 @@
-const version = '26e301a15170'
+const version = 'f0740f1ca681'
 const manifest = {
-  "./index.html": "isGYXRTUIf6wpFzC+zVLhnxVUBAlv84eoXMVriF2Chg=",
+  "./index.html": "HplPTo21GS8g4xrqFZiHWhDz7QKU5plKOpAM3MkDQhA=",
   "./favicon.ico": "ZEzkw4JGxHyXg7lX09dQmWK1hNPSy1XY7jhffiehG1o=",
   "./app.webmanifest": "JLNOl8OyE/M5CiFnNMAw1ItwdqlCpAvhEJIQVBO0gcc=",
   "./js/scene-worker.js": "LNDurFrD9s5OmIv2TzMx9phWo28uNHyXOUSqoeCd4Ns=",
@@ -42,7 +42,7 @@ const manifest = {
   "./assets/sample-4.mp3": "NYInRCdGudnHgYDHh4m3p3IzBR/ylPtrogl5cMu26EI=",
   "./assets/sample-4.webm": "scQPZg9xPfmTvLifZRYtTOXMYzFgz2aJZthZMT+4rI4="
 }
-const release = "2026.21.12.2"
+const release = "2026.21.12.3"
 const prefix = 'queuevid:' + self.registration.scope + ':'
 const cacheName = prefix + version
 // Reuse verified offline assets on upgrades, especially the built-in decoder.
@@ -91,6 +91,7 @@ self.addEventListener('fetch', event => {
   const request = event.request
   if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope) || request.headers.has('range')) return
   const url = new URL(request.url)
+  url.hash = ''
   if (url.pathname.endsWith('/')) url.pathname += 'index.html'
   const key = './' + url.href.slice(self.registration.scope.length).split('?')[0]
   if (!Object.hasOwn(manifest, key)) return

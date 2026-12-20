@@ -3376,147 +3376,11 @@ body:has(#player.pinned:not(.focus)) {
   #sharedTools #posterControls { width: auto; border: 0; padding: 0 }
 }
 
-/* Scope floating geometry to the desktop frame. On a phone or tablet the
-   wrapper has no layout box, even after a resize or orientation change. */
-#player, #playerWindow, #stage, #sharedTools { min-width: 0 }
-#playerWindow { display: contents }
-#playerWindow .windowBar, #playerWindow .windowResize { display: none }
+#player, #stage, #sharedTools { min-width: 0 }
 #player:not(.focus) #stage:not(:fullscreen) { flex: none }
 #player.focus #stage, #stage:fullscreen { flex: none; height: 100dvh }
-#modal .layoutOptions { min-width: 0 }
-#modal .layoutOptions select { max-width: 100% }
-#player.floating:not(.focus) #playerWindow {
-  display: block;
-  position: fixed;
-  z-index: 14;
-  overflow: hidden;
-  background: #202229;
-  border-radius: 12px;
-  box-shadow: 0 0 0 1px #ffffff24, 0 13px 30px -9px #000c;
-  container: floating-player / inline-size;
-}
-#player.floating:not(.focus) #stage:not(:fullscreen) { border-radius: 0; height: var(--window-height) }
-#player.floating:not(.focus) #desk { border-radius: 10px }
-#player.floating:not(.focus) #workspace {
-  container: media-list / inline-size;
-  margin-inline: var(--list-start, 0) var(--list-end, 0);
-}
-#player.floating:not(.focus) #workspace::after {
-  content: '';
-  display: block;
-  height: var(--list-clearance, 0px);
-}
-#player.floating:not(.focus) .windowBar {
-  display: flex;
-  align-items: center;
-  height: 34px;
-  gap: 4px;
-  padding-inline: 4px;
-  color: #c5c9d3;
-}
-.windowBar button { min-height: 28px; padding: 5px 8px }
-.windowBar button .ico { width: 17px; height: 17px }
-.windowBar button[aria-pressed=true] { color: var(--bright) }
-.paneBar [data-act=pin]:is([data-action=snap],[data-action=pop]) .ico,
-.windowBar .windowSnap .ico { transform: rotate(45deg); width: 19px; height: 19px }
-.paneBar [data-action=pop] { color: var(--bright) }
-.windowMove, .windowResize { touch-action: none; user-select: none }
-.windowMove {
-  cursor: grab;
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 6px;
-  padding-inline: 6px;
-  height: 100%;
-  font-size: 12px;
-  font-weight: 600;
-}
-.windowMove .ico { width: 16px; color: #9da3af }
-.windowMove:active { cursor: grabbing }
-#playerWindow :focus-visible { outline-offset: -2px }
-#player.floating:not(.focus) .windowResize {
-  display: block;
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 20px;
-  height: 20px;
-  cursor: nwse-resize;
-  z-index: 1;
-}
-.windowResize::after {
-  content: '';
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: repeating-linear-gradient(135deg, transparent 0 3px, #fff9 3px 4.5px);
-  clip-path: polygon(100% 0, 100% 100%, 0 100%);
-}
-@container floating-player (max-width: 860px) {
-  #topOverlay h1 { font-size: 17px }
-  #topOverlay button { padding: 6px; min-height: 32px }
-  #spec { font-size: 11px; margin-top: 3px }
-  #stage #topOverlay, #stage #bottomOverlay { padding-inline: 12px }
-  #stage:not(.bars):not(:fullscreen) #topOverlay { padding-block: 9px 26px }
-  #stage:not(.bars):not(:fullscreen) #bottomOverlay { padding-block: 25px 9px }
-  #transport { gap: 2px }
-  #transport button { padding: 5px }
-  #transport button .ico { width: 19px; height: 19px }
-  #transport .play { width: 36px; height: 36px; margin-right: 2px }
-  #transport .clock { font-size: 12px; margin-left: 2px; gap: 4px }
-  #transport #volume { width: 50px }
-}
-@container floating-player (max-width: 580px) {
-  #transport #volume { display: none }
-  #transport .clock { font-size: 11px }
-  #transport [data-act=speed] { min-width: 32px; font-size: 12px }
-}
-@container floating-player (max-width: 495px) {
-  #transport :is([data-act=prev],[data-act=next],[data-act=mixer]) { display: none }
-  #stage #topOverlay, #stage #bottomOverlay { padding-inline: 8px }
-}
-@container floating-player (max-width: 405px) {
-  #transport [data-act=speed] { display: none }
-}
-@container media-list (max-width: 1220px) {
-  #browse .fileTools, #browse .filters { flex-wrap: wrap; gap: 7px }
-  #browse .filters .search { max-width: none }
-  #browse .filters select { max-width: 135px }
-  #browse .head { width: 100%; order: 0; justify-content: flex-end }
-  #browse .head button { min-height: 32px }
-  #browse .lib-layout { order: -1; margin-right: auto }
-  #browse .lib-layout button { font-size: 12px; gap: 5px }
-}
-@container media-list (max-width: 780px) {
-  #side .qRow .info > .grow { display: block }
-  #side .qRow { padding-inline: 4px; gap: 7px }
-  #side .qMeta { margin-top: 4px }
-  #side #sidebottom { gap: 6px }
-  #side #sidebottom .flex { font-size: 11px }
-  #browse .filters .search { flex: 1 1 100% }
-  #browse .filters select { flex: 1; padding-inline: 6px }
-  #browse .head [data-act=sources] { padding-inline: 8px; font-size: 0; gap: 0 }
-  #browse[data-mode=detailed] { --lib-columns: 24px 70px minmax(0, 1fr) 68px 30px }
-  #browse[data-mode=detailed] .lib-columns :is([data-sort=created], [data-sort=watched]) { display: none }
-  #browse[data-mode=detailed] [data-lib=menu] { grid-area: 1/5 }
-  #browse[data-mode=detailed] .lib-row { gap: 6px 9px }
-  #browse[data-mode=detailed] .lib-dates { display: flex; flex-wrap: wrap; grid-column: 3/-1; gap: 4px 16px }
-  #browse[data-mode=detailed] .lib-date { font-size: 11px }
-  #browse[data-mode=detailed] .lib-date::before { content: attr(data-label) '  '; color: var(--muted) }
-}
-@container media-list (max-width: 600px) {
-  #browse .head [data-act=exportReview] { font-size: 0; gap: 0 }
-  #browse .lib-layout button { padding-inline: 5px }
-  #browse .lib-layout .ico { display: none }
-  #browse .lib-review-head { grid-template-columns: 82px minmax(0, 1fr) auto 34px; gap: 8px }
-  #browse .lib-review-head .lib-info { grid-column: 2/4; grid-row: 1 }
-  #browse .lib-review-head [data-lib=menu] { grid-area: 1/4 }
-  #browse .lib-review-head .lib-status { grid-column: 1/3; grid-row: 2; max-width: 148px }
-  #browse .lib-review-head [data-lib=reviewNext] { grid-column: 3/-1; grid-row: 2 }
-  #side #sidebottom .grow { display: none }
-  #side #sidebottom .add, #side #sidebottom button { font-size: 12px; padding-inline: 7px }
-}
+#modal .layoutOptions { min-width:0 }
+#modal .layoutOptions select { max-width:100% }
 @media (max-width: 340px) {
   /* Leave room for the extra browser fullscreen button at phone widths. */
   #bar .brand { font-size: 0; gap: 0 }
@@ -3543,6 +3407,67 @@ body:has(#player.pinned:not(.focus)) {
   #side #sidebottom .add .ico { display: none }
   #side #sidebottom button, #side #sidebottom .add { padding-inline: 4px }
   #side .queueTools #sidebottom { gap: 2px }
+}
+
+#side #sidebottom :is([data-act=playlistMedia],[data-act=emptyPlaylist]) {
+  color: var(--bright);
+}
+#side .playlistEmpty {
+  padding-block: clamp(20px, 6vh, 50px);
+  text-wrap: balance;
+}
+#side .playlistEmpty strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #e4e5e8;
+  font-weight: 590;
+}
+#side .listName small { flex-shrink: 0 }
+#modal .playlistSources span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#modal .playlistSources small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+#modal .playlistSources [data-source="files"] {
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  padding-top: 16px;
+}
+#modal .playlistFolders {
+  max-height: min(44dvh, 380px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-block: 1px solid var(--line);
+}
+#modal .playlistFolders label {
+  padding: 12px 8px;
+  gap: 12px;
+  font-size: 14px;
+}
+#modal .playlistFolders label:hover { background: #ffffff08 }
+#modal .playlistFolders label:has(input:disabled) { opacity: .45; cursor: default }
+#modal .playlistFolders label:has(input:checked:not(:disabled)) { color: #fff; background: #ff614c12 }
+#modal .playlistFolders input { flex: none; width: 17px; height: 17px; margin: 0 }
+#modal .playlistFolders small { color: var(--muted); margin-left: auto }
+@container (max-width: 540px) {
+  #side #sidebottom [data-act="appendList"] span { display: none }
+}
+@container (max-width: 400px) {
+  #side #sidebottom [data-act="playList"] span { display: none }
+}
+@container (max-width: 330px) {
+  #side #sidebottom [data-act="newList"] span { display: none }
+}
+#modal:has(.playlistSources) h2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
 /* Keep the controls reachable when the player scrolls offscreen. */
@@ -3729,7 +3654,7 @@ body:has(#player.pinned:not(.focus)) {
 #player.focus #blank button { min-height: 42px }
 #player.focus #stage:not(.bars) #scrub { display:none }
 #player.focus #stage:not(.bars):is(.showSeek,:has(#preview:not([hidden]))) #scrub { display:flex }
-#player.focus #stage, #player.focus #playerWindow { max-height:100dvh }
+#player.focus #stage { max-height:100dvh }
 #player #transport [data-act="layout"] { display:flex; flex-shrink:0 }
 @media(max-width: 530px) {
   #player.focus #topOverlay { gap: 6px }
@@ -3740,12 +3665,101 @@ body:has(#player.pinned:not(.focus)) {
 
 #browse #results > .empty { grid-column:1/-1; width:100%; padding:clamp(24px,7vh,68px) 12px; }
 #results .empty .collect { display:flex; justify-content:center; gap:8px; flex-wrap:wrap }
+
+/* The browser owns window movement, stacking and resizing. When detached,
+   only the list controls and a transport remain in the originating window. */
+#player.detached #stage, #player.detached #timeline, #player.detached #sharedTools .tools { display: none }
+#player.detached #sharedTools { justify-content: flex-end; padding-block: 4px }
+#player.detached #posterControls { border:0; margin-inline-start:auto }
+#remoteControls {
+  display:flex;
+  gap: 6px;
+  padding: 12px;
+  align-items: center;
+  border-radius: 12px 12px 0 0;
+  border-bottom: 1px solid var(--line,#33343a);
+}
+#remoteControls .grow { min-width: 0; justify-content: flex-start; gap: 10px }
+#remoteName { font-size:15px; color:#fafafa }
+#remoteClock { color:#b6bac5; font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap }
+#remoteControls [data-act=play] { width:38px; height:38px; border-radius:50%; background:var(--bright); color:#101115 }
+#remoteControls [data-act=play] .ico { fill:currentColor; width:19px; height:19px }
+#remoteControls [data-act=snap] { font-size:13px; padding-inline:12px; background:#282930 }
+[data-act=detach] .ico,[data-act=snap] .ico,.paneBar [data-act=pin]:is([data-action=snap],[data-action=pop]) .ico {
+  transform:rotate(45deg);
+}
+#bar [data-window-action] { font-size:13px; color:#e9eaf0 }
+#bar [data-window-action] svg { width:17px }
+#player:not(.focus) #topOverlay [data-window-action] { display:none }
+#player.focus #transport [data-act="layout"] { display:flex }
+#idleTools { flex-wrap: wrap; justify-content:flex-end }
+#topOverlay [data-window-action] { flex-shrink:0 }
+#player.detached .paneBar [data-act=pin] { color:var(--bright) }
+@media (max-width: 1050px) {
+  #bar [data-window-action] span { display:none }
+  #bar [data-window-action] { padding-inline:6px; gap:0 }
+}
+@media (max-width: 760px) {
+  #bar [data-window-action] { padding-inline: 5px; min-width:26px }
+  #remoteClock { display:none }
+}
+@media (max-width: 590px) {
+  #bar:has([data-window-action]:not([hidden])) .brand { font-size:0; gap:0 }
+  #bar:has([data-window-action]:not([hidden])) [data-act=downloads] { display:none }
+  #bar:has([data-window-action]:not([hidden])) { gap:2px }
+  #remoteControls [data-act=snap] span { display:none }
+  #remoteControls { gap:2px; padding:7px }
+  #remoteControls .grow .ico { display:none }
+}
+@media (max-width: 430px) {
+  #bar:has([data-window-action]:not([hidden])) [data-act=appFull] { display:none }
+  #topOverlay:has([data-window-action]:not([hidden])) [data-act=bookmark] {display:none}
+}
+@media (max-width: 370px) {
+  #bar:has([data-window-action]:not([hidden])) .brand { display:none }
+  #bar:has([data-window-action]:not([hidden])) .grow { flex:0 0 0 }
+  #bar:has([data-window-action]:not([hidden])) { justify-content:space-between }
+}
+
+/* Keep the list and tabs visible and interactive throughout an external drag. */
+#drop {
+  inset: auto auto max(18px, env(safe-area-inset-bottom)) 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 28px);
+  padding: 12px 17px;
+  border: 1px solid #ff7c6480;
+  border-radius: 12px;
+  background: #17191efa;
+  box-shadow: 0 8px 25px #0008;
+  color: #fcf9f8;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  pointer-events: none;
+}
+#drop.dropTop { bottom: auto; top: max(18px, env(safe-area-inset-top)) }
+#drop .ico { color: var(--bright); flex: none; width: 21px; height: 21px }
+#drop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.paneBar [role="tab"][data-drop-target],
+#rows [data-list][data-drop-target] {
+  background: #ff614c26;
+  color: #fff;
+  outline: 2px solid var(--bright);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
 </style>
   </head>
   <body>
     <header id="bar">
       <a class="brand" href="./" data-act="player"><img src="./assets/icon-96.png" alt="" />Queuevid</a>
       <div class="grow"></div>
+      <button data-window-action data-act="detach" data-icon="arrow-up" title="Pop out player" hidden><span>Pop out</span></button>
+      <button data-window-action data-act="newPlayer" data-icon="plus" title="Open a new independent player" hidden><span>New player</span></button>
       <button data-act="workspace" data-icon="panel-top" title="Player layout" aria-label="Player layout"><span>Layout</span></button>
       <button data-act="appFull" data-icon="maximize" title="Hide browser bars" hidden></button>
       <div class="split">
@@ -3758,6 +3772,16 @@ body:has(#player.pinned:not(.focus)) {
     <main>
       <section id="player" class="focus">
         <div id="desk">
+          <div id="remoteControls" hidden>
+            <button data-act="prev" data-icon="skip-back" title="Previous file"></button>
+            <button class="play" data-act="play" data-icon="play" title="Play"></button>
+            <button data-act="next" data-icon="skip-forward" title="Next file"></button>
+            <button class="grow" data-act="raisePlayer" title="Bring player to front">
+              <i data-icon="monitor"></i><strong class="ellipsis" id="remoteName">Player window</strong>
+              <time id="remoteClock"></time>
+            </button>
+            <button data-act="snap" data-icon="arrow-down" title="Snap player above tabs"><span>Dock player</span></button>
+          </div>
           <section id="stage" aria-label="Media player">
             <div id="ambience" aria-hidden="true"></div>
             <div id="surface">
@@ -3766,9 +3790,11 @@ body:has(#player.pinned:not(.focus)) {
               <div class="audioOnly" hidden><i data-icon="audio-lines"></i><strong></strong></div>
               <div id="blank" hidden data-controls></div>
               <div id="idleTools" data-controls>
+                <button data-window-action data-act="newPlayer" data-icon="plus" title="New player window" hidden></button>
+                <button data-window-action data-act="detach" data-icon="arrow-up" title="Pop out player" hidden></button>
                 <button data-act="appFull" data-icon="maximize" title="Hide browser bars" hidden></button>
                 <button data-act="settings" data-icon="settings" title="Settings"></button>
-                <button data-act="layout" data-icon="panel-right" title="Show controls and tabs"></button>
+                <button data-act="showTabs" data-icon="panel-right" title="Show controls and tabs"></button>
               </div>
               <div id="jumps" hidden data-controls></div>
               <div id="feedback" hidden></div>
@@ -3779,6 +3805,8 @@ body:has(#player.pinned:not(.focus)) {
                 <h1 id="title">Beyond the Ridge</h1>
                 <div id="spec"></div>
               </div>
+              <button data-window-action data-act="detach" data-icon="arrow-up" title="Pop out player" hidden></button>
+              <button data-window-action data-act="newPlayer" data-icon="plus" title="New player window" hidden></button>
               <button class="focusOnly" data-act="sources" data-icon="folder-open" title="Open files and folders"></button>
               <button data-act="bookmark" data-icon="bookmark" title="Add timecoded note (B)"></button>
               <button data-act="more" data-icon="ellipsis" title="Playback options"></button>
@@ -24206,214 +24234,6 @@ Mediabunny was loaded twice. This will likely cause Mediabunny not to work corre
   }
 });
 
-// js/version.js
-var version = "2026.21.12.2";
-
-// js/web-update.js
-var webOrigin = /^https?:$/.test(location.protocol);
-var webRoot = new URL("./", location.href);
-var workerURL = new URL("sw.js", webRoot);
-var service = webOrigin && navigator.serviceWorker;
-var pending = "The complete update is not ready yet. Check again after the site finishes publishing.";
-var offline = "Reconnect to check for updates. You can keep using Queuevid offline.";
-function identify(worker) {
-  if (!worker) return Promise.resolve(null);
-  return new Promise((resolve) => {
-    const channel = new MessageChannel();
-    const timer = setTimeout(() => finish(null), 4e3);
-    function finish(result) {
-      clearTimeout(timer);
-      channel.port1.close();
-      resolve(result);
-    }
-    channel.port1.onmessage = (event) => finish(event.data);
-    try {
-      worker.postMessage("queuevid-version", [channel.port2]);
-    } catch {
-      finish(null);
-    }
-  });
-}
-var openedWith = service?.controller ? identify(service.controller) : null;
-async function published() {
-  if (!service) throw Error("Open the installed player over HTTPS or localhost to check for updates.");
-  const url = new URL(workerURL);
-  url.searchParams.set("check", Date.now());
-  let response;
-  try {
-    response = await fetch(url, {
-      cache: "no-store",
-      mode: "same-origin",
-      redirect: "error",
-      signal: AbortSignal.timeout(2e4)
-    });
-  } catch {
-    throw Error(navigator.onLine ? "Could not reach the Queuevid update site. Check your connection and try again." : offline);
-  }
-  if (!response.ok) throw Error(pending);
-  const source = await response.text();
-  const version2 = /^const version = '([a-f0-9]{12})'/m.exec(source)?.[1];
-  const release = /^const release = "(\d+(?:\.\d+){2,3})"/m.exec(source)?.[1];
-  if (!version2 || !release) throw Error(pending);
-  return { version: version2, release };
-}
-function sameBuild(first, second) {
-  return first?.version === second.version && first.release === second.release;
-}
-async function checkWebUpdate(currentRelease) {
-  const target = await published();
-  const installed2 = await identify(service.controller);
-  const loaded = await openedWith;
-  const changed3 = currentRelease && String(currentRelease).replace(/^v/, "") !== target.release || loaded && !sameBuild(loaded, target);
-  const cached = sameBuild(installed2, target);
-  return { available: !!changed3 || !cached, version: target.release, ready: cached };
-}
-function activated(worker) {
-  if (!worker) throw Error(pending);
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => finish(false), 18e4);
-    function finish(ok) {
-      clearTimeout(timer);
-      worker.removeEventListener("statechange", check);
-      service.removeEventListener("controllerchange", check);
-      if (ok) resolve();
-      else reject(Error(pending));
-    }
-    function check() {
-      if (worker.state === "activated" && service.controller === worker) finish(true);
-      else if (worker.state === "redundant") finish(false);
-    }
-    worker.addEventListener("statechange", check);
-    service.addEventListener("controllerchange", check);
-    check();
-  });
-}
-async function update() {
-  const target = await published();
-  let reg = await service.getRegistration(webRoot.href);
-  if (reg?.scope === webRoot.href && reg.active?.scriptURL === workerURL.href) {
-    if (!reg.installing && !reg.waiting && !sameBuild(await identify(reg.active), target)) {
-      try {
-        await reg.update();
-      } catch {
-        throw Error(navigator.onLine ? pending : offline);
-      }
-    }
-  } else {
-    reg = await service.register(workerURL.href, { scope: webRoot.href, updateViaCache: "none" });
-  }
-  const worker = reg.installing || reg.waiting || reg.active;
-  await activated(worker);
-  if (reg.active !== worker || !sameBuild(await identify(worker), target)) throw Error(pending);
-  return { available: false, version: target.release, ready: true };
-}
-var applying;
-function applyWebUpdate() {
-  return applying ??= update().finally(() => {
-    applying = null;
-  });
-}
-
-// js/updates.js
-var desktop = location.protocol === "queuevid:";
-var folder = location.protocol === "file:";
-var local = /^127(?:\.\d{1,3}){3}$/.test(location.hostname) || ["localhost", "[::1]"].includes(location.hostname);
-var view = new EventTarget();
-var pending2;
-var busy = false;
-var status = "";
-var phase = "check";
-var changed = () => view.dispatchEvent(new Event("change"));
-function updatePanel() {
-  return '<section class="releaseBox" aria-label="Application updates"><div><strong>Queuevid</strong><span id="releaseVersion">v' + version + '</span></div><p id="offlineStatus">Checking offline availability\u2026</p><p role="status" id="updateStatus"></p><div class="updateActions"><button class="secondary" id="checkUpdates">Check for updates</button><button class="primary" id="applyUpdate" hidden></button></div></section>';
-}
-function bindUpdates(box, commit2) {
-  const section = box.querySelector(".releaseBox");
-  const check = section.querySelector("#checkUpdates");
-  const apply2 = section.querySelector("#applyUpdate");
-  const info = section.querySelector("#updateStatus");
-  if (folder) {
-    check.hidden = true;
-    info.textContent = "Open the installed app or the GitHub Pages site to update. Extracted folders are updated by replacing the files.";
-    return;
-  }
-  const channel = desktop ? "GitHub Releases" : local ? "the local server" : "the published site";
-  const hint = local ? "Debian uses Git. Sync the repository, restart the local server, then check for changes here." : "";
-  function reflect() {
-    if (!section.isConnected) return;
-    check.disabled = apply2.disabled = busy;
-    check.textContent = local ? "Check local files" : "Check for updates";
-    apply2.hidden = !pending2 || phase === "check";
-    apply2.textContent = phase === "reload" ? "Restart Queuevid" : desktop ? "Update and restart" : "Download update";
-    info.textContent = status || hint;
-    info.hidden = !info.textContent;
-  }
-  async function perform(action) {
-    if (busy) return;
-    busy = true;
-    try {
-      await action();
-    } catch (error) {
-      status = error.message || "The update could not be completed. Your existing player is still available.";
-    } finally {
-      busy = false;
-      changed();
-    }
-  }
-  check.onclick = () => perform(async () => {
-    phase = "check";
-    pending2 = null;
-    status = "Checking " + channel + "\u2026";
-    changed();
-    if (desktop && !window.queuevidUpdates) throw Error("The desktop updater is unavailable. Reopen the complete Windows application.");
-    const release = desktop ? await window.queuevidUpdates.check() : await checkWebUpdate(version);
-    if (!release.available) {
-      status = "Up to date \xB7 v" + version + (local ? " \xB7 Synced with the local server" : "");
-      return;
-    }
-    pending2 = release;
-    phase = release.ready && !desktop ? "reload" : "apply";
-    const source = desktop ? release.kind === "portable" ? "portable Windows app" : "Windows installer" : "web player";
-    status = "v" + release.version + " \xB7 " + source + (phase === "reload" ? " is ready. Restart when playback is finished." : desktop ? " is available. Updating will close and reopen Queuevid." : " is available. You can keep playing while it downloads.");
-  });
-  apply2.onclick = () => perform(async () => {
-    if (!pending2) return;
-    if (phase === "reload") {
-      await commit2();
-      location.reload();
-      return;
-    }
-    status = "Downloading and verifying v" + pending2.version + "\u2026";
-    changed();
-    if (desktop) {
-      const stop2 = window.queuevidUpdates.onProgress((percent) => {
-        status = percent >= 100 ? "Checking the Windows download\u2026" : "Downloading v" + pending2.version + " \xB7 " + percent + "%";
-        changed();
-      });
-      try {
-        commit2();
-        await window.queuevidUpdates.install(pending2.version);
-        status = "Restarting Queuevid\u2026";
-      } finally {
-        if (typeof stop2 === "function") stop2();
-      }
-    } else {
-      pending2 = await applyWebUpdate();
-      phase = "reload";
-      status = "v" + pending2.version + " is ready. Restart when playback is finished.";
-    }
-  });
-  view.addEventListener("change", reflect);
-  const observer = new MutationObserver(() => {
-    if (!section.isConnected || !box.open) {
-      view.removeEventListener("change", reflect);
-      observer.disconnect();
-    }
-  });
-  observer.observe(box, { childList: true, attributes: true, attributeFilter: ["open"] });
-  reflect();
-}
-
 // js/icons.js
 var icons = {
   list: '<path d="M3 12h.01" />\n  <path d="M3 18h.01" />\n  <path d="M3 6h.01" />\n  <path d="M8 12h13" />\n  <path d="M8 18h13" />\n  <path d="M8 6h13" />',
@@ -24631,6 +24451,266 @@ function confirmAction(title, message, label, action) {
   box.querySelector(".primary").onclick = () => {
     box.close();
     run(action);
+  };
+}
+
+// js/player-window.js
+var windowTag = /^#qv-player-([a-f0-9]{32})$/;
+var fileView = location.protocol === "file:" || location.href === "about:blank";
+var staticDocument = location.protocol === "queuevid:" ? "" : "<!doctype html>" + document.documentElement.outerHTML;
+var childID = window.queuevidFileChild || windowTag.exec(location.hash)?.[1];
+var playerInstance = !!childID;
+var desktopControls = matchMedia("(hover: hover) and (pointer: fine)");
+var canPop = () => desktopControls.matches || location.protocol === "queuevid:" || playerInstance;
+function takePlayer() {
+  if (!childID) return null;
+  try {
+    return window.opener?.takeQueuevidPlayer?.(childID, window) || null;
+  } catch {
+    return null;
+  }
+}
+function playerWindows(local3, state2, callbacks) {
+  const pending3 = /* @__PURE__ */ new Map();
+  const opened = /* @__PURE__ */ new Set();
+  const catalog = callbacks.catalog || { owner: window, peers: /* @__PURE__ */ new Set(), save: callbacks.save, alive: true };
+  if (!callbacks.catalog) {
+    catalog.key = Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
+    catalog.views = /* @__PURE__ */ new Set();
+    catalog.serial = 0;
+  }
+  catalog.views.add(callbacks.renderCollections);
+  function collectionsChanged() {
+    for (const render of catalog.views) if (render !== callbacks.renderCollections) render();
+  }
+  let linked, opening2, tried = false;
+  const standalone = playerInstance || location.protocol === "queuevid:" || navigator.standalone || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: minimal-ui)").matches;
+  const current = () => linked?.player || local3;
+  const deck2 = new Proxy(local3, { get(target, key2) {
+    if (key2 === "focus" || key2 === "mode") return local3[key2];
+    return current()[key2];
+  } });
+  const tray = $("#remoteControls");
+  function status2() {
+    if (!linked) return;
+    const player2 = current();
+    const media = player2.active();
+    const label = player2.playing() ? "Pause" : "Play";
+    const play = tray.querySelector("[data-act=play]");
+    if (play.title !== label) {
+      play.innerHTML = icon(label.toLowerCase());
+      play.setAttribute("aria-label", label);
+      play.title = label;
+    }
+    const title = media?.title || "Player window";
+    const time = media ? fmt(player2.media().currentTime) + " / " + fmt(media.duration) : "";
+    if ($("#remoteName").textContent !== title) $("#remoteName").textContent = title;
+    if ($("#remoteClock").textContent !== time) $("#remoteClock").textContent = time;
+  }
+  function paint() {
+    $("#player").classList.toggle("detached", !!linked);
+    tray.hidden = !linked;
+    for (const el2 of document.querySelectorAll("[data-window-action]")) {
+      el2.hidden = !canPop() || el2.dataset.act === "detach" && (linked || playerInstance);
+    }
+    document.documentElement.toggleAttribute("data-child-player", playerInstance);
+    status2();
+    callbacks.resize();
+  }
+  function dock(placement = "scroll", keepPlaying = true) {
+    if (opening2) {
+      const entry = pending3.get(opening2);
+      pending3.delete(opening2);
+      opening2 = null;
+      if (entry && !entry.view.closed) entry.view.close();
+    }
+    const old = linked;
+    if (!old) return;
+    const source = old.player;
+    let item = old.lastItem, time = item?.position || 0, play = false;
+    try {
+      item = source.active();
+      time = item ? source.media().currentTime || item.position || 0 : 0;
+      play = keepPlaying && source.playing();
+      source.pause();
+    } catch {
+    }
+    linked = null;
+    old.alive = false;
+    opened.delete(old);
+    catalog.peers.delete(old);
+    state2.desktopPlacement = placement;
+    try {
+      local3.volume(source.video.volume);
+      local3.video.muted = source.video.muted;
+      local3.setSpeed(source.getSpeed());
+    } catch {
+    }
+    local3.focus(false);
+    if (keepPlaying && !old.view.closed) old.view.close();
+    if (!keepPlaying) {
+      tried = false;
+      state2.desktopPlacement = "window";
+    }
+    paint();
+    callbacks.restore(item, time, play);
+  }
+  function bring() {
+    if (linked && !linked.view.closed) {
+      linked.view.focus();
+      return true;
+    }
+    return false;
+  }
+  window.takeQueuevidPlayer = (id2, view3) => {
+    const entry = pending3.get(id2);
+    if (!entry || entry.view !== view3 || view3.closed) return null;
+    pending3.delete(id2);
+    const main = entry.main;
+    const host2 = {
+      main,
+      alive: true,
+      view: view3,
+      owner: window,
+      state: state2,
+      catalog,
+      items: callbacks.items(),
+      target: entry.item,
+      notify() {
+        if (!host2.alive) return;
+        callbacks.save();
+        if (main) {
+          host2.lastItem = current().active();
+          status2();
+        }
+      },
+      connect(player2, childState) {
+        host2.player = player2;
+        host2.childState = childState;
+        opened.add(host2);
+        catalog.peers.add(host2);
+        if (!main) return;
+        const item = local3.active();
+        host2.lastItem = item;
+        const time = item ? local3.media().currentTime || item.position || 0 : 0;
+        const play = local3.playing() || entry.play;
+        const level = local3.video.volume;
+        const muted = local3.video.muted;
+        const speed = local3.getSpeed();
+        opening2 = null;
+        linked = host2;
+        local3.pause();
+        local3.stop();
+        local3.focus(false);
+        paint();
+        callbacks.changed();
+        return { item, time, play, level, speed, muted };
+      },
+      leave() {
+        if (!host2.alive) return;
+        if (linked === host2) dock("scroll", false);
+        host2.alive = false;
+        opened.delete(host2);
+        catalog.peers.delete(host2);
+        callbacks.save();
+      },
+      lists() {
+        window.focus();
+      },
+      snap() {
+        if (linked === host2) dock();
+      },
+      refresh() {
+        if (host2.alive) callbacks.changed();
+      }
+    };
+    return host2;
+  };
+  function spawn(main, item = null, play = false, quiet = false) {
+    if (main && (bring() || opening2)) return true;
+    if (main && playerInstance) return false;
+    if (main) tried = true;
+    const id2 = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, "0")).join("");
+    const url = new URL(location.href);
+    url.hash = "qv-player-" + id2;
+    const w = Math.min(880, window.screen.availWidth - 24);
+    const h = Math.min(520, window.screen.availHeight - 80);
+    const delta = 26 * (catalog.serial++ % 6);
+    const x = Math.round(Math.max(0, (window.screen.availWidth - w) / 2 + delta));
+    const y = Math.round(Math.max(0, (window.screen.availHeight - h) / 2 + delta));
+    const inline = fileView || !navigator.onLine && !!staticDocument;
+    let view3;
+    try {
+      view3 = window.open(
+        inline ? "about:blank" : url.href,
+        "_blank",
+        "popup=yes,resizable=yes,width=" + w + ",height=" + h + ",left=" + x + ",top=" + y
+      );
+    } catch {
+    }
+    if (!view3 || view3.closed) {
+      if (!quiet) toast("Allow pop-ups for Queuevid to open a separate player. The current player is still available.");
+      return false;
+    }
+    pending3.set(id2, { view: view3, main, item, play });
+    if (main) opening2 = id2;
+    if (inline) {
+      view3.document.open();
+      view3.queuevidFileChild = id2;
+      view3.document.write(staticDocument);
+      view3.document.close();
+    }
+    setTimeout(() => {
+      const pendingEntry = pending3.get(id2);
+      if (!pendingEntry && opening2 !== id2) return;
+      pending3.delete(id2);
+      if (opening2 === id2) opening2 = null;
+      if (main && play && local3.active() && !local3.playing()) local3.play();
+      if (!view3.closed) toast("The player window did not connect. Playback is available here.");
+    }, 1e4);
+    return true;
+  }
+  function automatic(play = false, openingLists = false) {
+    if (tried || playerInstance || standalone && !openingLists || !canPop() || state2.desktopPlacement !== "window" || navigator.userActivation && !navigator.userActivation.isActive) return false;
+    return spawn(true, null, play);
+  }
+  function maintain() {
+    for (const host2 of opened) {
+      if (host2.view.closed) host2.leave();
+    }
+    status2();
+  }
+  function keepIDs(set) {
+    for (const host2 of catalog.peers) {
+      if (host2.view.closed) {
+        catalog.peers.delete(host2);
+        continue;
+      }
+      if (!host2.main) for (const id2 of host2.childState.queue) set.add(id2);
+    }
+    for (const entry of pending3.values()) if (entry.item) set.add(entry.item.id);
+  }
+  window.addEventListener("pagehide", (e) => {
+    if (e.persisted) return;
+    catalog.views.delete(callbacks.renderCollections);
+    if (catalog.owner === window) catalog.alive = false;
+    for (const host2 of opened) host2.alive = false;
+  });
+  desktopControls.addEventListener("change", paint);
+  setInterval(maintain, 400);
+  return {
+    deck: deck2,
+    paint,
+    automatic,
+    dock,
+    bring,
+    keepIDs,
+    status: status2,
+    catalog,
+    collectionsChanged,
+    detached: () => !!linked,
+    detach: () => spawn(true),
+    create: (item) => spawn(false, item)
   };
 }
 
@@ -25227,19 +25307,46 @@ async function transaction(names2, mode, start) {
     }
   });
 }
-function save(items2, session2) {
-  const records = items2.map((item) => {
+function recordsFor(items2) {
+  return items2.map((item) => {
     const record2 = {};
     for (const key2 of fields) if (item[key2] !== void 0) record2[key2] = item[key2];
     return record2;
   });
-  const ids = new Set(records.map((record2) => record2.id));
+}
+function write(state2, copies, items2, session2, owner) {
+  const ids = new Set(items2.map((record2) => record2.id));
+  state2.put({ items: items2, session: session2, owner }, "current");
+  const keys = copies.getAllKeys();
+  keys.onsuccess = () => {
+    for (const id2 of keys.result) if (!ids.has(id2)) copies.delete(id2);
+  };
+}
+function save(items2, session2, owner) {
+  const records = recordsFor(items2);
   return transaction(["state", "copies"], "readwrite", (state2, copies) => {
-    state2.put({ items: records, session: session2 }, "current");
-    const keys = copies.getAllKeys();
-    keys.onsuccess = () => {
-      for (const id2 of keys.result) if (!ids.has(id2)) copies.delete(id2);
+    write(state2, copies, records, session2, owner);
+  });
+}
+function saveCollections(items2, { playlists, pathFolders }, owner) {
+  const records = recordsFor(items2);
+  return transaction(["state", "copies"], "readwrite", (state2, copies) => {
+    let saved = false;
+    const read2 = state2.get("current");
+    read2.onsuccess = () => {
+      if (read2.result?.owner !== owner) return;
+      const session2 = { ...read2.result.session, playlists, pathFolders };
+      const keep2 = new Set(session2.savedSession?.queue);
+      for (const list2 of playlists) for (const id2 of list2.ids) keep2.add(id2);
+      const referenced = records.filter((item) => item.inReview || item.inLibrary || keep2.has(item.id));
+      try {
+        write(state2, copies, referenced, session2, owner);
+        saved = true;
+      } catch {
+        state2.transaction.abort();
+      }
     };
+    return () => saved;
   });
 }
 async function keep(item, enabled = true) {
@@ -25400,6 +25507,428 @@ async function pickFolder(remember3 = false) {
   } catch {
   }
   return entries;
+}
+
+// js/drop.js
+var order = new Intl.Collator(void 0, { numeric: true });
+var compare = (a, b2) => order.compare(a.folder, b2.folder) || order.compare(a.file.name, b2.file.name);
+var isFolder = (item) => item?.kind === "directory" || item?.isDirectory === true;
+function attempt(get) {
+  try {
+    return get();
+  } catch {
+    return null;
+  }
+}
+function captureDrop(transfer) {
+  const files2 = Array.from(transfer.files || []);
+  const items2 = Array.from(transfer.items || []).filter((item) => item.kind === "file");
+  if (!items2.length) return files2.map((file) => ({ file }));
+  return items2.map((item, i17) => ({
+    handle: Promise.resolve(attempt(() => item.getAsFileSystemHandle?.())).catch(() => null),
+    entry: attempt(() => item.webkitGetAsEntry?.()),
+    file: attempt(() => item.getAsFile?.()) || files2[i17]
+  }));
+}
+async function* children(directory) {
+  if (directory.kind === "directory") {
+    yield* directory.values();
+    return;
+  }
+  const reader = directory.createReader();
+  for (; ; ) {
+    const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+    if (!batch.length) return;
+    yield* batch;
+  }
+}
+async function readFile2(node) {
+  if (node.kind === "file") return { file: await node.getFile(), handle: node };
+  const file = await new Promise((resolve, reject) => node.file(resolve, reject));
+  return { file };
+}
+async function readDropEntries(roots, progress = () => {
+}) {
+  const entries = [];
+  let skipped = 0;
+  let examined = 0;
+  async function read2(node, path, found) {
+    const { file, handle } = await readFile2(node);
+    if (isMedia(file)) found.push({ file, handle, folder: path });
+  }
+  async function visit(directory, parent, found) {
+    const path = parent ? parent + "/" + directory.name : directory.name;
+    const batch = [];
+    try {
+      for await (const child of children(directory)) {
+        if (isFolder(child)) {
+          try {
+            await visit(child, path, found);
+          } catch {
+            skipped++;
+          }
+        } else {
+          batch.push(read2(child, path, found).catch(() => {
+            skipped++;
+          }));
+        }
+        if (batch.length === 8) await Promise.all(batch.splice(0));
+        if (++examined % 32 === 0) progress(examined);
+      }
+    } finally {
+      await Promise.all(batch);
+    }
+  }
+  for (const root of roots) {
+    const handle = await root.handle;
+    const found = [];
+    let opened = false;
+    for (const node of [handle, root.entry]) {
+      if (!node) continue;
+      try {
+        if (isFolder(node)) await visit(node, "", found);
+        else await read2(node, "", found);
+        opened = true;
+        break;
+      } catch {
+        if (found.length) break;
+      }
+    }
+    if (!opened && !isFolder(handle) && !isFolder(root.entry) && root.file) {
+      const file = root.file;
+      const folder3 = (file.webkitRelativePath || "").split("/").slice(0, -1).join("/");
+      if (isMedia(file)) found.push({ file, folder: folder3 });
+      opened = true;
+    }
+    if (!opened) skipped++;
+    for (const media of found.sort(compare)) entries.push(media);
+  }
+  return { entries, skipped };
+}
+function external(event) {
+  const transfer = event.dataTransfer;
+  return transfer && (Array.from(transfer.types || []).includes("Files") || transfer.files?.length || Array.from(transfer.items || []).some((item) => item.kind === "file"));
+}
+function targetFor(target, destination) {
+  const dialog = document.querySelector("dialog[open]");
+  if (dialog) {
+    const picker2 = dialog.querySelector("[data-add-to-selection],.playlistFolders");
+    return { dest: picker2 ? destination("lists") : null, picker: picker2 };
+  }
+  const row = target.closest?.("[data-list]");
+  const tab = target.closest?.('[role="tab"]');
+  const pane = target.closest?.('#workspace,[role="tabpanel"]');
+  const selected = pane && document.querySelector('.paneBar [role="tab"][aria-selected="true"]');
+  const page2 = row ? "lists" : (tab || selected)?.dataset.act || "queue";
+  const dest = destination(page2, row ? Number(row.dataset.list) : void 0);
+  return { dest, highlight: row || tab || selected || document.getElementById("queueTab") };
+}
+function configureDrops({ destination, prepare, receive }) {
+  const status2 = document.getElementById("drop") || document.body.appendChild(document.createElement("div"));
+  status2.id = "drop";
+  status2.hidden = true;
+  status2.setAttribute("role", "status");
+  status2.innerHTML = icon("folder-plus") + "<span></span>";
+  const label = status2.querySelector("span");
+  const listeners = new AbortController();
+  const on2 = (type, fn2) => window.addEventListener(type, fn2, { signal: listeners.signal });
+  let marked, leaving, scanning = "", dragging = false;
+  let pending3 = Promise.resolve();
+  function show(text, top = false) {
+    const full = document.fullscreenElement;
+    const panel = text && (document.querySelector("dialog[open]") || full !== document.documentElement && full);
+    const owner = panel || document.body;
+    if (status2.parentElement !== owner) owner.appendChild(status2);
+    status2.hidden = !text;
+    status2.classList.toggle("dropTop", top);
+    if (label.textContent !== text) label.textContent = text;
+  }
+  function clear() {
+    clearTimeout(leaving);
+    dragging = false;
+    marked?.removeAttribute("data-drop-target");
+    marked = null;
+    show(scanning);
+  }
+  function preview2(event) {
+    if (!external(event)) return;
+    event.preventDefault();
+    clearTimeout(leaving);
+    dragging = true;
+    const { dest, highlight } = targetFor(event.target, destination);
+    event.dataTransfer.dropEffect = dest ? "copy" : "none";
+    if (marked !== highlight) {
+      marked?.removeAttribute("data-drop-target");
+      marked = highlight;
+      marked?.setAttribute("data-drop-target", "");
+    }
+    show(dest ? "Drop to add to " + dest.label : "Close this dialog to drop files", event.clientY > innerHeight * 0.5);
+  }
+  on2("dragenter", preview2);
+  on2("dragover", preview2);
+  on2("dragleave", (event) => {
+    if (!dragging || event.relatedTarget) return;
+    clearTimeout(leaving);
+    leaving = setTimeout(clear, 60);
+  });
+  on2("dragend", clear);
+  on2("blur", clear);
+  on2("drop", (event) => {
+    clear();
+    if (!external(event)) return;
+    event.preventDefault();
+    try {
+      const { dest, picker: picker2 } = targetFor(event.target, destination);
+      if (!dest) return;
+      const roots = captureDrop(event.dataTransfer);
+      if (prepare?.(dest) === false) return;
+      picker2?.closest("dialog").close();
+      pending3 = pending3.then(() => processDrop(roots, dest)).catch(report);
+    } catch (error) {
+      report(error);
+    }
+  });
+  async function processDrop(roots, dest) {
+    const progress = (count) => {
+      scanning = "Scanning for " + dest.label + (count ? " \xB7 " + count + " items" : "\u2026");
+      if (!dragging) show(scanning);
+    };
+    const timer = setTimeout(() => {
+      if (!scanning) progress();
+    }, 200);
+    let result;
+    try {
+      result = await readDropEntries(roots, progress);
+    } finally {
+      clearTimeout(timer);
+      scanning = "";
+      if (!dragging) show("");
+    }
+    const { entries, skipped } = result;
+    if (!entries.length) {
+      toast(skipped ? "Cannot read this selection. Try opening it with the file or folder picker." : "No supported media found. Try a folder with audio or video files.");
+      return;
+    }
+    await receive(entries, dest);
+    if (skipped) toast(entries.length + " media files found \xB7 " + skipped + " inaccessible entries skipped");
+  }
+  return () => {
+    listeners.abort();
+    clear();
+  };
+}
+
+// js/version.js
+var version = "2026.21.12.3";
+
+// js/web-update.js
+var webOrigin = /^https?:$/.test(location.protocol);
+var webRoot = new URL("./", location.href);
+var workerURL = new URL("sw.js", webRoot);
+var service = webOrigin && navigator.serviceWorker;
+var pending = "The complete update is not ready yet. Check again after the site finishes publishing.";
+var offline = "Reconnect to check for updates. You can keep using Queuevid offline.";
+function identify(worker) {
+  if (!worker) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => finish(null), 4e3);
+    function finish(result) {
+      clearTimeout(timer);
+      channel.port1.close();
+      resolve(result);
+    }
+    channel.port1.onmessage = (event) => finish(event.data);
+    try {
+      worker.postMessage("queuevid-version", [channel.port2]);
+    } catch {
+      finish(null);
+    }
+  });
+}
+var openedWith = service?.controller ? identify(service.controller) : null;
+async function published() {
+  if (!service) throw Error("Open the installed player over HTTPS or localhost to check for updates.");
+  const url = new URL(workerURL);
+  url.searchParams.set("check", Date.now());
+  let response;
+  try {
+    response = await fetch(url, {
+      cache: "no-store",
+      mode: "same-origin",
+      redirect: "error",
+      signal: AbortSignal.timeout(2e4)
+    });
+  } catch {
+    throw Error(navigator.onLine ? "Could not reach the Queuevid update site. Check your connection and try again." : offline);
+  }
+  if (!response.ok) throw Error(pending);
+  const source = await response.text();
+  const version2 = /^const version = '([a-f0-9]{12})'/m.exec(source)?.[1];
+  const release = /^const release = "(\d+(?:\.\d+){2,3})"/m.exec(source)?.[1];
+  if (!version2 || !release) throw Error(pending);
+  return { version: version2, release };
+}
+function sameBuild(first, second) {
+  return first?.version === second.version && first.release === second.release;
+}
+async function checkWebUpdate(currentRelease) {
+  const target = await published();
+  const installed2 = await identify(service.controller);
+  const loaded = await openedWith;
+  const changed3 = currentRelease && String(currentRelease).replace(/^v/, "") !== target.release || loaded && !sameBuild(loaded, target);
+  const cached = sameBuild(installed2, target);
+  return { available: !!changed3 || !cached, version: target.release, ready: cached };
+}
+function activated(worker) {
+  if (!worker) throw Error(pending);
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => finish(false), 18e4);
+    function finish(ok) {
+      clearTimeout(timer);
+      worker.removeEventListener("statechange", check);
+      service.removeEventListener("controllerchange", check);
+      if (ok) resolve();
+      else reject(Error(pending));
+    }
+    function check() {
+      if (worker.state === "activated" && service.controller === worker) finish(true);
+      else if (worker.state === "redundant") finish(false);
+    }
+    worker.addEventListener("statechange", check);
+    service.addEventListener("controllerchange", check);
+    check();
+  });
+}
+async function update() {
+  const target = await published();
+  let reg = await service.getRegistration(webRoot.href);
+  if (reg?.scope === webRoot.href && reg.active?.scriptURL === workerURL.href) {
+    if (!reg.installing && !reg.waiting && !sameBuild(await identify(reg.active), target)) {
+      try {
+        await reg.update();
+      } catch {
+        throw Error(navigator.onLine ? pending : offline);
+      }
+    }
+  } else {
+    reg = await service.register(workerURL.href, { scope: webRoot.href, updateViaCache: "none" });
+  }
+  const worker = reg.installing || reg.waiting || reg.active;
+  await activated(worker);
+  if (reg.active !== worker || !sameBuild(await identify(worker), target)) throw Error(pending);
+  return { available: false, version: target.release, ready: true };
+}
+var applying;
+function applyWebUpdate() {
+  return applying ??= update().finally(() => {
+    applying = null;
+  });
+}
+
+// js/updates.js
+var desktop = location.protocol === "queuevid:";
+var folder = location.protocol === "file:";
+var local = /^127(?:\.\d{1,3}){3}$/.test(location.hostname) || ["localhost", "[::1]"].includes(location.hostname);
+var view = new EventTarget();
+var pending2;
+var busy = false;
+var status = "";
+var phase = "check";
+var changed = () => view.dispatchEvent(new Event("change"));
+function updatePanel() {
+  return '<section class="releaseBox" aria-label="Application updates"><div><strong>Queuevid</strong><span id="releaseVersion">v' + version + '</span></div><p id="offlineStatus">Checking offline availability\u2026</p><p role="status" id="updateStatus"></p><div class="updateActions"><button class="secondary" id="checkUpdates">Check for updates</button><button class="primary" id="applyUpdate" hidden></button></div></section>';
+}
+function bindUpdates(box, commit2) {
+  const section = box.querySelector(".releaseBox");
+  const check = section.querySelector("#checkUpdates");
+  const apply2 = section.querySelector("#applyUpdate");
+  const info = section.querySelector("#updateStatus");
+  if (/^#qv-player-[0-9a-f]{32}$/.test(location.hash) || window.queuevidFileChild) {
+    check.hidden = true;
+    info.textContent = "Check for updates in the original Queuevid window.";
+    return;
+  }
+  if (folder) {
+    check.hidden = true;
+    info.textContent = "Open the installed app or the GitHub Pages site to update. Extracted folders are updated by replacing the files.";
+    return;
+  }
+  const channel = desktop ? "GitHub Releases" : local ? "the local server" : "the published site";
+  const hint = local ? "Debian uses Git. Sync the repository, restart the local server, then check for changes here." : "";
+  function reflect() {
+    if (!section.isConnected) return;
+    check.disabled = apply2.disabled = busy;
+    check.textContent = local ? "Check local files" : "Check for updates";
+    apply2.hidden = !pending2 || phase === "check";
+    apply2.textContent = phase === "reload" ? "Restart Queuevid" : desktop ? "Update and restart" : "Download update";
+    info.textContent = status || hint;
+    info.hidden = !info.textContent;
+  }
+  async function perform(action) {
+    if (busy) return;
+    busy = true;
+    try {
+      await action();
+    } catch (error) {
+      status = error.message || "The update could not be completed. Your existing player is still available.";
+    } finally {
+      busy = false;
+      changed();
+    }
+  }
+  check.onclick = () => perform(async () => {
+    phase = "check";
+    pending2 = null;
+    status = "Checking " + channel + "\u2026";
+    changed();
+    if (desktop && !window.queuevidUpdates) throw Error("The desktop updater is unavailable. Reopen the complete Windows application.");
+    const release = desktop ? await window.queuevidUpdates.check() : await checkWebUpdate(version);
+    if (!release.available) {
+      status = "Up to date \xB7 v" + version + (local ? " \xB7 Synced with the local server" : "");
+      return;
+    }
+    pending2 = release;
+    phase = release.ready && !desktop ? "reload" : "apply";
+    const source = desktop ? release.kind === "portable" ? "portable Windows app" : "Windows installer" : "web player";
+    status = "v" + release.version + " \xB7 " + source + (phase === "reload" ? " is ready. Restart when playback is finished." : desktop ? " is available. Updating will close and reopen Queuevid." : " is available. You can keep playing while it downloads.");
+  });
+  apply2.onclick = () => perform(async () => {
+    if (!pending2) return;
+    if (phase === "reload") {
+      await commit2();
+      location.reload();
+      return;
+    }
+    status = "Downloading and verifying v" + pending2.version + "\u2026";
+    changed();
+    if (desktop) {
+      const stop2 = window.queuevidUpdates.onProgress((percent) => {
+        status = percent >= 100 ? "Checking the Windows download\u2026" : "Downloading v" + pending2.version + " \xB7 " + percent + "%";
+        changed();
+      });
+      try {
+        commit2();
+        await window.queuevidUpdates.install(pending2.version);
+        status = "Restarting Queuevid\u2026";
+      } finally {
+        if (typeof stop2 === "function") stop2();
+      }
+    } else {
+      pending2 = await applyWebUpdate();
+      phase = "reload";
+      status = "v" + pending2.version + " is ready. Restart when playback is finished.";
+    }
+  });
+  view.addEventListener("change", reflect);
+  const observer = new MutationObserver(() => {
+    if (!section.isConnected || !box.open) {
+      view.removeEventListener("change", reflect);
+      observer.disconnect();
+    }
+  });
+  observer.observe(box, { childList: true, attributes: true, attributeFilter: ["open"] });
+  reflect();
 }
 
 // js/export.js
@@ -25848,7 +26377,7 @@ async function openExport({ item, ranges, video, audio, toast: toast2 }) {
 
 // js/downloads.js
 var repo = "https://github.com/themaptable-prog/Queuevid";
-var external = 'target="_blank" rel="noopener noreferrer"';
+var external2 = 'target="_blank" rel="noopener noreferrer"';
 function downloads(install2) {
   const showDownloads = !isLocal();
   const box = modal("Install Queuevid", `
@@ -25856,15 +26385,15 @@ function downloads(install2) {
       <button id="installWeb" class="option">${icon("download")}<span>Install from Chrome or Edge
         <small>Play offline from your app list.</small></span></button>
       ${showDownloads ? `
-      <a class="option" href="${repo}" ${external}>${icon("folder-open")}<span>Run locally with Python
+      <a class="option" href="${repo}" ${external2}>${icon("folder-open")}<span>Run locally with Python
         <small>Get the source on GitHub. On Debian, run <code>sh q</code> from the project folder.</small></span></a>
       <p>For the web player alone, run this in the project folder<br><code>python3 -m http.server -b 127.0.0.1</code><br>Open <code>http://127.0.0.1:8000/</code>. Windows users can substitute <code>py</code> for <code>python3</code>.</p>
       <hr>
-      <a class="option" href="${repo}/actions/workflows/windows-release.yml" ${external}>${icon("monitor")}<span>Windows builds on GitHub
+      <a class="option" href="${repo}/actions/workflows/windows-release.yml" ${external2}>${icon("monitor")}<span>Windows builds on GitHub
         <small>Sign in and check a run\u2019s Artifacts for the unsigned x64 installer and portable EXE.</small></span></a>
       <p class="qv-setup">To build without write access,
-        <a href="${repo}/fork" ${external}>fork Queuevid</a> and run the workflow there.
-        <a href="${repo}/blob/HEAD/desktop/README.md" ${external}>Build instructions</a></p>
+        <a href="${repo}/fork" ${external2}>fork Queuevid</a> and run the workflow there.
+        <a href="${repo}/blob/HEAD/desktop/README.md" ${external2}>Build instructions</a></p>
       <p role="status" hidden></p>` : ""}
     </div>`);
   box.querySelector("#installWeb").onclick = () => {
@@ -26167,11 +26696,11 @@ function audioHandoff(video, mixer) {
       target.dispatchEvent(new Event("queuevid-clock"));
       return;
     }
-    const attempt = { element: target };
-    destination = attempt;
+    const attempt2 = { element: target };
+    destination = attempt2;
     mixer.activate(target);
     target.play().then(() => {
-      if (destination !== attempt) return;
+      if (destination !== attempt2) return;
       destination = null;
       if (target.paused) return;
       const previous = current;
@@ -26180,7 +26709,7 @@ function audioHandoff(video, mixer) {
       previous.pause();
       target.dispatchEvent(new Event("queuevid-clock"));
     }, () => {
-      if (destination === attempt) destination = null;
+      if (destination === attempt2) destination = null;
     });
   }
   function prepare() {
@@ -28508,7 +29037,11 @@ function player(actions) {
   function tapScreen() {
     if (!item || !blank.hidden) return;
     actions.screen.onPlayerTap();
-    if (!taps.centre) playing() ? pause() : play();
+    if (!taps.centre) {
+      if (playing()) pause();
+      else if (actions.startPlayer()) return;
+      else play();
+    }
     if (!jumps.hidden) return hideJumps();
     wake();
     taps.show();
@@ -28658,7 +29191,7 @@ function player(actions) {
       loop = false;
     }
     position = start;
-    item.position = position;
+    if (!actions.independent) item.position = position;
     blank.hidden = true;
     $("#title").textContent = item.title;
     video.poster = item.poster || item.thumbs?.[0]?.url || "";
@@ -28720,7 +29253,7 @@ function player(actions) {
     if (loop && outside(time)) setLoop(false);
     prioritizePlayback();
     media().currentTime = time;
-    item.position = time;
+    if (!actions.independent) item.position = time;
     actions.save();
     btn("undo").disabled = !history2.length;
     line.update();
@@ -28758,11 +29291,11 @@ function player(actions) {
     const clock = media();
     if (!item || !clock.readyState) return;
     if (loop && clock.currentTime >= (item.markOut ?? item.duration)) clock.currentTime = item.markIn || 0;
-    item.position = clock.currentTime;
+    if (!actions.independent) item.position = clock.currentTime;
     if (document.hidden) return;
     line.update();
     if (proxy || method === "slides") {
-      const tile = (item.film || item.thumbs || []).findLast((t) => t.time <= item.position);
+      const tile = (item.film || item.thumbs || []).findLast((t) => t.time <= clock.currentTime);
       const panel = $(".audioOnly");
       if (tile && panel.dataset.src !== String(tile.time)) {
         panel.dataset.src = tile.time;
@@ -29204,6 +29737,10 @@ function player(actions) {
   }
   function more(el2) {
     popup(el2, [
+      actions.canPop() && !actions.playerInstance && ["arrow-up", "Pop out player", actions.popOut],
+      actions.canPop() && ["plus", "New player window", actions.newPlayer],
+      actions.hasHost() && ["list-video", "Show original window", actions.parentLists],
+      actions.linked() && ["arrow-down", "Dock player", actions.dockPlayer],
       matchMedia("(max-width:580px)").matches && ["skip-back", "Previous file", () => btn("prev").click()],
       matchMedia("(max-width:580px)").matches && ["skip-forward", "Next file", () => btn("next").click()],
       [
@@ -29247,7 +29784,7 @@ function player(actions) {
       [
         "panel-right",
         $("#player").classList.contains("focus") ? "Show controls and tabs" : "Focus on video",
-        () => focus()
+        actions.layout
       ],
       ["settings", "Player settings", actions.settings]
     ]);
@@ -29414,9 +29951,9 @@ function configureTabs({ state: state2, save: save3, deck: deck2 }) {
     const target = centers.reduce((best, value, i17) => Math.abs(value - center) < Math.abs(centers[best] - center) ? i17 : best, 0);
     if (target !== drag.index) {
       drag.index = target;
-      const order = list2.filter((tab) => tab !== button2);
-      order.splice(target, 0, button2);
-      order.forEach((tab, index2) => {
+      const order2 = list2.filter((tab) => tab !== button2);
+      order2.splice(target, 0, button2);
+      order2.forEach((tab, index2) => {
         tab.style.order = index2;
       });
     }
@@ -29610,7 +30147,145 @@ function sessions(state2) {
   return { includes: (ids) => pending3?.queue.some((id2) => ids.has(id2)), restore: restore2, count, resume, reset, forget, exclude, snapshot };
 }
 
+// js/playlist-sources.js
+var countText = (count) => count + (count === 1 ? " file" : " files");
+function playlistSources({ target, state: state2, library: library2, folderPaths: folderPaths2, addIDs, addEntries }) {
+  const others = state2.playlists.filter((list2) => list2 !== target);
+  const hasFolders = library2.some((file) => file.folder);
+  const available2 = others.filter((list2) => list2.ids.length);
+  const options3 = [
+    ["queue", "list-video", "Current queue", countText(state2.queue.length), state2.queue.length, () => addIDs(state2.queue)],
+    [
+      "playlist",
+      "list-music",
+      "Another playlist",
+      available2.length ? "Choose one" : "No other playlists with files",
+      available2.length,
+      () => pickPlaylist(others, state2, addIDs)
+    ],
+    [
+      "library",
+      "library",
+      "Entire library",
+      countText(library2.length),
+      library2.length,
+      () => addIDs(library2.map((file) => file.id))
+    ],
+    [
+      "folders",
+      "folder",
+      "Library folders",
+      hasFolders ? "Choose one or more" : "No folders in Library",
+      hasFolders,
+      () => pickLibraryFolders(library2, folderPaths2, addIDs)
+    ],
+    ["files", "files", "Choose files", "From this device", true, async () => addEntries(await pickFiles())],
+    ["folder", "folder-open", "Choose a folder", "Includes subfolders", true, async () => addEntries(await pickFolder(false))]
+  ];
+  const box = modal(
+    "Add to " + target.name,
+    '<div class="playlistSources" data-add-to-selection>' + options3.map(
+      ([key2, glyph, label, detail, enabled]) => '<button class="option" data-source="' + key2 + '"' + (enabled ? "" : " disabled") + ">" + icon(glyph) + "<span>" + label + "<small>" + detail + "</small></span></button>"
+    ).join("") + "</div><p>Files are added at the end. Repeated entries are kept.</p>"
+  );
+  box.querySelectorAll("[data-source]").forEach((button2, i17) => {
+    button2.onclick = () => {
+      box.close();
+      run(options3[i17][5]);
+    };
+  });
+}
+function pickPlaylist(lists, state2, addIDs) {
+  const box = modal(
+    "Add another playlist",
+    '<div class="playlistSources" data-add-to-selection>' + lists.map(
+      (list2) => '<button class="option"' + (list2.ids.length ? "" : " disabled") + ">" + icon("list-music") + "<span>" + esc(list2.name) + "<small>" + countText(list2.ids.length) + "</small></span></button>"
+    ).join("") + "</div>"
+  );
+  box.querySelectorAll(".option").forEach((button2, i17) => {
+    button2.onclick = () => {
+      box.close();
+      if (!state2.playlists.includes(lists[i17])) return toast("Source playlist already removed");
+      addIDs(lists[i17].ids);
+    };
+  });
+}
+function pickLibraryFolders(library2, folderPaths2, addIDs) {
+  const paths = /* @__PURE__ */ new Map();
+  const rows = [];
+  for (const file of library2) {
+    if (!file.folder) continue;
+    const parents = folderPaths2(file.folder);
+    const direct = parents.at(-1);
+    if (!direct) continue;
+    rows.push({ id: file.id, parents, direct });
+    for (const path of parents) {
+      if (!paths.has(path)) paths.set(path, { direct: 0, total: 0 });
+      paths.get(path).total++;
+    }
+    paths.get(direct).direct++;
+  }
+  if (!paths.size) return toast("No folders in Library");
+  const collator2 = new Intl.Collator(void 0, { numeric: true });
+  const sorted = [...paths.keys()].sort((a, b2) => {
+    const x = a.split("/");
+    const y = b2.split("/");
+    for (let i17 = 0; i17 < Math.min(x.length, y.length); i17++) {
+      const order2 = collator2.compare(x[i17], y[i17]);
+      if (order2) return order2;
+    }
+    return x.length - y.length;
+  });
+  const box = modal(
+    "Add library folders",
+    (paths.size > 8 ? '<input type="search" placeholder="Find folders" aria-label="Find library folders">' : "") + '<label class="check"><input id="includeNested" type="checkbox" checked>Include subfolders</label><div class="playlistFolders">' + sorted.map((path) => '<label class="check"><input type="checkbox"><span>' + esc(path) + "</span><small></small></label>").join("") + '<p hidden>No matching folders</p></div><div class="actions"><button data-close>Cancel</button><button class="primary" aria-live="polite"></button></div>'
+  );
+  const recursive = box.querySelector("#includeNested");
+  const confirm = box.querySelector(".primary");
+  const checks = [...box.querySelectorAll(".playlistFolders input")];
+  const search = box.querySelector("input[type=search]");
+  if (search) search.oninput = () => {
+    const term = search.value.trim().toLocaleLowerCase();
+    let matches = 0;
+    checks.forEach((input, i17) => {
+      const match = sorted[i17].toLocaleLowerCase().includes(term);
+      if (match) matches++;
+      input.parentElement.hidden = !match;
+    });
+    box.querySelector(".playlistFolders p").hidden = !!matches;
+  };
+  const chosen = /* @__PURE__ */ new Set();
+  let ids;
+  function update2() {
+    ids = rows.filter((row) => recursive.checked ? row.parents.some((path) => chosen.has(path)) : chosen.has(row.direct)).map((row) => row.id);
+    confirm.textContent = "Add " + countText(ids.length);
+    confirm.disabled = !ids.length;
+  }
+  checks.forEach((input, i17) => {
+    input.onchange = () => {
+      if (input.checked) chosen.add(sorted[i17]);
+      else chosen.delete(sorted[i17]);
+      update2();
+    };
+  });
+  recursive.onchange = () => {
+    checks.forEach((input, i17) => {
+      const counts = paths.get(sorted[i17]);
+      const count = recursive.checked ? counts.total : counts.direct;
+      input.parentElement.querySelector("small").textContent = count;
+      input.disabled = !count;
+    });
+    update2();
+  };
+  recursive.onchange();
+  confirm.onclick = () => {
+    box.close();
+    addIDs(ids);
+  };
+}
+
 // js/queue.js
+var listChannel = /* @__PURE__ */ Symbol.for("queuevid.listChanges");
 function folderPaths(folder3) {
   const path = /^(?:[A-Za-z]:|\\\\)/.test(folder3) ? folder3.replace(/\\/g, "/") : folder3;
   const root = path.match(/^(?:sftp:\/\/[^/]+|\/\/[^/]+\/[^/]+|[A-Za-z]:|\/)/)?.[0] || "";
@@ -29673,9 +30348,52 @@ function queue(state2, actions) {
   let tab = "queue", selected = null, dragging = null, anchor = 0;
   const entries = () => tab === "queue" ? state2.queue : selected?.ids;
   const item = (id2) => actions.items().find((x) => x.id === id2);
-  function persist() {
+  let channel, shownIDs, suspended = false;
+  function receiveChange({ detail }) {
+    if (detail.origin === receiveChange || suspended) return;
+    if (detail.playlist) {
+      if (tab !== "lists") return;
+      if (selected && selected !== detail.playlist && detail.playlist !== true) return;
+      if (selected && shownIDs && selected.ids[anchor] !== shownIDs[anchor]) {
+        const next = selected.ids.indexOf(shownIDs[anchor]);
+        if (next >= 0) anchor = next;
+      }
+    } else {
+      if (detail.queue !== state2.queue) return;
+      $("#count").textContent = state2.queue.length;
+      if (tab !== "queue") return;
+    }
+    dragging = null;
+    render();
+  }
+  function subscribe() {
+    if (suspended || channel && channel === state2.playlists[listChannel]) return;
+    channel?.removeEventListener("change", receiveChange);
+    if (!state2.playlists[listChannel]) {
+      Object.defineProperty(state2.playlists, listChannel, { value: new EventTarget() });
+    }
+    channel = state2.playlists[listChannel];
+    channel.addEventListener("change", receiveChange);
+  }
+  window.addEventListener("pagehide", () => {
+    suspended = true;
+    channel?.removeEventListener("change", receiveChange);
+    channel = null;
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    suspended = false;
+    render();
+  });
+  function notify(playlist = null) {
+    channel?.dispatchEvent(new CustomEvent("change", {
+      detail: { origin: receiveChange, playlist, queue: state2.queue }
+    }));
+  }
+  function persist(playlist = null) {
     render();
     actions.save();
+    notify(playlist);
   }
   function goto(index2, autoplay = true, start = 0) {
     const next = item(state2.queue[index2]);
@@ -29685,7 +30403,10 @@ function queue(state2, actions) {
   }
   function open(target, time = 0) {
     let index2 = state2.queue.indexOf(target.id);
-    if (index2 === -1) index2 = state2.queue.push(target.id) - 1;
+    if (index2 === -1) {
+      index2 = state2.queue.push(target.id) - 1;
+      notify();
+    }
     return goto(index2, true, time);
   }
   function move(step, ended = false) {
@@ -29712,49 +30433,110 @@ function queue(state2, actions) {
     toast(ids.length + " added to queue");
     persist();
   }
-  function newList(ids = state2.queue) {
-    ask("Save playlist", "Playlist name", "", (name) => {
+  function selectedPlaylist() {
+    return tab === "lists" && state2.tab === "lists" && !$("#side").hidden && state2.playlists.includes(selected) ? selected : null;
+  }
+  function revealPlaylist(list2) {
+    actions.openLists();
+    selectList(list2);
+  }
+  function available2(ids) {
+    const known = new Set(actions.items().map((file) => file.id));
+    if (ids.every((id2) => known.has(id2))) return true;
+    toast("The source changed. Choose the files again.");
+    return false;
+  }
+  function newList(getIDs, title = "New playlist") {
+    ask(title, "Playlist name", "", (name) => {
+      const ids = getIDs?.() || [];
+      if (getIDs && (!ids.length || !available2(ids))) return;
       const list2 = { name, ids: [...ids] };
       state2.playlists.push(list2);
-      actions.openLists();
-      selectList(list2);
-      toast("Playlist saved");
+      revealPlaylist(list2);
+      toast("Playlist created");
       actions.save();
+      notify(list2);
+    }, "Create playlist");
+  }
+  function saveQueue() {
+    const ids = [...state2.queue];
+    newList(ids.length ? () => ids : null, "Save queue as playlist");
+  }
+  function destination(create, existing) {
+    const lists = [...state2.playlists];
+    const box = modal(
+      "Add to playlist",
+      '<div class="playlistSources"><button class="option">' + icon("plus") + "New playlist</button>" + lists.map(
+        (list2) => '<button class="option">' + icon("list-music") + "<span>" + esc(list2.name) + "<small>" + list2.ids.length + (list2.ids.length === 1 ? " file" : " files") + "</small></span></button>"
+      ).join("") + "</div>"
+    );
+    box.querySelectorAll(".option").forEach((button2, i17) => {
+      button2.onclick = () => {
+        box.close();
+        run(() => i17 ? existing(lists[i17 - 1]) : create());
+      };
+    });
+  }
+  function insert(list2, ids, after = list2.ids.length - 1, reveal = false) {
+    if (!state2.playlists.includes(list2)) return toast("This playlist is no longer available");
+    if (!ids.length || !available2(ids)) return;
+    const at2 = after + 1;
+    if (selected === list2 && list2.ids.length && at2 <= anchor) anchor += ids.length;
+    list2.ids = list2.ids.slice(0, at2).concat(ids, list2.ids.slice(at2));
+    if (reveal && list2 !== selectedPlaylist()) revealPlaylist(list2);
+    else render();
+    actions.save();
+    notify(list2);
+    const name = list2.name.length > 30 ? list2.name.slice(0, 28) + "\u2026" : list2.name;
+    toast(ids.length + " added to " + name);
+  }
+  function appendToPlaylist(list2, itemsOrFactory) {
+    const getIDs = () => {
+      const items2 = typeof itemsOrFactory === "function" ? itemsOrFactory() : itemsOrFactory;
+      return (items2 || []).map((file) => file.id);
+    };
+    const append = (target) => {
+      if (!state2.playlists.includes(target)) return toast("This playlist is no longer available");
+      insert(target, getIDs(), target.ids.length - 1, true);
+    };
+    if (list2) append(list2);
+    else destination(() => newList(getIDs), append);
+  }
+  function addToSelected() {
+    const target = selectedPlaylist();
+    if (!target) return;
+    playlistSources({
+      target,
+      state: state2,
+      folderPaths,
+      library: actions.items().filter((file) => file.inLibrary),
+      addIDs: (ids) => insert(target, ids),
+      addEntries: (entries2) => {
+        if (entries2.length) appendToPlaylist(target, () => actions.importEntries(entries2));
+      }
     });
   }
   function choosePlaylist(items2) {
-    const ids = items2.map((x) => x.id);
-    const lists = state2.playlists;
-    const box = modal(
-      "Add to playlist",
-      '<button class="option">' + icon("plus") + "New playlist</button>" + lists.map((list2) => '<button class="option">' + icon("list-video") + esc(list2.name) + "</button>").join("")
-    );
-    box.querySelectorAll(".option").forEach(
-      (b2, i17) => b2.onclick = () => {
-        if (!i17) {
+    const ids = items2.map((file) => file.id);
+    destination(() => newList(() => ids), (list2) => {
+      const lookup = new Map(actions.items().map((file) => [file.id, file]));
+      const previous = list2.ids;
+      const options3 = previous.map(
+        (id2, i17) => '<option value="' + i17 + '">' + (i17 + 1) + " \xB7 " + esc(lookup.get(id2)?.title) + "</option>"
+      ).join("");
+      const box = modal(
+        list2.name,
+        '<div class="item"><label for="after">Insert after</label><select id="after" style="max-width:100%"><option value="-1">Start of playlist</option>' + options3 + '</select></div><div class="actions"><button class="secondary">Add next</button><button class="primary">Add to end</button></div>'
+      );
+      $("#after").value = list2 === selected ? String(anchor) : String(list2.ids.length - 1);
+      box.querySelectorAll(".actions button").forEach((button2, k) => {
+        button2.onclick = () => {
           box.close();
-          newList(ids);
-          return;
-        }
-        const list2 = lists[i17 - 1];
-        const options3 = list2.ids.map(
-          (id2, j2) => '<option value="' + j2 + '">' + (j2 + 1) + " \xB7 " + esc(item(id2)?.title) + "</option>"
-        ).join("");
-        modal(
-          list2.name,
-          '<div class="item"><label for="after">Insert after</label><select id="after" style="max-width:100%"><option value="-1">Start of playlist</option>' + options3 + '</select></div><div class="actions"><button class="secondary">Add next</button><button class="primary">Add to end</button></div>'
-        );
-        $("#after").value = list2 === selected ? String(anchor) : String(list2.ids.length - 1);
-        box.querySelectorAll(".actions button").forEach(
-          (button2, k) => button2.onclick = () => {
-            list2.ids.splice(k ? list2.ids.length : +$("#after").value + 1, 0, ...ids);
-            box.close();
-            persist();
-            toast("Added to " + list2.name);
-          }
-        );
-      }
-    );
+          if (!k && list2.ids !== previous) return toast("The playlist changed. Choose the insertion point again.");
+          insert(list2, ids, k ? list2.ids.length - 1 : +$("#after").value);
+        };
+      });
+    });
   }
   function setQueue(ids, index2 = 0, play = true) {
     state2.queue = [...ids];
@@ -29793,17 +30575,17 @@ function queue(state2, actions) {
   function reorder(from, to2) {
     const ids = entries();
     if (!ids || to2 < 0 || to2 >= ids.length || to2 === from) return;
-    const order = ids.map((_, i17) => i17);
-    order.splice(to2, 0, ...order.splice(from, 1));
-    const sorted = order.map((i17) => ids[i17]);
+    const order2 = ids.map((_, i17) => i17);
+    order2.splice(to2, 0, ...order2.splice(from, 1));
+    const sorted = order2.map((i17) => ids[i17]);
     if (tab === "queue") {
-      state2.index = order.indexOf(state2.index);
+      state2.index = order2.indexOf(state2.index);
       state2.queue = sorted;
     } else {
-      anchor = order.indexOf(anchor);
+      anchor = order2.indexOf(anchor);
       selected.ids = sorted;
     }
-    persist();
+    persist(selected);
   }
   function removeEntries(matches, playlist = selected, advance = true) {
     const ids = playlist ? playlist.ids : state2.queue;
@@ -29831,7 +30613,7 @@ function queue(state2, actions) {
         else actions.stop();
       }
     }
-    persist();
+    persist(playlist);
   }
   function removeIds(ids) {
     const removed = new Set(ids);
@@ -29875,13 +30657,17 @@ function queue(state2, actions) {
   }
   function emptyList() {
     if (selected) {
-      return '<div class="empty">' + icon("list-music") + "This playlist is empty. Use Add to playlist on any file.</div>";
+      return '<div class="empty playlistEmpty">' + icon("list-music") + "<strong>This playlist is empty</strong>Drop files or folders here, or use Add media.</div>";
     }
     const count = actions.resumeCount?.() || 0;
     const resume = count && actions.resumeSession ? '<button class="secondary" data-act="resumeSession">Resume session \xB7 ' + count + (count === 1 ? " file" : " files") + "</button>" : "";
     return '<div class="empty">' + icon("list-video") + 'Your queue is empty.<div class="queueActions"><button class="primary" data-act="' + (actions.pick ? "pickQueueFiles" : "open") + '">Open files</button>' + resume + "</div></div>";
   }
   function render() {
+    subscribe();
+    if (selected && !state2.playlists.includes(selected)) selected = null;
+    if (selected) anchor = Math.max(0, Math.min(anchor, selected.ids.length - 1));
+    shownIDs = selected?.ids;
     btn("queueMenu").hidden = tab === "lists" && !selected;
     btn("queueMenu").title = tab === "lists" ? "Playlist options" : "Queue options";
     btn("queueMenu").setAttribute("aria-label", btn("queueMenu").title);
@@ -29890,8 +30676,8 @@ function queue(state2, actions) {
     if (!ids) {
       rows.innerHTML = state2.playlists.map(
         (list2, i17) => '<button class="listName" data-list="' + i17 + '">' + icon("list-video") + '<span class="ellipsis">' + esc(list2.name) + "</span><small>" + list2.ids.length + "</small>" + icon("chevron-right") + "</button>"
-      ).join("") || '<div class="empty">' + icon("list-music") + "Save the current queue as your first playlist.</div>";
-      bottom.innerHTML = '<button class="add" data-act="newList">' + icon("plus") + "Save queue as playlist</button>";
+      ).join("") || '<div class="empty playlistEmpty">' + icon("list-music") + "<strong>No playlists yet</strong>Create an empty playlist or drop files and folders here.</div>";
+      bottom.innerHTML = '<button class="add" data-act="emptyPlaylist">' + icon("plus") + "New playlist</button>" + (state2.queue.length ? '<button data-act="newList" aria-label="Save queue as playlist" title="Save queue as playlist">' + icon("list-plus") + "<span>Save queue as playlist</span></button>" : "");
       return;
     }
     const lookup = new Map(actions.items().map((x) => [x.id, x]));
@@ -29902,15 +30688,15 @@ function queue(state2, actions) {
       total += media.duration || 0;
       return row(media, i17);
     }).join("");
-    const title = selected ? '<button data-act="backToLists" class="listName">' + icon("chevron-left") + '<span class="ellipsis">' + esc(selected.name) + "</span></button>" : "";
+    const title = selected ? '<button data-act="backToLists" class="listName">' + icon("chevron-left") + '<span class="ellipsis">' + esc(selected.name) + "</span><small>" + ids.length + (ids.length === 1 ? " file" : " files") + "</small></button>" : "";
     rows.innerHTML = title + (html || emptyList());
     for (const image of rows.querySelectorAll(".poster img")) {
       const pos = Number(image.closest("[data-pos]").dataset.pos);
       actions.thumbnails.watch(image, lookup.get(ids[pos]));
     }
-    bottom.innerHTML = selected ? '<button class="add" data-act="playList">' + icon("play") + 'Play from selected</button><button data-act="appendList">' + icon("list-end") + "Add all to queue</button>" : '<button class="add" data-act="addFiles">' + icon("plus") + 'Add to queue</button><div class="flex"><span class="grow">' + ids.length + " " + (ids.length === 1 ? "file" : "files") + " &nbsp;\xB7&nbsp; " + fmt(total) + '</span><button data-act="newList" title="Save queue as playlist">' + icon("list-plus") + '</button><button data-act="shuffle" title="Shuffle queue">' + icon("shuffle") + '</button><button class="' + (state2.repeat ? "on" : "") + '" data-act="repeat" title="' + names2[state2.repeat] + '">' + icon(state2.repeat === 1 || state2.repeat === 3 ? "repeat-1" : "repeat") + "</button>" + (actions.endSession && (ids.length || actions.resumeCount?.()) ? '<button data-act="endSession" title="End session" aria-label="End session">' + icon("circle-x") + "<span>End session</span></button>" : "") + "</div>";
+    bottom.innerHTML = selected ? '<button class="add" data-act="playlistMedia">' + icon("plus") + 'Add media</button><button data-act="playList" title="Play from selected" aria-label="Play from selected">' + icon("play") + '<span>Play from selected</span></button><button data-act="appendList" title="Add all to queue" aria-label="Add all to queue">' + icon("list-end") + "<span>Add all to queue</span></button>" : '<button class="add" data-act="addFiles">' + icon("plus") + 'Add to queue</button><div class="flex"><span class="grow">' + ids.length + " " + (ids.length === 1 ? "file" : "files") + " &nbsp;\xB7&nbsp; " + fmt(total) + '</span><button data-act="newList" title="Save queue as playlist">' + icon("list-plus") + '</button><button data-act="shuffle" title="Shuffle queue">' + icon("shuffle") + '</button><button class="' + (state2.repeat ? "on" : "") + '" data-act="repeat" title="' + names2[state2.repeat] + '">' + icon(state2.repeat === 1 || state2.repeat === 3 ? "repeat-1" : "repeat") + "</button>" + (actions.endSession && (ids.length || actions.resumeCount?.()) ? '<button data-act="endSession" title="End session" aria-label="End session">' + icon("circle-x") + "<span>End session</span></button>" : "") + "</div>";
     if (selected && !ids.length) {
-      for (const button2 of bottom.querySelectorAll("button")) button2.disabled = true;
+      for (const button2 of bottom.querySelectorAll("[data-act=playList],[data-act=appendList]")) button2.disabled = true;
     }
   }
   rows.addEventListener("click", (e) => {
@@ -29919,13 +30705,19 @@ function queue(state2, actions) {
     if (list2) return selectList(state2.playlists[+list2.dataset.list]);
     if (!el2) return;
     const i17 = +el2.dataset.pos;
-    const media = item(entries()[i17]);
+    const ids = entries();
+    const media = item(ids?.[i17]);
+    if (!media) return render();
     if (e.target.closest("[data-act=rowMenu]")) {
+      const guarded = (action) => () => {
+        if (ids !== entries() || ids[i17] !== media.id) return toast("The list changed. Select the file again.");
+        action();
+      };
       actions.menu(e, media, [
-        i17 > 0 && ["move-up", "Move up", () => reorder(i17, i17 - 1)],
-        i17 < entries().length - 1 && ["move-down", "Move down", () => reorder(i17, i17 + 1)],
-        ["x", selected ? "Remove from playlist" : "Remove from queue", () => removeEntries((_, index2) => index2 === i17)],
-        media.folder && ["folder", selected ? "Remove folder from playlist\u2026" : "Remove folder from queue\u2026", () => removeFolder2(media)]
+        i17 > 0 && ["move-up", "Move up", guarded(() => reorder(i17, i17 - 1))],
+        i17 < ids.length - 1 && ["move-down", "Move down", guarded(() => reorder(i17, i17 + 1))],
+        ["x", selected ? "Remove from playlist" : "Remove from queue", guarded(() => removeEntries((_, index2) => index2 === i17))],
+        media.folder && ["folder", selected ? "Remove folder from playlist\u2026" : "Remove folder from queue\u2026", guarded(() => removeFolder2(media))]
       ]);
     } else if (selected) {
       anchor = i17;
@@ -29969,32 +30761,36 @@ function queue(state2, actions) {
   }
   function queueMenu(el2) {
     const ids = new Set(entries());
-    const folderAction = actions.items().some((file) => file.folder && ids.has(file.id)) && ["folder", "Remove a folder\u2026", () => removeFolder2()];
+    const target = selected;
+    const folderAction = actions.items().some((file) => file.folder && ids.has(file.id)) && ["folder", "Remove a folder\u2026", () => target === selected && removeFolder2()];
     popup(
       el2,
       selected ? [
-        selected.ids.length > 0 && ["play", "Play playlist", () => setQueue(selected.ids)],
+        ["plus", "Add media", addToSelected],
+        target.ids.length > 0 && ["play", "Play playlist", () => target === selected && setQueue(target.ids)],
         folderAction,
         [
           "pencil",
           "Rename playlist",
-          () => ask("Rename playlist", "Name", selected.name, (name) => {
-            selected.name = name;
-            persist();
+          () => ask("Rename playlist", "Name", target.name, (name) => {
+            if (!state2.playlists.includes(target)) return toast("Playlist already removed");
+            target.name = name;
+            persist(target);
           })
         ],
         [
           "trash-2",
           "Remove playlist",
-          () => confirmAction("Remove playlist?", "Remove \u201C" + selected.name + "\u201D? Files and other lists stay unchanged.", "Remove", () => {
-            state2.playlists.splice(state2.playlists.indexOf(selected), 1);
-            selectList();
-            persist();
+          () => confirmAction("Remove playlist?", "Remove \u201C" + target.name + "\u201D? Files and other lists stay unchanged.", "Remove", () => {
+            const index2 = state2.playlists.indexOf(target);
+            if (index2 < 0) return toast("Playlist already removed");
+            state2.playlists.splice(index2, 1);
+            persist(target);
           }),
           "danger"
         ]
       ] : [
-        ["list-plus", "Save queue as playlist", () => newList()],
+        ["list-plus", "Save queue as playlist", saveQueue],
         ["library", "Choose from library", actions.library],
         ["circle-check", "Mark reviewed and play next", () => actions.reviewNext(actions.current())],
         ["square", "Stop and close file", actions.stop],
@@ -30021,6 +30817,9 @@ function queue(state2, actions) {
     },
     updateItem,
     removeIds,
+    selectedPlaylist,
+    playlistsChanged: () => notify(true),
+    appendToPlaylist,
     setQueue,
     move,
     open,
@@ -30033,7 +30832,9 @@ function queue(state2, actions) {
       resumeSession: () => actions.resumeSession?.(),
       endSession: () => actions.endSession?.(),
       backToLists: () => selectList(),
-      newList: () => newList(),
+      emptyPlaylist: () => newList(),
+      playlistMedia: addToSelected,
+      newList: saveQueue,
       shuffle,
       repeat,
       queueMenu,
@@ -30642,130 +31443,8 @@ function library(actions) {
   return { show, render, update: update2, selected, locate: locate3, current };
 }
 
-// js/player-window.js
-function playerWindow(player2, stage, paneBar, state2, save3, snap) {
-  const frame = document.createElement("div");
-  frame.id = "playerWindow";
-  frame.innerHTML = `
-    <div class="windowBar" data-controls>
-      <div class="windowMove" tabindex="0" role="group" aria-label="Move player with arrow keys" title="Drag or use arrow keys to move the player">
-        ${icon("grip-vertical")}Player
-      </div>
-      <button type="button" class="windowPip" hidden>${icon("picture-in-picture-2")}</button>
-      <button type="button" class="windowSnap" title="Snap player above tabs" aria-label="Snap player above tabs">${icon("arrow-down")}</button>
-    </div>
-    <div class="windowResize" tabindex="0" role="group" title="Drag or use arrow keys to resize" aria-label="Resize player with arrow keys" data-controls></div>`;
-  stage.before(frame);
-  const handle = frame.querySelector(".windowResize");
-  handle.before(stage);
-  const bar = frame.querySelector(".windowBar");
-  const pip = frame.querySelector(".windowPip");
-  const video = $("#video");
-  frame.querySelector(".windowSnap").onclick = snap;
-  function updatePip() {
-    const active2 = document.pictureInPictureElement === video;
-    pip.hidden = !document.pictureInPictureEnabled || !video.requestPictureInPicture || !video.videoWidth || video.disablePictureInPicture || ["software", "slides"].includes(stage.dataset.playback);
-    pip.setAttribute("aria-pressed", String(active2));
-    pip.title = active2 ? "Return video to Queuevid" : "Open in picture-in-picture";
-    pip.setAttribute("aria-label", pip.title);
-  }
-  pip.onclick = () => run(() => document.pictureInPictureElement === video ? document.exitPictureInPicture() : video.requestPictureInPicture());
-  for (const event of ["loadedmetadata", "resize", "emptied", "enterpictureinpicture", "leavepictureinpicture"]) {
-    video.addEventListener(event, updatePip);
-  }
-  new MutationObserver(updatePip).observe(stage, { attributes: true, attributeFilter: ["data-playback"] });
-  updatePip();
-  let bounds, current;
-  const ratio = 16 / 9;
-  const fraction = (value, fallback) => Number.isFinite(value) ? clamp(value, 0, 1) : fallback;
-  function position(point) {
-    const { left, top, width, height, preferred, controls: controls2 } = bounds;
-    const max = Math.min(width, Math.max(380, (height - controls2) * ratio));
-    const w = Math.round(clamp(fraction(point.width, preferred / width) * width, 380, max));
-    const h = Math.min(Math.round(w / ratio) + controls2, height);
-    const x = Math.round(fraction(point.x, 1) * (width - w));
-    const y = Math.round(fraction(point.y, 0) * (height - h));
-    current = { x, y, w, h };
-    frame.style.left = left + x + "px";
-    frame.style.top = top + y + "px";
-    frame.style.width = w + "px";
-    frame.style.setProperty("--window-height", h - bounds.toolbar + "px");
-    const start = width - x - w >= 470 ? x + w + 16 : 0;
-    const end = x >= 470 ? width - x + 16 : 0;
-    const right = end && (!start || end < start);
-    player2.style.setProperty("--list-start", (right ? 0 : start) + "px");
-    player2.style.setProperty("--list-end", (right ? end : 0) + "px");
-    player2.style.setProperty("--list-clearance", (!start && !end ? h + 16 : 0) + "px");
-  }
-  function place(height, preferred, barSpace) {
-    const rect = player2.getBoundingClientRect();
-    const top = Math.ceil(paneBar.getBoundingClientRect().bottom) + 10;
-    const width = Math.floor(rect.width);
-    const maxWidth = {
-      compact: Math.min(width * 0.36, width - 480),
-      balanced: Math.min(width * 0.49, width - 480),
-      large: width - 480,
-      custom: width
-    }[state2.playerSize];
-    bounds = {
-      left: rect.left,
-      top,
-      width,
-      height: Math.max(196, height - top - 10),
-      preferred: Math.min(preferred * ratio, maxWidth),
-      toolbar: bar.offsetHeight,
-      controls: bar.offsetHeight + barSpace
-    };
-    position(state2.floatingWindow ?? {});
-    player2.classList.toggle("short-player", current.h - bounds.controls < 156);
-  }
-  function adjust(from, dx, dy2, resize) {
-    const { width, height } = bounds;
-    const change = Math.abs(dx) > Math.abs(dy2 * ratio) ? dx : dy2 * ratio;
-    const w = resize ? clamp(from.w + change, 380, width) : from.w;
-    const h = Math.round(w / ratio) + bounds.controls;
-    const point = {
-      width: w / width,
-      x: (from.x + (resize ? 0 : dx)) / Math.max(1, width - w),
-      y: (from.y + (resize ? 0 : dy2)) / Math.max(1, height - h)
-    };
-    position(point);
-    state2.floatingWindow = {
-      width: current.w / width,
-      x: current.x / Math.max(1, width - current.w),
-      y: current.y / Math.max(1, height - current.h)
-    };
-  }
-  for (const grip of [frame.querySelector(".windowMove"), handle]) {
-    const resize = grip === handle;
-    let drag;
-    grip.onpointerdown = (event) => {
-      if (!event.isPrimary || event.button !== 0) return;
-      grip.setPointerCapture(event.pointerId);
-      drag = { from: current, x: event.clientX, y: event.clientY, id: event.pointerId };
-    };
-    grip.onpointermove = (event) => {
-      if (event.pointerId !== drag?.id) return;
-      adjust(drag.from, event.clientX - drag.x, event.clientY - drag.y, resize);
-    };
-    grip.onlostpointercapture = () => {
-      drag = null;
-      save3();
-    };
-    grip.onkeydown = (event) => {
-      const step = event.shiftKey ? 48 : 12;
-      const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
-      if (!delta) return;
-      event.preventDefault();
-      adjust(current, ...delta, resize);
-      save3();
-    };
-  }
-  return { place };
-}
-
 // js/workspace.js
-function workspace(state2, deck2, save3) {
+function workspace(state2, deck2, save3, windows2) {
   const player2 = $("#player");
   const workspace2 = $("#workspace");
   const stage = $("#stage");
@@ -30777,8 +31456,7 @@ function workspace(state2, deck2, save3) {
   const desk = $("#desk");
   const paneBar = $(".paneBar");
   const header = $("#bar");
-  const desktop4 = matchMedia("(min-width: 960px) and (min-height: 480px) and (hover: hover) and (pointer: fine)");
-  const floatingPlayer = playerWindow(player2, stage, paneBar, state2, save3, togglePin);
+  const desktop4 = matchMedia("(hover: hover) and (pointer: fine)");
   let confirmPop;
   const blank = $("#blank");
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
@@ -30786,17 +31464,16 @@ function workspace(state2, deck2, save3) {
   let revealTimeline = false;
   function resize() {
     const focused = player2.classList.contains("focus") || document.fullscreenElement === stage;
-    const floating = !focused && desktop4.matches && state2.desktopPlacement === "floating";
-    const pinned = desktop4.matches ? state2.desktopPlacement !== "scroll" : state2.pinned !== false;
-    player2.classList.toggle("floating", floating);
+    const detached = windows2.detached();
+    const pinned = detached || (desktop4.matches ? state2.desktopPlacement !== "scroll" : state2.pinned !== false);
     player2.classList.toggle("pinned", pinned);
     if (focused || !desktop4.matches) cancelConfirmation();
-    updatePin(floating, pinned);
+    updatePin(detached, pinned);
     const viewport = window.visualViewport;
     const height = viewport && viewport.scale === 1 && viewport.height > 265 ? Math.floor(Math.min(innerHeight, viewport.height)) : innerHeight;
     const available2 = height - header.offsetHeight - parseFloat(getComputedStyle(player2.parentElement).paddingTop);
     const budget = available2 - $("#sharedTools").offsetHeight - paneBar.offsetHeight;
-    const bars = !!state2.bars && (focused || !pinned || budget >= (floating ? 400 : 338));
+    const bars = !!state2.bars && (focused || !pinned || budget >= (detached ? 400 : 338));
     if (stage.classList.contains("bars") !== bars) deck2.mode(bars);
     if (focused) return;
     player2.style.setProperty("--room", available2 + "px");
@@ -30815,14 +31492,13 @@ function workspace(state2, deck2, save3) {
     if (state2.playerSize === "compact") picture = Math.min(Math.round(fullWidth * 0.74), picture);
     const reserve = clamp(Math.floor(budget * 0.42), 96, 184);
     const strip = timeline2.offsetHeight;
-    const inList = pinned && !timeline2.hidden && budget - strip < (floating ? 280 + barSpace : minimum + reserve);
+    const inList = pinned && !timeline2.hidden && budget - strip < (detached ? 280 + barSpace : minimum + reserve);
     if (inList && timeline2.parentNode !== workspace2) workspace2.prepend(timeline2);
     else if (!inList && timeline2.parentNode !== desk) desk.append(timeline2);
     if (inList && revealTimeline) workspace2.scrollTop = 0;
     revealTimeline = false;
-    if (floating) {
-      player2.classList.remove("short-list");
-      floatingPlayer.place(height, picture, barSpace);
+    if (detached) {
+      player2.classList.remove("short-player", "short-list");
       return;
     }
     const limit = budget - (inList ? 0 : strip) - reserve;
@@ -30831,13 +31507,13 @@ function workspace(state2, deck2, save3) {
     player2.classList.toggle("short-player", pinned && stageHeight < 156);
     player2.classList.toggle("short-list", pinned && budget - stageHeight - (inList ? 0 : strip) < 200);
   }
-  function updatePin(floating, pinned) {
-    const action = floating ? "snap" : confirmPop ? "pop" : pinned ? "unpin" : "pin";
+  function updatePin(detached, pinned) {
+    const action = detached ? "snap" : confirmPop ? "pop" : pinned ? "unpin" : "pin";
     if (pin.dataset.action === action) return;
     pin.dataset.action = action;
-    pin.innerHTML = icon(floating ? "arrow-down" : confirmPop ? "arrow-up" : "pin");
-    pin.classList.toggle("on", !floating && pinned);
-    pin.setAttribute("aria-pressed", String(!floating && pinned));
+    pin.innerHTML = icon(detached ? "arrow-down" : confirmPop ? "arrow-up" : "pin");
+    pin.classList.toggle("on", !detached && pinned);
+    pin.setAttribute("aria-pressed", String(!detached && pinned));
     pin.title = {
       snap: "Snap player above tabs",
       pop: "Tap again to pop out the player",
@@ -30916,7 +31592,7 @@ function workspace(state2, deck2, save3) {
       <div class="item"><label for="mode">Player controls</label><select id="mode"><option value="overlay">Video overlay</option><option value="bars">Menu bars</option></select></div>
       <div class="item"><label for="placement">Player position</label>
         <select id="placement">
-          <option value="floating">Floating</option>
+          ${playerInstance ? "" : '<option value="window">Separate window</option>'}
           <option value="scroll">Scroll with list</option>
           <option value="pinned">Pinned above tabs</option>
         </select>
@@ -30934,7 +31610,7 @@ function workspace(state2, deck2, save3) {
     $("#placement").value = state2.desktopPlacement;
     $("#pinned").parentElement.hidden = desktop4.matches;
     $("#pinned").checked = state2.pinned;
-    $("#layoutHint").textContent = desktop4.matches ? "Drag the player by its top bar. Drag the lower right corner to resize it." : "On short screens the timeline can scroll with the list. Controls may overlay the video to keep the tabs visible.";
+    $("#layoutHint").textContent = desktop4.matches ? "Pop out opens a resizable player window. New player opens another with its own queue." : "On short screens the timeline can scroll with the list. Controls may overlay the video to keep the tabs visible.";
   }
   function bind() {
     const field = $("#sizing");
@@ -30954,8 +31630,8 @@ function workspace(state2, deck2, save3) {
       if (state2.filmOpen) deck2.commands.film();
       Object.assign(state2, { playerSize: "balanced", playerPercent: 43, bars: false, pinned: true, ambient: true });
       cancelConfirmation();
-      state2.desktopPlacement = "floating";
-      state2.floatingWindow = null;
+      state2.desktopPlacement = playerInstance ? "pinned" : "window";
+      if (!playerInstance && desktop4.matches && !windows2.detached()) windows2.detach();
       offsets.clear();
       workspace2.scrollTop = 0;
       window.scrollTo(0, 0);
@@ -30967,14 +31643,12 @@ function workspace(state2, deck2, save3) {
     };
     field.onchange = () => {
       state2.playerSize = field.value;
-      state2.floatingWindow = null;
       sync();
       resize();
       save3();
     };
     height.oninput = () => {
       state2.playerPercent = clamp(+height.value, 20, 85);
-      state2.floatingWindow = null;
       sync();
       resize();
       save3();
@@ -30987,7 +31661,14 @@ function workspace(state2, deck2, save3) {
     $("#tapSettings").onclick = () => tapSettings();
     $("#placement").onchange = (event) => {
       cancelConfirmation();
-      state2.desktopPlacement = event.target.value;
+      const placement = event.target.value;
+      if (placement === "window") {
+        if (!windows2.detached() && !windows2.detach()) {
+          sync();
+          return;
+        }
+      } else if (windows2.detached()) windows2.dock(placement);
+      state2.desktopPlacement = placement;
       window.scrollTo(0, 0);
       resize();
       save3();
@@ -31016,17 +31697,17 @@ function workspace(state2, deck2, save3) {
     confirmPop = null;
   }
   function togglePin() {
-    if (!desktop4.matches) {
+    if (windows2.detached()) {
+      windows2.dock();
+    } else if (!desktop4.matches) {
       state2.pinned = !state2.pinned;
       if (state2.pinned) window.scrollTo(0, 0);
       toast(state2.pinned ? "Player pinned" : "Player scrolls with the list");
     } else if (confirmPop) {
       cancelConfirmation();
-      state2.desktopPlacement = "floating";
-      toast("Player popped out");
-    } else if (state2.desktopPlacement === "floating") {
-      state2.desktopPlacement = "scroll";
-      toast("Player snapped above tabs");
+      if (windows2.detach()) state2.desktopPlacement = "window";
+    } else if (playerInstance) {
+      state2.desktopPlacement = state2.desktopPlacement === "scroll" ? "pinned" : "scroll";
     } else if (state2.desktopPlacement === "scroll") {
       state2.desktopPlacement = "pinned";
       toast("Player pinned");
@@ -31050,13 +31731,15 @@ function workspace(state2, deck2, save3) {
   function init() {
     if (!Object.hasOwn(sizes2, state2.playerSize) && state2.playerSize !== "custom") state2.playerSize = "balanced";
     if (typeof state2.pinned !== "boolean") state2.pinned = true;
-    if (!["floating", "pinned", "scroll"].includes(state2.desktopPlacement)) state2.desktopPlacement = "floating";
+    if (!["window", "pinned", "scroll"].includes(state2.desktopPlacement)) state2.desktopPlacement = "window";
+    if (playerInstance) state2.desktopPlacement = "pinned";
+    delete state2.floatingWindow;
     if (!Number.isFinite(state2.playerPercent)) state2.playerPercent = 43;
     state2.playerPercent = clamp(state2.playerPercent, 20, 85);
     paint();
     if (state2.filmOpen) deck2.commands.film();
   }
-  return { init, select, togglePin, settings: settings2, components, bind, surface };
+  return { init, select, togglePin, settings: settings2, components, bind, surface, resize };
 }
 
 // js/previews.js
@@ -32823,6 +33506,8 @@ function indexer(update2) {
 }
 
 // js/app.js
+var host = takePlayer();
+var hasHost = () => host?.alive && !host.owner.closed;
 var desktop3 = location.protocol === "queuevid:";
 var temporary = new URLSearchParams(location.search).has("temporary");
 btn("downloads").hidden = desktop3 || isLocal();
@@ -32903,7 +33588,18 @@ var index = indexer((item, mode) => {
   if (mode === "thumbs") list.updateItem(item);
   if (browsing()) browser.update(item);
 });
-var deck = player({
+var localDeck = player({
+  playerInstance,
+  canPop,
+  newPlayer: () => windows.create(),
+  popOut: () => windows.detach(),
+  layout: showTabs,
+  startPlayer: () => windows.automatic(true),
+  hasHost,
+  linked: () => hasHost() && host.main,
+  parentLists: () => host.lists(),
+  dockPlayer: () => host.snap(),
+  independent: !!host && !host.main,
   save: save2,
   screen,
   sources: sources2,
@@ -32934,9 +33630,25 @@ var deck = player({
   repeatLabel: () => list.repeatLabel(),
   repeat: () => list.repeat(btn("more"))
 });
-var layout = workspace(state, deck, save2);
+var windows = playerWindows(localDeck, state, {
+  catalog: host?.catalog,
+  renderCollections: () => {
+    if (ready && browsing()) browser.render();
+  },
+  items: () => items,
+  resize: () => layout.resize(),
+  save: save2,
+  changed: changed2,
+  restore(item, time, play) {
+    if (item) run(() => load2(item, time, play));
+    else stop();
+  }
+});
+var deck = windows.deck;
+var layout = workspace(state, localDeck, save2, windows);
 var browsing = () => page === "library" || page === "review";
 var list = queue(state, {
+  importEntries,
   resumeCount: session.count,
   resumeSession,
   endSession,
@@ -32950,7 +33662,7 @@ var list = queue(state, {
   current: active,
   load: load2,
   stop,
-  playing: deck.playing,
+  playing: () => deck.playing(),
   menu,
   reviewNext,
   save: save2,
@@ -32960,7 +33672,7 @@ var list = queue(state, {
     deck.play();
   }
 });
-backgroundPlayback(deck, list, { stop, enabled: () => state.background });
+backgroundPlayback(localDeck, list, { stop, enabled: () => state.background });
 function backgroundSetting(enabled) {
   state.background = enabled;
   document.documentElement.dataset.backgroundPlayback = String(enabled);
@@ -32994,17 +33706,34 @@ var browser = library({
 });
 var ready = false;
 function commit() {
-  if (!ready || unavailable) return;
+  if (!ready) return;
   clearTimeout(saving);
+  if (playerInstance) {
+    if (hasHost()) host.notify();
+    else if (host?.catalog.alive) host.catalog.save();
+    else if (host && !unavailable && !temporary) {
+      return saveCollections(items, state, host.catalog.key).catch(() => false).then((saved2) => {
+        if (!saved2 && !unavailable) {
+          unavailable = true;
+          toast("This window no longer owns the library. Further changes stay in this window.");
+        }
+      });
+    }
+    return;
+  }
+  if (unavailable) return;
   state.rate = deck.getSpeed();
   state.level = deck.video.volume;
   state.stopped = !active();
   const saved = session.snapshot(items);
   if (saved.items.length !== items.length) {
     const keep2 = /* @__PURE__ */ new Set([...state.queue, ...saved.items.map((item) => item.id)]);
-    items = items.filter((item) => keep2.has(item.id) || item === active());
+    windows.keepIDs(keep2);
+    let next = 0;
+    for (const item of items) if (keep2.has(item.id) || item === active()) items[next++] = item;
+    items.length = next;
   }
-  return save(saved.items, saved.session).catch(() => {
+  return save(saved.items, saved.session, windows.catalog.key).catch(() => {
     unavailable = true;
     toast("Session storage is unavailable. Changes will last for this tab.");
   });
@@ -33014,13 +33743,23 @@ function save2() {
   saving = setTimeout(commit, 160);
 }
 function changed2() {
+  if (ready && hasHost()) host.refresh();
+  if (ready) windows.status();
+  if (playerInstance) document.title = active() ? active().title + " \xB7 Queuevid" : "Queuevid player";
   list.render();
   if (browsing()) browser.current();
   save2();
 }
+function showTabs() {
+  if (windows.bring()) return;
+  const wasFocused = $("#player").classList.contains("focus");
+  if (wasFocused && active()) windows.automatic(false, true);
+  localDeck.focus(!wasFocused);
+}
 function view2(name) {
   if (name === "player") {
-    deck.focus(false);
+    if (windows.bring()) return;
+    deck.focus(true);
     window.scrollTo(0, 0);
     return;
   }
@@ -33061,6 +33800,7 @@ function revealCurrent() {
 }
 async function load2(item, start = 0, autoplay = true) {
   const seq = ++request;
+  if (autoplay && ready) windows.automatic();
   if (state.queue.length) session.forget();
   if (deck.active() !== item) deck.pause();
   if (item.demo != null && !item.file && location.protocol !== "file:") {
@@ -33096,12 +33836,28 @@ function stop() {
 function fileIdentity(file, folder3) {
   return JSON.stringify([file.name, file.size, file.lastModified, folder3]);
 }
-function fromFile(entry) {
-  const { file, handle } = entry;
+function ownEntry(entry) {
+  const owner = host?.catalog.owner;
+  if (!owner || !host.catalog.alive || owner.closed) return entry;
+  let handle, file = entry.file;
+  try {
+    if (entry.handle) handle = owner.structuredClone(entry.handle);
+  } catch {
+  }
+  if (!file.queuevidURL && !file.queuevidPath) {
+    try {
+      file = owner.structuredClone(file);
+    } catch {
+    }
+  }
+  return { handle, file, folder: entry.folder };
+}
+function fromFile(entry, lookup) {
+  const { file, handle } = ownEntry(entry);
   const sourcePath = file.queuevidPath || "";
   const folder3 = entry.folder || sourcePath.replace(/[/\\][^/\\]+$/, "") || "";
   const id2 = fileIdentity(file, folder3);
-  const known = items.find((x) => x.id === id2);
+  const known = lookup.get(id2);
   if (known) {
     known.file = file;
     if (handle) known.handle = handle;
@@ -33132,6 +33888,7 @@ function fromFile(entry) {
     linkedPath: !!file.queuevidURL
   };
   items.push(item);
+  lookup.set(id2, item);
   return item;
 }
 function importFolder(result, target = "library") {
@@ -33183,13 +33940,16 @@ function importFolder(result, target = "library") {
   if (result.skipped) toast(matched.length + " files \xB7 " + result.skipped + " inaccessible entries");
   changed2();
 }
+function importEntries(entries) {
+  const lookup = new Map(items.map((item) => [item.id, item]));
+  const added = entries.filter((entry) => isMedia(entry.file)).map((entry) => fromFile(entry, lookup));
+  if (!added.length && entries.length) toast("No supported media files in this selection.");
+  for (const item of added) index.schedule(item);
+  return added;
+}
 function ingest(entries, mode = "open") {
-  const valid = entries.filter((entry) => isMedia(entry.file));
-  if (!valid.length) {
-    if (entries.length) toast("No supported media files in this selection.");
-    return;
-  }
-  const added = valid.map(fromFile);
+  const added = importEntries(entries);
+  if (!added.length) return;
   if (mode === "open") {
     list.setQueue(added.map((x) => x.id));
     if (!$("#player").classList.contains("pinned")) window.scrollTo(0, 0);
@@ -33206,7 +33966,6 @@ function ingest(entries, mode = "open") {
       );
     else list.add(added, mode);
   }
-  added.forEach((item) => index.schedule(item));
   if (browsing()) browser.render();
   save2();
 }
@@ -33224,8 +33983,9 @@ async function connect(item) {
       ({ file }) => file.name === item.name && file.size === item.size && file.lastModified === item.modified
     );
     if (!match) return toast("Choose the matching file or open it as new media.");
-    item.file = match.file;
-    item.handle = match.handle;
+    const owned = ownEntry(match);
+    item.file = owned.file;
+    item.handle = owned.handle;
   }
   item.thumbsDone = item.detailDone = false;
   list.open(item, item.position || 0);
@@ -33319,6 +34079,7 @@ function note(item, existing = null) {
     else item.notes.push({ time, text });
     item.inReview = true;
     item.notes.sort((a, b2) => a.time - b2.time);
+    windows.collectionsChanged();
     deck.refresh();
     if (browsing()) browser.render();
     save2();
@@ -33337,6 +34098,7 @@ function saveRange() {
     (name) => {
       item.inReview = true;
       item.ranges.push({ start, end, name });
+      windows.collectionsChanged();
       save2();
       if (page === "review") browser.render();
       toast("Saved to Review");
@@ -33382,6 +34144,7 @@ var collectionName = (dest = page) => dest === "review" ? "Review" : "Library";
 function share(targets, dest) {
   if (!targets.length) return;
   for (const item of targets) item[dest === "review" ? "inReview" : "inLibrary"] = true;
+  windows.collectionsChanged();
   if (browsing()) browser.render();
   save2();
   toast(targets.length + " added to " + collectionName(dest));
@@ -33429,6 +34192,8 @@ function remove(targets) {
     box.close();
     for (const item of targets) item[library2 ? "inLibrary" : "inReview"] = false;
     for (const check of box.querySelectorAll("input:checked")) choices[+check.value][1]();
+    list.playlistsChanged();
+    windows.collectionsChanged();
     if (!active() && !state.queue.length) deck.stop();
     changed2();
     browser.render();
@@ -33450,6 +34215,7 @@ async function offline2(item) {
   if (!item.offline) toast("Saving a copy on this device\u2026");
   await keep(item, !item.offline);
   if (item.offline && !item.inReview && !state.playlists.some((list2) => list2.ids.includes(item.id))) item.inLibrary = true;
+  windows.collectionsChanged();
   commit();
   if (browsing()) browser.render();
   toast(item.offline ? "Available offline" : "Offline copy removed");
@@ -33458,12 +34224,14 @@ function menu(e, item, extra = []) {
   const changeStatus = (status2) => {
     item.status = status2;
     if (status2 === "Flagged") item.inReview = true;
+    windows.collectionsChanged();
     changed2();
     if (browsing()) browser.render();
   };
   popup(e, [
     item.position > 0 && ["play", "Resume at " + fmt(item.position), () => list.open(item, item.position)],
     ["list-restart", "Play from start", () => list.open(item)],
+    canPop() && ["picture-in-picture-2", "Play in new window", () => windows.create(item)],
     ["list-start", "Play next", () => list.add([item], "next")],
     ["list-end", "Add to end of queue", () => list.add([item], "last")],
     ["list-plus", "Add to playlist", () => list.add([item], "playlist")],
@@ -33600,6 +34368,11 @@ function settings() {
   );
   bindPreviews(box);
   screen.bind(save2);
+  if (playerInstance) {
+    const label = $("#rememberSession").closest("label");
+    label.hidden = true;
+    label.nextElementSibling.textContent = host?.main ? "Use the original window to change the saved session." : "This player has its own temporary queue. Save a playlist to keep it in the original window.";
+  }
   if ($("#finishSession")) $("#finishSession").onclick = endSession;
   $("#rememberSession").onchange = (e) => {
     state.rememberSession = e.target.checked;
@@ -33662,7 +34435,22 @@ function posterStep(direction) {
 }
 var commands = {
   ...list.commands,
-  ...deck.commands,
+  ...Object.fromEntries(Object.keys(localDeck.commands).map((name) => [name, (...args) => deck.commands[name](...args)])),
+  play() {
+    if (!deck.playing() && active() && windows.automatic(true)) return;
+    deck.commands.play();
+  },
+  layout: showTabs,
+  showTabs,
+  newPlayer: () => windows.create(),
+  detach: () => {
+    if (windows.detach()) {
+      state.desktopPlacement = "window";
+      save2();
+    }
+  },
+  snap: () => windows.dock(),
+  raisePlayer: () => windows.bring(),
   player: () => view2("player"),
   library: () => view2("library"),
   review: () => view2("review"),
@@ -33730,7 +34518,7 @@ document.addEventListener("keydown", (e) => {
     arrowright: () => deck.skip(e.shiftKey ? 30 : 5),
     arrowup: () => deck.volume(deck.video.volume + 0.05),
     arrowdown: () => deck.volume(deck.video.volume - 0.05),
-    escape: () => deck.focus(false)
+    escape: () => localDeck.focus(false)
   };
   const action = keys[e.key.toLowerCase()];
   if (action) {
@@ -33742,19 +34530,37 @@ window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   deferredInstall = event;
 });
-window.addEventListener("dragover", (e) => {
-  if (!Array.from(e.dataTransfer.types).includes("Files")) return;
-  e.preventDefault();
-  $("#drop").hidden = false;
+configureDrops({
+  destination(page2, index2) {
+    const playlist = page2 !== "lists" ? null : index2 == null ? list.selectedPlaylist() : state.playlists[index2];
+    const label = playlist ? playlist.name : { queue: "Queue", library: "Library", review: "Review", lists: "Playlists" }[page2];
+    return { page: page2, playlist, label };
+  },
+  prepare() {
+    if (ready) return true;
+    toast("Queuevid is starting. Drop the files again in a moment.");
+    return false;
+  },
+  receive(entries, dest) {
+    if (dest.page === "lists")
+      return list.appendToPlaylist(dest.playlist, () => importEntries(entries));
+    if (dest.page === "library" || dest.page === "review") return ingest(entries, dest.page);
+    const added = importEntries(entries);
+    if (!added.length) return;
+    if (!state.queue.length) list.setQueue(added.map((item) => item.id));
+    else list.add(added, "last");
+    if (!$("#player").classList.contains("focus") && page !== "queue") view2("queue");
+    if (!active() && state.queue.length && state.index < 0) deck.stop();
+    changed2();
+  }
 });
-window.addEventListener("dragleave", (e) => {
-  if (!e.relatedTarget) $("#drop").hidden = true;
+window.addEventListener("focus", () => {
+  if (!ready) return;
+  list.render();
+  if (browsing()) browser.render();
 });
-window.addEventListener("drop", (e) => {
-  $("#drop").hidden = true;
-  if (!e.dataTransfer.files.length) return;
-  e.preventDefault();
-  ingest(Array.from(e.dataTransfer.files, (file) => ({ file })));
+window.addEventListener("pagehide", (event) => {
+  if (!event.persisted && hasHost()) host.leave();
 });
 window.addEventListener("pagehide", commit);
 document.addEventListener("visibilitychange", () => {
@@ -33764,28 +34570,52 @@ setInterval(() => {
   if (deck.playing()) commit();
 }, 5e3);
 async function boot() {
-  let stored = temporary ? null : await within(load().catch(() => null), 2800, null);
-  if (!stored || !Array.isArray(stored.items) || !stored.session || stored.items.some((item) => !item || typeof item.name !== "string" || !Array.isArray(item.notes) || !Array.isArray(item.ranges))) {
-    unavailable = true;
-    stored = { items: [], session: {} };
-    toast("Temporary library \xB7 Reload to retry opening your saved library.");
-  }
-  const first = !Array.isArray(stored.session.queue);
-  items = first ? sampleItems() : stored.items;
-  for (const item of items) if (item.demo != null) setupSample(item);
-  if (first) {
-    state.queue = items.map((item) => item.id);
-    state.index = 0;
+  if (host) {
+    items = host.items;
+    const shared = host.main ? ["queue", "index", "repeat", "playlists", "pathFolders", "restore", "rememberSession", "software", "background"] : ["playlists", "pathFolders"];
+    Object.assign(state, host.state, {
+      tab: "queue",
+      queue: host.target ? [host.target.id] : [],
+      index: host.target ? 0 : -1,
+      repeat: 0,
+      rememberSession: false
+    });
+    for (const key2 of shared) Object.defineProperty(state, key2, {
+      get: () => host.state[key2],
+      set: (value) => {
+        host.state[key2] = value;
+      },
+      enumerable: true,
+      configurable: true
+    });
+  } else if (playerInstance) {
+    state.rememberSession = false;
+    toast("This player has its own temporary queue.");
   } else {
-    session.restore(items, stored.session);
-    if (stored.session.previewFade == null && Number.isFinite(stored.session.previewSeconds)) {
-      state.previewSeconds = Math.min(10, Math.max(0.5, stored.session.previewSeconds * 2));
+    let stored = temporary ? null : await within(load().catch(() => null), 2800, null);
+    if (!stored || !Array.isArray(stored.items) || !stored.session || stored.items.some((item) => !item || typeof item.name !== "string" || !Array.isArray(item.notes) || !Array.isArray(item.ranges))) {
+      unavailable = true;
+      stored = { items: [], session: {} };
+      toast("Temporary library \xB7 Reload to retry opening your saved library.");
     }
+    const first = !Array.isArray(stored.session.queue);
+    items = first ? sampleItems() : stored.items;
+    for (const item of items) if (item.demo != null) setupSample(item);
+    if (first) {
+      state.queue = items.map((item) => item.id);
+      state.index = 0;
+    } else {
+      session.restore(items, stored.session);
+      if (stored.session.previewFade == null && Number.isFinite(stored.session.previewSeconds)) {
+        state.previewSeconds = Math.min(10, Math.max(0.5, stored.session.previewSeconds * 2));
+      }
+    }
+    if (!Object.hasOwn(stored.session, "savedSession")) state.tab = "queue";
   }
   backgroundSetting(state.background);
   state.filmOpen = false;
-  if (!Object.hasOwn(stored.session, "savedSession")) state.tab = "queue";
   layout.init();
+  windows.paint();
   configureTabs({ state, save: save2, deck });
   applyPreviewSettings();
   list.render();
@@ -33795,9 +34625,21 @@ async function boot() {
   ready = true;
   document.documentElement.dataset.ready = "true";
   $("#startup").hidden = true;
-  const current = items.find((item) => item.id === state.queue[state.index]);
-  if (current && !state.stopped) await load2(current, state.restore ? current.position : 0, false);
-  else stop();
+  const handover = host?.connect(localDeck, state);
+  if (handover) {
+    deck.volume(handover.level);
+    deck.video.muted = handover.muted;
+    deck.setSpeed(handover.speed);
+    if (handover.item) await load2(handover.item, handover.time, handover.play);
+    else stop();
+  } else if (host?.target) {
+    await load2(host.target, 0, true);
+  } else {
+    const current = items.find((item) => item.id === state.queue[state.index]);
+    if (current && !state.stopped) await load2(current, state.restore ? current.position : 0, false);
+    else stop();
+  }
+  if (host) return;
   const visibleIDs = new Set(state.queue);
   for (const list2 of state.playlists) for (const id2 of list2.ids) visibleIDs.add(id2);
   const visible = items.filter((item) => item.inReview || item.inLibrary || visibleIDs.has(item.id));

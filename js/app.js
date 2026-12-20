@@ -1,3 +1,5 @@
+import { playerWindows, takePlayer, canPop, playerInstance } from './player-window.js'
+import { configureDrops } from './drop.js'
 import { updatePanel,bindUpdates } from './updates.js'
 import {
   $,
@@ -31,6 +33,8 @@ import { workspace } from './workspace.js'
 import { previews } from './previews.js'
 import { indexer, sampleItems, setupSample, sampleFile } from './indexer.js'
 
+const host = takePlayer()
+const hasHost = () => host?.alive && !host.owner.closed
 const desktop = location.protocol === 'queuevid:'
 const temporary = new URLSearchParams(location.search).has('temporary')
 btn('downloads').hidden = desktop || bridge.isLocal()
@@ -107,7 +111,15 @@ const index = indexer((item, mode) => {
   if (mode === 'thumbs') list.updateItem(item)
   if (browsing()) browser.update(item)
 })
-const deck = player({
+const localDeck = player({
+  playerInstance, canPop, newPlayer: () => windows.create(),
+  popOut: () => windows.detach(),
+  layout: showTabs,
+  startPlayer: () => windows.automatic(true),
+  hasHost, linked: () => hasHost() && host.main,
+  parentLists: () => host.lists(),
+  dockPlayer: () => host.snap(),
+  independent: !!host && !host.main,
   save, screen, sources, resumeCount:session.count, resumeSession,
   queued: () => state.queue.length,
   software: () => !!state.software,
@@ -134,9 +146,22 @@ const deck = player({
   repeatLabel: () => list.repeatLabel(),
   repeat: () => list.repeat(btn('more')),
 })
-const layout = workspace(state, deck, save)
+const windows = playerWindows(localDeck,state,{
+  catalog: host?.catalog,
+  renderCollections: () => { if (ready && browsing()) browser.render() },
+  items: () => items,
+  resize: () => layout.resize(),
+  save,changed,
+  restore(item,time,play) {
+    if (item) run(() => load(item,time,play))
+    else stop()
+  },
+})
+const deck = windows.deck
+const layout = workspace(state, localDeck, save, windows)
 const browsing = () => page === 'library' || page === 'review'
 const list = queue(state, {
+  importEntries,
   resumeCount: session.count, resumeSession, endSession, pick: () => pick(),
   openLists: () => view('lists'),
   openQueue: () => { if (page === 'lists') view('queue') },
@@ -145,7 +170,7 @@ const list = queue(state, {
   current: active,
   load,
   stop,
-  playing: deck.playing,
+  playing: () => deck.playing(),
   menu,
   reviewNext,
   save,
@@ -155,7 +180,7 @@ const list = queue(state, {
     deck.play()
   },
 })
-backgroundPlayback(deck,list,{stop,enabled:()=>state.background})
+backgroundPlayback(localDeck,list,{stop,enabled:()=>state.background})
 function backgroundSetting(enabled) {
   state.background = enabled
   document.documentElement.dataset.backgroundPlayback = String(enabled)
@@ -188,8 +213,22 @@ const browser = library({
 })
 let ready = false
 function commit() {
-  if (!ready || unavailable) return
+  if (!ready) return
   clearTimeout(saving)
+  if (playerInstance) {
+    if (hasHost()) host.notify()
+    else if (host?.catalog.alive) host.catalog.save()
+    else if (host && !unavailable && !temporary) {
+      return store.saveCollections(items,state,host.catalog.key).catch(() => false).then(saved => {
+        if (!saved && !unavailable) {
+          unavailable = true
+          toast('This window no longer owns the library. Further changes stay in this window.')
+        }
+      })
+    }
+    return
+  }
+  if (unavailable) return
   state.rate = deck.getSpeed()
   state.level = deck.video.volume
   state.stopped = !active()
@@ -198,9 +237,13 @@ function commit() {
   // in memory even when remembering sessions is disabled.
   if (saved.items.length !== items.length) {
     const keep = new Set([...state.queue, ...saved.items.map(item => item.id)])
-    items = items.filter(item => keep.has(item.id) || item === active())
+    windows.keepIDs(keep)
+    // Keep the shared array identity stable across saves and folder imports.
+    let next = 0
+    for (const item of items) if (keep.has(item.id) || item === active()) items[next++] = item
+    items.length = next
   }
-  return store.save(saved.items, saved.session).catch(() => {
+  return store.save(saved.items, saved.session, windows.catalog.key).catch(() => {
     unavailable = true
     toast('Session storage is unavailable. Changes will last for this tab.')
   })
@@ -210,13 +253,23 @@ function save() {
   saving = setTimeout(commit, 160)
 }
 function changed() {
+  if (ready && hasHost()) host.refresh()
+  if (ready) windows.status()
+  if (playerInstance) document.title = active() ? active().title + ' · Queuevid' : 'Queuevid player'
   list.render()
   if (browsing()) browser.current()
   save()
 }
+function showTabs() {
+  if (windows.bring()) return
+  const wasFocused = $('#player').classList.contains('focus')
+  if (wasFocused && active()) windows.automatic(false,true)
+  localDeck.focus(!wasFocused)
+}
 function view(name) {
   if (name === 'player') {
-    deck.focus(false)
+    if (windows.bring()) return
+    deck.focus(true)
     window.scrollTo(0,0)
     return
   }
@@ -257,6 +310,7 @@ function revealCurrent() {
 }
 async function load(item, start = 0, autoplay = true) {
   const seq = ++request
+  if (autoplay && ready) windows.automatic()
   if (state.queue.length) session.forget()
   if (deck.active() !== item) deck.pause()
   if (item.demo != null && !item.file && location.protocol !== 'file:') {
@@ -291,12 +345,24 @@ function stop() {
 function fileIdentity(file, folder) {
   return JSON.stringify([file.name, file.size, file.lastModified, folder])
 }
-function fromFile(entry) {
-  const { file, handle } = entry
+function ownEntry(entry) {
+  const owner = host?.catalog.owner
+  if (!owner || !host.catalog.alive || owner.closed) return entry
+  // A handle created by a disappearing renderer can no longer be persisted.
+  // Clone it in the catalog's realm before handing it to the shared model.
+  let handle, file = entry.file
+  try { if (entry.handle) handle = owner.structuredClone(entry.handle) } catch {}
+  if (!file.queuevidURL && !file.queuevidPath) {
+    try { file = owner.structuredClone(file) } catch {}
+  }
+  return {handle,file,folder:entry.folder}
+}
+function fromFile(entry, lookup) {
+  const {file,handle} = ownEntry(entry)
   const sourcePath = file.queuevidPath || ''
   const folder = entry.folder || sourcePath.replace(/[/\\][^/\\]+$/, '') || ''
   const id = fileIdentity(file, folder)
-  const known = items.find((x) => x.id === id)
+  const known = lookup.get(id)
   if (known) {
     known.file = file
     if (handle) known.handle = handle
@@ -326,6 +392,7 @@ function fromFile(entry) {
     linkedPath: !!file.queuevidURL,
   }
   items.push(item)
+  lookup.set(id,item)
   return item
 }
 function importFolder(result, target = 'library') {
@@ -362,13 +429,16 @@ function importFolder(result, target = 'library') {
   changed()
 }
 
+function importEntries(entries) {
+  const lookup = new Map(items.map(item => [item.id,item]))
+  const added = entries.filter(entry => store.isMedia(entry.file)).map(entry => fromFile(entry,lookup))
+  if (!added.length && entries.length) toast('No supported media files in this selection.')
+  for (const item of added) index.schedule(item)
+  return added
+}
 function ingest(entries, mode = 'open') {
-  const valid = entries.filter((entry) => store.isMedia(entry.file))
-  if (!valid.length) {
-    if (entries.length) toast('No supported media files in this selection.')
-    return
-  }
-  const added = valid.map(fromFile)
+  const added = importEntries(entries)
+  if (!added.length) return
   if (mode === 'open') {
     list.setQueue(added.map((x) => x.id))
     if (!$('#player').classList.contains('pinned')) window.scrollTo(0,0)
@@ -385,7 +455,6 @@ function ingest(entries, mode = 'open') {
       )
     else list.add(added, mode)
   }
-  added.forEach((item) => index.schedule(item))
   if (browsing()) browser.render()
   save()
 }
@@ -403,8 +472,9 @@ async function connect(item) {
       ({ file }) => file.name === item.name && file.size === item.size && file.lastModified === item.modified,
     )
     if (!match) return toast('Choose the matching file or open it as new media.')
-    item.file = match.file
-    item.handle = match.handle
+    const owned = ownEntry(match)
+    item.file = owned.file
+    item.handle = owned.handle
   }
   item.thumbsDone = item.detailDone = false
   list.open(item, item.position || 0)
@@ -519,6 +589,7 @@ function note(item, existing = null) {
     else item.notes.push({ time, text })
     item.inReview = true
     item.notes.sort((a, b) => a.time - b.time)
+    windows.collectionsChanged()
     deck.refresh()
     if (browsing()) browser.render()
     save()
@@ -537,6 +608,7 @@ function saveRange() {
     (name) => {
       item.inReview = true
       item.ranges.push({ start, end, name })
+      windows.collectionsChanged()
       save()
       if (page === 'review') browser.render()
       toast('Saved to Review')
@@ -582,6 +654,7 @@ const collectionName = (dest = page) => dest === 'review' ? 'Review' : 'Library'
 function share(targets, dest) {
   if (!targets.length) return
   for (const item of targets) item[dest === 'review' ? 'inReview' : 'inLibrary'] = true
+  windows.collectionsChanged()
   if (browsing()) browser.render()
   save()
   toast(targets.length + ' added to ' + collectionName(dest))
@@ -628,6 +701,8 @@ function remove(targets) {
     box.close()
     for (const item of targets) item[library ? 'inLibrary' : 'inReview'] = false
     for (const check of box.querySelectorAll('input:checked')) choices[+check.value][1]()
+    list.playlistsChanged()
+    windows.collectionsChanged()
     if (!active() && !state.queue.length) deck.stop()
     changed()
     browser.render()
@@ -649,6 +724,7 @@ async function offline(item) {
   if (!item.offline) toast('Saving a copy on this device…')
   await store.keep(item, !item.offline)
   if (item.offline && !item.inReview && !state.playlists.some(list => list.ids.includes(item.id))) item.inLibrary = true
+  windows.collectionsChanged()
   commit()
   if (browsing()) browser.render()
   toast(item.offline ? 'Available offline' : 'Offline copy removed')
@@ -657,12 +733,14 @@ function menu(e, item, extra = []) {
   const changeStatus = (status) => {
     item.status = status
     if (status === 'Flagged') item.inReview = true
+    windows.collectionsChanged()
     changed()
     if (browsing()) browser.render()
   }
   popup(e, [
     item.position > 0 && ['play', 'Resume at ' + fmt(item.position), () => list.open(item, item.position)],
     ['list-restart', 'Play from start', () => list.open(item)],
+    canPop() && ['picture-in-picture-2','Play in new window',() => windows.create(item)],
     ['list-start', 'Play next', () => list.add([item], 'next')],
     ['list-end', 'Add to end of queue', () => list.add([item], 'last')],
     ['list-plus', 'Add to playlist', () => list.add([item], 'playlist')],
@@ -826,6 +904,13 @@ function settings() {
   )
   bindPreviews(box)
   screen.bind(save)
+  if (playerInstance) {
+    const label = $('#rememberSession').closest('label')
+    label.hidden = true
+    label.nextElementSibling.textContent = host?.main
+      ? 'Use the original window to change the saved session.'
+      : 'This player has its own temporary queue. Save a playlist to keep it in the original window.'
+  }
   if ($('#finishSession')) $('#finishSession').onclick = endSession
   $('#rememberSession').onchange = e => {
     state.rememberSession = e.target.checked
@@ -885,7 +970,17 @@ function posterStep(direction) {
 }
 const commands = {
   ...list.commands,
-  ...deck.commands,
+  ...Object.fromEntries(Object.keys(localDeck.commands).map(name => [name, (...args) => deck.commands[name](...args)])),
+  play() {
+    if (!deck.playing() && active() && windows.automatic(true)) return
+    deck.commands.play()
+  },
+  layout:showTabs,
+  showTabs,
+  newPlayer: () => windows.create(),
+  detach: () => { if (windows.detach()) { state.desktopPlacement = 'window'; save() } },
+  snap: () => windows.dock(),
+  raisePlayer: () => windows.bring(),
   player: () => view('player'),
   library: () => view('library'),
   review: () => view('review'),
@@ -961,7 +1056,7 @@ document.addEventListener('keydown', (e) => {
     arrowright: () => deck.skip(e.shiftKey ? 30 : 5),
     arrowup: () => deck.volume(deck.video.volume + 0.05),
     arrowdown: () => deck.volume(deck.video.volume - 0.05),
-    escape: () => deck.focus(false),
+    escape: () => localDeck.focus(false),
   }
   const action = keys[e.key.toLowerCase()]
   if (action) {
@@ -973,19 +1068,37 @@ window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault()
   deferredInstall = event
 })
-window.addEventListener('dragover', (e) => {
-  if (!Array.from(e.dataTransfer.types).includes('Files')) return
-  e.preventDefault()
-  $('#drop').hidden = false
+configureDrops({
+  destination(page, index) {
+    const playlist = page !== 'lists' ? null : index == null ? list.selectedPlaylist() : state.playlists[index]
+    const label = playlist ? playlist.name : {queue:'Queue',library:'Library',review:'Review',lists:'Playlists'}[page]
+    return {page,playlist,label}
+  },
+  prepare() {
+    if (ready) return true
+    toast('Queuevid is starting. Drop the files again in a moment.')
+    return false
+  },
+  receive(entries, dest) {
+    if (dest.page === 'lists')
+      return list.appendToPlaylist(dest.playlist, () => importEntries(entries))
+    if (dest.page === 'library' || dest.page === 'review') return ingest(entries,dest.page)
+    const added = importEntries(entries)
+    if (!added.length) return
+    if (!state.queue.length) list.setQueue(added.map(item => item.id))
+    else list.add(added,'last')
+    if (!$('#player').classList.contains('focus') && page !== 'queue') view('queue')
+    if (!active() && state.queue.length && state.index < 0) deck.stop()
+    changed()
+  }
 })
-window.addEventListener('dragleave', (e) => {
-  if (!e.relatedTarget) $('#drop').hidden = true
+window.addEventListener('focus', () => {
+  if (!ready) return
+  list.render()
+  if (browsing()) browser.render()
 })
-window.addEventListener('drop', (e) => {
-  $('#drop').hidden = true
-  if (!e.dataTransfer.files.length) return
-  e.preventDefault()
-  ingest(Array.from(e.dataTransfer.files, (file) => ({ file })))
+window.addEventListener('pagehide', event => {
+  if (!event.persisted && hasHost()) host.leave()
 })
 window.addEventListener('pagehide', commit)
 document.addEventListener('visibilitychange', () => {
@@ -996,31 +1109,49 @@ setInterval(() => {
 }, 5000)
 
 async function boot() {
-  let stored = temporary ? null : await within(store.load().catch(() => null), 2800, null)
-  if (!stored || !Array.isArray(stored.items) || !stored.session ||
-      stored.items.some(item => !item || typeof item.name !== 'string' ||
-        !Array.isArray(item.notes) || !Array.isArray(item.ranges))) {
-    unavailable = true
-    stored = {items: [], session: {}}
-    toast('Temporary library · Reload to retry opening your saved library.')
-  }
-  const first = !Array.isArray(stored.session.queue)
-  items = first ? sampleItems() : stored.items
-  for (const item of items) if (item.demo != null) setupSample(item)
-  if (first) {
-    state.queue = items.map((item) => item.id)
-    state.index = 0
+  if (host) {
+    items = host.items
+    const shared = host.main
+      ? ['queue','index','repeat','playlists','pathFolders','restore','rememberSession','software','background']
+      : ['playlists','pathFolders']
+    // Views, window geometry and transient controls are local to each window.
+    // The library and saved playlists always have one persistence owner.
+    Object.assign(state,host.state,{tab:'queue',queue:host.target ? [host.target.id] : [],
+      index:host.target ? 0 : -1,repeat:0,rememberSession:false})
+    for (const key of shared) Object.defineProperty(state,key,{
+      get: () => host.state[key],set: value => { host.state[key] = value },enumerable:true,configurable:true
+    })
+  } else if (playerInstance) {
+    state.rememberSession = false
+    toast('This player has its own temporary queue.')
   } else {
-    session.restore(items,stored.session)
-    // Double the old thumbnail interval only on the first upgrade from 1.3.
-    if (stored.session.previewFade == null && Number.isFinite(stored.session.previewSeconds)) {
-      state.previewSeconds = Math.min(10, Math.max(0.5, stored.session.previewSeconds * 2))
+    let stored = temporary ? null : await within(store.load().catch(() => null), 2800, null)
+    if (!stored || !Array.isArray(stored.items) || !stored.session ||
+        stored.items.some(item => !item || typeof item.name !== 'string' ||
+          !Array.isArray(item.notes) || !Array.isArray(item.ranges))) {
+      unavailable = true
+      stored = {items: [], session: {}}
+      toast('Temporary library · Reload to retry opening your saved library.')
     }
+    const first = !Array.isArray(stored.session.queue)
+    items = first ? sampleItems() : stored.items
+    for (const item of items) if (item.demo != null) setupSample(item)
+    if (first) {
+      state.queue = items.map((item) => item.id)
+      state.index = 0
+    } else {
+      session.restore(items,stored.session)
+      // Double the old thumbnail interval only on the first upgrade from 1.3.
+      if (stored.session.previewFade == null && Number.isFinite(stored.session.previewSeconds)) {
+        state.previewSeconds = Math.min(10, Math.max(0.5, stored.session.previewSeconds * 2))
+      }
+    }
+    if (!Object.hasOwn(stored.session, 'savedSession')) state.tab = 'queue'
   }
   backgroundSetting(state.background)
   state.filmOpen = false
-  if (!Object.hasOwn(stored.session, 'savedSession')) state.tab = 'queue'
   layout.init()
+  windows.paint()
   configureTabs({state,save,deck})
   applyPreviewSettings()
   list.render()
@@ -1030,9 +1161,21 @@ async function boot() {
   ready = true
   document.documentElement.dataset.ready = 'true'
   $('#startup').hidden = true
-  const current = items.find((item) => item.id === state.queue[state.index])
-  if (current && !state.stopped) await load(current, state.restore ? current.position : 0, false)
-  else stop()
+  const handover = host?.connect(localDeck,state)
+  if (handover) {
+    deck.volume(handover.level)
+    deck.video.muted = handover.muted
+    deck.setSpeed(handover.speed)
+    if (handover.item) await load(handover.item,handover.time,handover.play)
+    else stop()
+  } else if (host?.target) {
+    await load(host.target,0,true)
+  } else {
+    const current = items.find((item) => item.id === state.queue[state.index])
+    if (current && !state.stopped) await load(current, state.restore ? current.position : 0, false)
+    else stop()
+  }
+  if (host) return
   // A pending resume offer should not open queue-only files in the background.
   const visibleIDs = new Set(state.queue)
   for (const list of state.playlists) for (const id of list.ids) visibleIDs.add(id)

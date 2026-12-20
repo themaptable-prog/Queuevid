@@ -1,126 +1,238 @@
-import { $, clamp, icon, run } from './ui.js'
+import { $, icon, fmt, toast } from './ui.js'
 
-// Keep the live video, sound graph and gestures together. Install this wrapper
-// once, before opening any source. Changing layout only changes CSS and bounds.
-export function playerWindow(player, stage, paneBar, state, save, snap) {
-  const frame = document.createElement('div')
-  frame.id = 'playerWindow'
-  frame.innerHTML = `
-    <div class="windowBar" data-controls>
-      <div class="windowMove" tabindex="0" role="group" aria-label="Move player with arrow keys" title="Drag or use arrow keys to move the player">
-        ${icon('grip-vertical')}Player
-      </div>
-      <button type="button" class="windowPip" hidden>${icon('picture-in-picture-2')}</button>
-      <button type="button" class="windowSnap" title="Snap player above tabs" aria-label="Snap player above tabs">${icon('arrow-down')}</button>
-    </div>
-    <div class="windowResize" tabindex="0" role="group" title="Drag or use arrow keys to resize" aria-label="Resize player with arrow keys" data-controls></div>`
-  stage.before(frame)
-  const handle = frame.querySelector('.windowResize')
-  handle.before(stage)
-  const bar = frame.querySelector('.windowBar')
-  const pip = frame.querySelector('.windowPip')
-  const video = $('#video')
-  frame.querySelector('.windowSnap').onclick = snap
+// Every instance loads the normal offline player in its own browsing context.
+// No media bytes, local paths or handles go into URLs or cross-origin messages.
+const windowTag = /^#qv-player-([a-f0-9]{32})$/
+const fileView = location.protocol === 'file:' || location.href === 'about:blank'
+// Capture only the unmodified bootstrap HTML, before the UI receives any
+// user data. Offline windows can start directly from the running version.
+const staticDocument = location.protocol === 'queuevid:' ? '' : '<!doctype html>' + document.documentElement.outerHTML
+const childID = window.queuevidFileChild || windowTag.exec(location.hash)?.[1]
+export const playerInstance = !!childID
+export const desktopControls = matchMedia('(hover: hover) and (pointer: fine)')
+export const canPop = () => desktopControls.matches || location.protocol === 'queuevid:' || playerInstance
 
-  function updatePip() {
-    const active = document.pictureInPictureElement === video
-    pip.hidden = !document.pictureInPictureEnabled || !video.requestPictureInPicture ||
-      !video.videoWidth || video.disablePictureInPicture || ['software','slides'].includes(stage.dataset.playback)
-    pip.setAttribute('aria-pressed', String(active))
-    pip.title = active ? 'Return video to Queuevid' : 'Open in picture-in-picture'
-    pip.setAttribute('aria-label', pip.title)
-  }
-  pip.onclick = () => run(() => document.pictureInPictureElement === video
-    ? document.exitPictureInPicture() : video.requestPictureInPicture())
-  for (const event of ['loadedmetadata', 'resize', 'emptied', 'enterpictureinpicture', 'leavepictureinpicture']) {
-    video.addEventListener(event, updatePip)
-  }
-  new MutationObserver(updatePip).observe(stage, {attributes:true, attributeFilter:['data-playback']})
-  updatePip()
+export function takePlayer() {
+  if (!childID) return null
+  try { return window.opener?.takeQueuevidPlayer?.(childID,window) || null }
+  catch { return null }
+}
 
-  let bounds, current
-  const ratio = 16 / 9
-  const fraction = (value, fallback) => Number.isFinite(value) ? clamp(value, 0, 1) : fallback
-
-  // Use fractions of the available space so the window stays reachable after a
-  // screen change. At either edge make room for the list beside the player.
-  function position(point) {
-    const { left, top, width, height, preferred, controls } = bounds
-    const max = Math.min(width, Math.max(380, (height - controls) * ratio))
-    const w = Math.round(clamp(fraction(point.width, preferred / width) * width, 380, max))
-    const h = Math.min(Math.round(w / ratio) + controls, height)
-    const x = Math.round(fraction(point.x, 1) * (width - w))
-    const y = Math.round(fraction(point.y, 0) * (height - h))
-    current = { x, y, w, h }
-    frame.style.left = left + x + 'px'
-    frame.style.top = top + y + 'px'
-    frame.style.width = w + 'px'
-    frame.style.setProperty('--window-height', h - bounds.toolbar + 'px')
-    const start = width - x - w >= 470 ? x + w + 16 : 0
-    const end = x >= 470 ? width - x + 16 : 0
-    const right = end && (!start || end < start)
-    player.style.setProperty('--list-start', (right ? 0 : start) + 'px')
-    player.style.setProperty('--list-end', (right ? end : 0) + 'px')
-    player.style.setProperty('--list-clearance', (!start && !end ? h + 16 : 0) + 'px')
+// A detached primary player shares its queue and media with the list window.
+// Additional players use their own queues and playback positions.
+export function playerWindows(local, state, callbacks) {
+  const pending = new Map()
+  const opened = new Set()
+  // One catalog owner keeps references to every live child queue, including
+  // children of children. Only its own session is ever written to IndexedDB.
+  const catalog = callbacks.catalog || {owner:window, peers:new Set(), save:callbacks.save, alive:true}
+  if (!callbacks.catalog) {
+    catalog.key = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+    catalog.views = new Set()
+    catalog.serial = 0
   }
-
-  function place(height, preferred, barSpace) {
-    const rect = player.getBoundingClientRect()
-    const top = Math.ceil(paneBar.getBoundingClientRect().bottom) + 10
-    const width = Math.floor(rect.width)
-    const maxWidth = {
-      compact: Math.min(width * .36, width - 480),
-      balanced: Math.min(width * .49, width - 480),
-      large: width - 480,
-      custom: width,
-    }[state.playerSize]
-    bounds = {
-      left: rect.left, top, width, height: Math.max(196, height - top - 10),
-      preferred: Math.min(preferred * ratio, maxWidth),
-      toolbar: bar.offsetHeight, controls: bar.offsetHeight + barSpace,
-    }
-    position(state.floatingWindow ?? {})
-    player.classList.toggle('short-player', current.h - bounds.controls < 156)
+  catalog.views.add(callbacks.renderCollections)
+  function collectionsChanged() {
+    for (const render of catalog.views) if (render !== callbacks.renderCollections) render()
   }
-
-  function adjust(from, dx, dy, resize) {
-    const { width, height } = bounds
-    const change = Math.abs(dx) > Math.abs(dy * ratio) ? dx : dy * ratio
-    const w = resize ? clamp(from.w + change, 380, width) : from.w
-    const h = Math.round(w / ratio) + bounds.controls
-    const point = {
-      width: w / width,
-      x: (from.x + (resize ? 0 : dx)) / Math.max(1, width - w),
-      y: (from.y + (resize ? 0 : dy)) / Math.max(1, height - h),
+  let linked, opening, tried = false
+  const standalone = playerInstance || location.protocol === 'queuevid:' ||
+    navigator.standalone || matchMedia('(display-mode: standalone)').matches ||
+    matchMedia('(display-mode: minimal-ui)').matches
+  const current = () => linked?.player || local
+  const deck = new Proxy(local, {get(target, key) {
+    if (key === 'focus' || key === 'mode') return local[key]
+    return current()[key]
+  }})
+  const tray = $('#remoteControls')
+  function status() {
+    if (!linked) return
+    const player = current()
+    const media = player.active()
+    const label = player.playing() ? 'Pause' : 'Play'
+    const play = tray.querySelector('[data-act=play]')
+    if (play.title !== label) {
+      play.innerHTML = icon(label.toLowerCase())
+      play.setAttribute('aria-label',label)
+      play.title = label
     }
-    position(point)
-    state.floatingWindow = {
-      width: current.w / width,
-      x: current.x / Math.max(1, width - current.w),
-      y: current.y / Math.max(1, height - current.h),
-    }
+    const title = media?.title || 'Player window'
+    const time = media ? fmt(player.media().currentTime) + ' / ' + fmt(media.duration) : ''
+    if ($('#remoteName').textContent !== title) $('#remoteName').textContent = title
+    if ($('#remoteClock').textContent !== time) $('#remoteClock').textContent = time
   }
-  for (const grip of [frame.querySelector('.windowMove'), handle]) {
-    const resize = grip === handle
-    let drag
-    grip.onpointerdown = event => {
-      if (!event.isPrimary || event.button !== 0) return
-      grip.setPointerCapture(event.pointerId)
-      drag = {from: current, x: event.clientX, y: event.clientY, id: event.pointerId}
+  function paint() {
+    $('#player').classList.toggle('detached',!!linked)
+    tray.hidden = !linked
+    for (const el of document.querySelectorAll('[data-window-action]')) {
+      el.hidden = !canPop() || (el.dataset.act === 'detach' && (linked || playerInstance))
     }
-    grip.onpointermove = event => {
-      if (event.pointerId !== drag?.id) return
-      adjust(drag.from, event.clientX - drag.x, event.clientY - drag.y, resize)
-    }
-    grip.onlostpointercapture = () => { drag = null; save() }
-    grip.onkeydown = event => {
-      const step = event.shiftKey ? 48 : 12
-      const delta = {ArrowLeft:[-step,0], ArrowRight:[step,0], ArrowUp:[0,-step], ArrowDown:[0,step]}[event.key]
-      if (!delta) return
-      event.preventDefault()
-      adjust(current, ...delta, resize)
-      save()
-    }
+    document.documentElement.toggleAttribute('data-child-player',playerInstance)
+    status()
+    callbacks.resize()
   }
-  return { place }
+  function dock(placement = 'scroll', keepPlaying = true) {
+    if (opening) {
+      const entry = pending.get(opening)
+      pending.delete(opening)
+      opening = null
+      if (entry && !entry.view.closed) entry.view.close()
+    }
+    const old = linked
+    if (!old) return
+    const source = old.player
+    let item = old.lastItem, time = item?.position || 0, play = false
+    try {
+      item = source.active()
+      time = item ? source.media().currentTime || item.position || 0 : 0
+      play = keepPlaying && source.playing()
+      source.pause()
+    } catch { /* The browser has already closed the renderer. */ }
+    linked = null
+    old.alive = false
+    opened.delete(old)
+    catalog.peers.delete(old)
+    state.desktopPlacement = placement
+    try {
+      local.volume(source.video.volume)
+      local.video.muted = source.video.muted
+      local.setSpeed(source.getSpeed())
+    } catch {}
+    local.focus(false)
+    if (keepPlaying && !old.view.closed) old.view.close()
+    if (!keepPlaying) { tried = false; state.desktopPlacement = 'window' }
+    paint()
+    callbacks.restore(item,time,play)
+  }
+  function bring() {
+    if (linked && !linked.view.closed) {
+      linked.view.focus()
+      return true
+    }
+    return false
+  }
+  // A single-use handshake also checks the exact WindowProxy we opened.
+  // A second tab visiting the same fragment cannot join a playback session.
+  window.takeQueuevidPlayer = (id, view) => {
+    const entry = pending.get(id)
+    if (!entry || entry.view !== view || view.closed) return null
+    pending.delete(id)
+    const main = entry.main
+    const host = {
+      main, alive: true, view, owner: window, state, catalog,
+      items: callbacks.items(), target: entry.item,
+      notify() {
+        if (!host.alive) return
+        callbacks.save()
+        if (main) { host.lastItem = current().active(); status() }
+      },
+      connect(player, childState) {
+        host.player = player
+        host.childState = childState
+        opened.add(host)
+        catalog.peers.add(host)
+        if (!main) return
+        const item = local.active()
+        host.lastItem = item
+        const time = item ? local.media().currentTime || item.position || 0 : 0
+        const play = local.playing() || entry.play
+        const level = local.video.volume
+        const muted = local.video.muted
+        const speed = local.getSpeed()
+        opening = null
+        linked = host
+        local.pause()
+        local.stop()
+        local.focus(false)
+        paint()
+        callbacks.changed()
+        return {item,time,play,level,speed,muted}
+      },
+      leave() {
+        if (!host.alive) return
+        if (linked === host) dock('scroll',false)
+        host.alive = false
+        opened.delete(host)
+        catalog.peers.delete(host)
+        callbacks.save()
+      },
+      lists() { window.focus() },
+      snap() { if (linked === host) dock() },
+      refresh() { if (host.alive) callbacks.changed() },
+    }
+    return host
+  }
+  function spawn(main, item = null, play = false, quiet = false) {
+    if (main && (bring() || opening)) return true
+    if (main && playerInstance) return false
+    if (main) tried = true
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,'0')).join('')
+    const url = new URL(location.href)
+    url.hash = 'qv-player-' + id
+    const w = Math.min(880,window.screen.availWidth - 24)
+    const h = Math.min(520,window.screen.availHeight - 80)
+    const delta = 26 * (catalog.serial++ % 6)
+    const x = Math.round(Math.max(0,(window.screen.availWidth-w)/2 + delta))
+    const y = Math.round(Math.max(0,(window.screen.availHeight-h)/2 + delta))
+    const inline = fileView || (!navigator.onLine && !!staticDocument)
+    let view
+    try {
+      view = window.open(inline ? 'about:blank' : url.href, '_blank',
+        'popup=yes,resizable=yes,width='+w+',height='+h+',left='+x+',top='+y)
+    } catch {}
+    if (!view || view.closed) {
+      if (!quiet) toast('Allow pop-ups for Queuevid to open a separate player. The current player is still available.')
+      return false
+    }
+    pending.set(id,{view,main,item,play})
+    if (main) opening = id
+    if (inline) {
+      // Local file URLs have opaque origins. Use the same-origin empty
+      // document with a copy of the original pre-boot static page.
+      view.document.open()
+      view.queuevidFileChild = id
+      view.document.write(staticDocument)
+      view.document.close()
+    }
+    setTimeout(() => {
+      const pendingEntry = pending.get(id)
+      if (!pendingEntry && opening !== id) return
+      pending.delete(id)
+      if (opening === id) opening = null
+      if (main && play && local.active() && !local.playing()) local.play()
+      if (!view.closed) toast('The player window did not connect. Playback is available here.')
+    },10000)
+    return true
+  }
+  function automatic(play = false, openingLists = false) {
+    if (tried || playerInstance || (standalone && !openingLists) || !canPop() || state.desktopPlacement !== 'window' ||
+        (navigator.userActivation && !navigator.userActivation.isActive)) return false
+    return spawn(true,null,play)
+  }
+  function maintain() {
+    for (const host of opened) {
+      if (host.view.closed) host.leave()
+    }
+    status()
+  }
+  function keepIDs(set) {
+    for (const host of catalog.peers) {
+      if (host.view.closed) { catalog.peers.delete(host); continue }
+      if (!host.main) for (const id of host.childState.queue) set.add(id)
+    }
+    for (const entry of pending.values()) if (entry.item) set.add(entry.item.id)
+  }
+  window.addEventListener('pagehide', e => {
+    if (e.persisted) return
+    catalog.views.delete(callbacks.renderCollections)
+    if (catalog.owner === window) catalog.alive = false
+    for (const host of opened) host.alive = false
+  })
+  desktopControls.addEventListener('change',paint)
+  setInterval(maintain,400)
+  return {deck,paint,automatic,dock,bring,keepIDs,status,catalog,collectionsChanged,
+    detached: () => !!linked,
+    detach: () => spawn(true),
+    create: item => spawn(false,item),
+  }
 }

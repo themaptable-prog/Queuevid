@@ -1,0 +1,31 @@
+/* Keep the list and tabs visible and interactive throughout an external drag. */
+#drop {
+  inset: auto auto max(18px, env(safe-area-inset-bottom)) 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 28px);
+  padding: 12px 17px;
+  border: 1px solid #ff7c6480;
+  border-radius: 12px;
+  background: #17191efa;
+  box-shadow: 0 8px 25px #0008;
+  color: #fcf9f8;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  pointer-events: none;
+}
+#drop.dropTop { bottom: auto; top: max(18px, env(safe-area-inset-top)) }
+#drop .ico { color: var(--bright); flex: none; width: 21px; height: 21px }
+#drop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.paneBar [role="tab"][data-drop-target],
+#rows [data-list][data-drop-target] {
+  background: #ff614c26;
+  color: #fff;
+  outline: 2px solid var(--bright);
+  outline-offset: -2px;
+  border-radius: 8px;
+}

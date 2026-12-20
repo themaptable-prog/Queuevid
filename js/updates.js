@@ -21,6 +21,11 @@ export function bindUpdates(box, commit) {
   const check=section.querySelector('#checkUpdates')
   const apply=section.querySelector('#applyUpdate')
   const info=section.querySelector('#updateStatus')
+  if (/^#qv-player-[0-9a-f]{32}$/.test(location.hash) || window.queuevidFileChild) {
+    check.hidden = true
+    info.textContent = 'Check for updates in the original Queuevid window.'
+    return
+  }
   if (folder) {
     check.hidden = true
     info.textContent='Open the installed app or the GitHub Pages site to update. Extracted folders are updated by replacing the files.'

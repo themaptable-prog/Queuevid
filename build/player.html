@@ -22,6 +22,8 @@
     <header id="bar">
       <a class="brand" href="./" data-act="player"><img src="./assets/icon-96.png" alt="" />Queuevid</a>
       <div class="grow"></div>
+      <button data-window-action data-act="detach" data-icon="arrow-up" title="Pop out player" hidden><span>Pop out</span></button>
+      <button data-window-action data-act="newPlayer" data-icon="plus" title="Open a new independent player" hidden><span>New player</span></button>
       <button data-act="workspace" data-icon="panel-top" title="Player layout" aria-label="Player layout"><span>Layout</span></button>
       <button data-act="appFull" data-icon="maximize" title="Hide browser bars" hidden></button>
       <div class="split">
@@ -34,6 +36,16 @@
     <main>
       <section id="player" class="focus">
         <div id="desk">
+          <div id="remoteControls" hidden>
+            <button data-act="prev" data-icon="skip-back" title="Previous file"></button>
+            <button class="play" data-act="play" data-icon="play" title="Play"></button>
+            <button data-act="next" data-icon="skip-forward" title="Next file"></button>
+            <button class="grow" data-act="raisePlayer" title="Bring player to front">
+              <i data-icon="monitor"></i><strong class="ellipsis" id="remoteName">Player window</strong>
+              <time id="remoteClock"></time>
+            </button>
+            <button data-act="snap" data-icon="arrow-down" title="Snap player above tabs"><span>Dock player</span></button>
+          </div>
           <section id="stage" aria-label="Media player">
             <div id="ambience" aria-hidden="true"></div>
             <div id="surface">
@@ -42,9 +54,11 @@
               <div class="audioOnly" hidden><i data-icon="audio-lines"></i><strong></strong></div>
               <div id="blank" hidden data-controls></div>
               <div id="idleTools" data-controls>
+                <button data-window-action data-act="newPlayer" data-icon="plus" title="New player window" hidden></button>
+                <button data-window-action data-act="detach" data-icon="arrow-up" title="Pop out player" hidden></button>
                 <button data-act="appFull" data-icon="maximize" title="Hide browser bars" hidden></button>
                 <button data-act="settings" data-icon="settings" title="Settings"></button>
-                <button data-act="layout" data-icon="panel-right" title="Show controls and tabs"></button>
+                <button data-act="showTabs" data-icon="panel-right" title="Show controls and tabs"></button>
               </div>
               <div id="jumps" hidden data-controls></div>
               <div id="feedback" hidden></div>
@@ -55,6 +69,8 @@
                 <h1 id="title">Beyond the Ridge</h1>
                 <div id="spec"></div>
               </div>
+              <button data-window-action data-act="detach" data-icon="arrow-up" title="Pop out player" hidden></button>
+              <button data-window-action data-act="newPlayer" data-icon="plus" title="New player window" hidden></button>
               <button class="focusOnly" data-act="sources" data-icon="folder-open" title="Open files and folders"></button>
               <button data-act="bookmark" data-icon="bookmark" title="Add timecoded note (B)"></button>
               <button data-act="more" data-icon="ellipsis" title="Playback options"></button>

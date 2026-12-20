@@ -27,7 +27,7 @@
 #player.focus #blank button { min-height: 42px }
 #player.focus #stage:not(.bars) #scrub { display:none }
 #player.focus #stage:not(.bars):is(.showSeek,:has(#preview:not([hidden]))) #scrub { display:flex }
-#player.focus #stage, #player.focus #playerWindow { max-height:100dvh }
+#player.focus #stage { max-height:100dvh }
 #player #transport [data-act="layout"] { display:flex; flex-shrink:0 }
 @media(max-width: 530px) {
   #player.focus #topOverlay { gap: 6px }

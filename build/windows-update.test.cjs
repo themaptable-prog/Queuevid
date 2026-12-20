@@ -69,7 +69,7 @@ test('preload denies untrusted triggers, progress callback carries no raw IPC',a
   const calls=[],ipc=new EventEmitter()
   ipc.invoke=async(...args)=>{calls.push(args);return {available:false}}
   let api
-  const context={process:{platform:'win32',isMainFrame:true},window:{addEventListener(){}},navigator:{userActivation:{isActive:false}},require:()=>({ipcRenderer:ipc,contextBridge:{exposeInMainWorld:(name,obj)=>{assert.equal(name,'queuevidUpdates');api=obj}}})}
+  const context={process:{platform:'win32',isMainFrame:true},window:{location:{href:'queuevid://player/'},addEventListener(){}},navigator:{userActivation:{isActive:false}},require:()=>({ipcRenderer:ipc,contextBridge:{exposeInMainWorld:(name,obj)=>{assert.equal(name,'queuevidUpdates');api=obj}}})}
   vm.runInNewContext(await fs.readFile(path.resolve(__dirname,'../desktop/preload.cjs'),'utf8'),context)
   assert.throws(()=>api.install(newerVersion),/confirm/)
   await api.check()

@@ -93,7 +93,11 @@ export function player(actions) {
   function tapScreen() {
     if (!item || !blank.hidden) return
     actions.screen.onPlayerTap()
-    if (!taps.centre) playing() ? pause() : play()
+    if (!taps.centre) {
+      if (playing()) pause()
+      else if (actions.startPlayer()) return
+      else play()
+    }
     if (!jumps.hidden) return hideJumps()
     wake()
     taps.show()
@@ -248,7 +252,7 @@ export function player(actions) {
       loop = false
     }
     position = start
-    item.position = position
+    if (!actions.independent) item.position = position
     blank.hidden = true
     $('#title').textContent = item.title
     video.poster = item.poster || item.thumbs?.[0]?.url || ''
@@ -310,7 +314,7 @@ export function player(actions) {
     if (loop && outside(time)) setLoop(false)
     prioritizePlayback()
     media().currentTime = time
-    item.position = time
+    if (!actions.independent) item.position = time
     actions.save()
     btn('undo').disabled = !history.length
     line.update()
@@ -348,11 +352,11 @@ export function player(actions) {
     const clock = media()
     if (!item || !clock.readyState) return
     if (loop && clock.currentTime >= (item.markOut ?? item.duration)) clock.currentTime = item.markIn || 0
-    item.position = clock.currentTime
+    if (!actions.independent) item.position = clock.currentTime
     if (document.hidden) return
     line.update()
     if (proxy || method === 'slides') {
-      const tile = (item.film || item.thumbs || []).findLast((t) => t.time <= item.position)
+      const tile = (item.film || item.thumbs || []).findLast((t) => t.time <= clock.currentTime)
       const panel = $('.audioOnly')
       if (tile && panel.dataset.src !== String(tile.time)) {
         panel.dataset.src = tile.time
@@ -805,6 +809,10 @@ export function player(actions) {
   }
   function more(el) {
     popup(el, [
+      actions.canPop() && !actions.playerInstance && ['arrow-up','Pop out player',actions.popOut],
+      actions.canPop() && ['plus','New player window',actions.newPlayer],
+      actions.hasHost() && ['list-video','Show original window',actions.parentLists],
+      actions.linked() && ['arrow-down','Dock player',actions.dockPlayer],
       matchMedia('(max-width:580px)').matches && ['skip-back', 'Previous file', () => btn('prev').click()],
       matchMedia('(max-width:580px)').matches && ['skip-forward', 'Next file', () => btn('next').click()],
       [
@@ -855,7 +863,7 @@ export function player(actions) {
       [
         'panel-right',
         $('#player').classList.contains('focus') ? 'Show controls and tabs' : 'Focus on video',
-        () => focus(),
+        actions.layout,
       ],
       ['settings', 'Player settings', actions.settings],
     ])

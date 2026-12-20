@@ -21,6 +21,10 @@ To update a personal build, sync the source and run the workflow again. Close Qu
 
 When an official release is available, **Update and restart** verifies the matching EXE against the SHA-256 digest GitHub reports. Windows PowerShell 5.1 completes the update after the player closes. The portable edition needs write permission beside its original EXE and keeps a backup with a `.previous-<version>.bak` suffix.
 
+## Player windows
+
+The app starts in an 880 × 535 resizable window. **New player** opens a separate window with its own queue, and **Play in new window** opens another recording without stopping the first. **Pop out** separates the current player from the media lists. Each open window has its own playback controls. Use the original window for desktop updates and close other players before restarting.
+
 ## Playback while minimised or locked
 
 Turn on **Continue playing in the background** in Settings. Start playback and minimise the window or lock Windows. Both desktop editions request that the computer stays active while the display may switch off. Pausing, stopping or closing the player releases the request. Sleep and hibernation interrupt playback.

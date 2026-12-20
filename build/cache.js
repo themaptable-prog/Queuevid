@@ -46,6 +46,7 @@ self.addEventListener('fetch', event => {
   const request = event.request
   if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope) || request.headers.has('range')) return
   const url = new URL(request.url)
+  url.hash = ''
   if (url.pathname.endsWith('/')) url.pathname += 'index.html'
   const key = './' + url.href.slice(self.registration.scope.length).split('?')[0]
   if (!Object.hasOwn(manifest, key)) return
