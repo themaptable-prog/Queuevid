@@ -1,6 +1,6 @@
-const version = '848c1c6eff6a'
+const version = 'e75aac7452d3'
 const manifest = {
-  "./index.html": "0bpidcmzUA57pKw14bdGQm5RGUexAHSLPogJQc/CNGY=",
+  "./index.html": "nUz5u8WD/SXFUTPHJ9zijGNTwGL5CtTTbImB/dqJ1Ps=",
   "./favicon.ico": "ZEzkw4JGxHyXg7lX09dQmWK1hNPSy1XY7jhffiehG1o=",
   "./app.webmanifest": "JLNOl8OyE/M5CiFnNMAw1ItwdqlCpAvhEJIQVBO0gcc=",
   "./js/scene-worker.js": "LNDurFrD9s5OmIv2TzMx9phWo28uNHyXOUSqoeCd4Ns=",
@@ -42,7 +42,7 @@ const manifest = {
   "./assets/sample-4.mp3": "NYInRCdGudnHgYDHh4m3p3IzBR/ylPtrogl5cMu26EI=",
   "./assets/sample-4.webm": "scQPZg9xPfmTvLifZRYtTOXMYzFgz2aJZthZMT+4rI4="
 }
-const release = "2026.12.21.4"
+const release = "2026.12.21.5"
 const prefix = 'queuevid:' + self.registration.scope + ':'
 const cacheName = prefix + version
 // Reuse verified offline assets on upgrades, especially the built-in decoder.

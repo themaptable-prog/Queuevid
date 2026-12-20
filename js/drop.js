@@ -1,5 +1,5 @@
-import {isMedia} from './storage.js'
-import {icon, report, toast} from './ui.js'
+import {isMedia, pickFolder, pickFiles} from './storage.js'
+import {icon, modal, report, run, toast} from './ui.js'
 
 const order = new Intl.Collator(undefined, {numeric:true})
 const compare = (a,b) => order.compare(a.folder,b.folder) || order.compare(a.file.name,b.file.name)
@@ -99,7 +99,8 @@ export async function readDropEntries(roots, progress = () => {}) {
 
 function external(event) {
   const transfer = event.dataTransfer
-  return transfer && (Array.from(transfer.types || []).includes('Files') ||
+  return transfer && (Array.from(transfer.types || []).some(type =>
+    ['files','text/uri-list','application/x-moz-file'].includes(type.toLowerCase())) ||
     transfer.files?.length || Array.from(transfer.items || []).some(item => item.kind === 'file'))
 }
 function targetFor(target, destination) {
@@ -108,7 +109,7 @@ function targetFor(target, destination) {
     // An open playlist source picker still belongs to its selected playlist.
     // Avoid accidentally queuing media over unrelated dialogs.
     const picker = dialog.querySelector('[data-add-to-selection],.playlistFolders')
-    return {dest:picker ? destination('lists') : null, picker}
+    return {dest:picker ? destination(picker.dataset.addToSelection === 'library' ? 'library' : 'lists') : null, picker}
   }
   const row = target.closest?.('[data-list]')
   const tab = target.closest?.('[role="tab"]')
@@ -127,7 +128,7 @@ export function configureDrops({destination, prepare, receive}) {
   status.innerHTML = icon('folder-plus') + '<span></span>'
   const label = status.querySelector('span')
   const listeners = new AbortController()
-  const on = (type,fn) => window.addEventListener(type,fn,{signal:listeners.signal})
+  const on = (type,fn) => window.addEventListener(type,fn,{capture:true,signal:listeners.signal})
   let marked, leaving, scanning = '', dragging = false
   let pending = Promise.resolve()
   function show(text, top = false) {
@@ -170,15 +171,30 @@ export function configureDrops({destination, prepare, receive}) {
   on('dragend',clear)
   on('blur',clear)
   on('drop',event => {
-    clear()
-    if (!external(event)) return
+    if (!external(event)) { clear(); return }
     event.preventDefault()
+    clear()
     try {
       const {dest,picker} = targetFor(event.target,destination)
       if (!dest) return
       const roots = captureDrop(event.dataTransfer)
       if (prepare?.(dest) === false) return
       picker?.closest('dialog').close()
+      if (!roots.length) {
+        const box = modal('Add to ' + dest.label,
+          '<p>Chrome supplied a link. Choose the folder or files to give Queuevid access.</p>' +
+          '<div class="actions"><button data-drop-files>Choose files</button><button class="primary" data-drop-folder>Choose folder</button></div>')
+        function choose(folder) {
+          box.close()
+          run(async () => {
+            const entries = await (folder ? pickFolder(false) : pickFiles())
+            if (entries.length) await receive(entries,dest)
+          })
+        }
+        box.querySelector('[data-drop-files]').onclick = () => choose(false)
+        box.querySelector('[data-drop-folder]').onclick = () => choose(true)
+        return
+      }
       // Preserve order when a second drop follows a large folder. Both
       // sets of handles were requested during their own trusted event.
       pending = pending.then(() => processDrop(roots,dest)).catch(report)

@@ -34,9 +34,24 @@ export function playlistSources({ target, state, library, folderPaths, addIDs, a
   })
 }
 
-function pickPlaylist(lists, state, addIDs) {
-  const box = modal('Add another playlist',
-    '<div class="playlistSources" data-add-to-selection>' +
+export function librarySources(state, addIDs, pick) {
+  const box = modal('Add to Library',
+    '<div class="playlistSources" data-add-to-selection="library">' +
+    '<button class="option" data-source="queue">' + icon('list-video') + 'Current queue · ' + countText(state.queue.length) + '</button>' +
+    '<button class="option" data-source="playlist">' + icon('list-music') + 'Choose a playlist</button>' +
+    '<button class="option" data-source="files">' + icon('files') + 'Choose files</button>' +
+    '<button class="option" data-source="folder">' + icon('folder-open') + 'Choose a folder</button></div>')
+  const source = key => box.querySelector('[data-source="' + key + '"]')
+  source('queue').disabled = !state.queue.length
+  source('playlist').disabled = !state.playlists.some(list=>list.ids.length)
+  source('queue').onclick = () => { box.close(); addIDs(state.queue) }
+  source('playlist').onclick = () => pickPlaylist([...state.playlists],state,addIDs,'library')
+  for(const key of ['files','folder']) source(key).onclick = () => { box.close(); run(()=>pick(key==='folder')) }
+}
+
+function pickPlaylist(lists, state, addIDs, destination = 'lists') {
+  const box = modal(destination === 'library' ? 'Add playlist to Library' : 'Add another playlist',
+    '<div class="playlistSources" data-add-to-selection="' + destination + '">' +
     lists.map(list =>
       '<button class="option"' + (list.ids.length ? '' : ' disabled') + '>' + icon('list-music') +
       '<span>' + esc(list.name) + '<small>' + countText(list.ids.length) + '</small></span></button>',

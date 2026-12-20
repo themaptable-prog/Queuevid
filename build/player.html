@@ -47,9 +47,11 @@
           <section id="stage" aria-label="Media player">
             <div id="ambience" aria-hidden="true"></div>
             <div id="surface">
+              <div id="picture">
               <video playsinline preload="auto" id="video" poster="./assets/0.jpg"></video>
               <canvas id="softwareVideo" hidden aria-label="Software video output"></canvas>
               <div class="audioOnly" hidden><i data-icon="audio-lines"></i><strong></strong></div>
+              </div>
               <div id="blank" hidden data-controls></div>
               <div id="idleTools" data-controls>
                 <button data-window-action data-act="newPlayer" data-icon="plus" title="New player window" hidden></button>
@@ -60,14 +62,22 @@
                 <button data-act="showTabs" data-icon="panel-right" title="Show controls and tabs"></button>
               </div>
               <div id="jumps" hidden data-controls></div>
-              <div id="playerMeters" hidden><label>Volume <meter min="0" max="1"></meter></label><label>Brightness <meter min="0" max="2" value="1"></meter></label></div>
+              <div id="playerMeters" aria-hidden="true">
+                <div class="levelGauge" id="brightnessGauge"><span>Brightness <b>100%</b></span><i></i></div>
+                <div class="levelGauge" id="volumeGauge"><span>Volume <b>80%</b></span><i></i></div>
+              </div>
+              <div id="pictureTransport" role="group" aria-label="Playback">
+                <button data-act="prev" data-icon="skip-back" title="Restart or play previous file"></button>
+                <button data-act="play" data-icon="play" title="Play"></button>
+                <button data-act="next" data-icon="skip-forward" title="Play next file"></button>
+              </div>
               <div id="feedback" hidden></div>
             </div>
             <div id="openingMedia" hidden data-controls><span role="status"></span><button data-icon="x" title="Cancel" aria-label="Cancel opening media"></button></div>
             <div id="topOverlay" class="flex" data-controls>
               <div class="grow ellipsis">
                 <h1 id="title">Beyond the Ridge</h1>
-                <div id="spec"></div>
+                <div id="spec"></div><small id="zoomReadout" hidden></small>
               </div>
               <button class="focusOnly" data-act="sources" data-icon="folder-open" title="Open files and folders"></button>
               <button data-act="bookmark" data-icon="bookmark" title="Add timecoded note (B)"></button>
@@ -181,6 +191,7 @@
           >
             Export notes
           </button>
+          <button class="secondary" data-act="libraryMedia" data-icon="list-plus" title="Add media to Library">Add media</button>
           <button class="secondary" data-act="manageList" data-icon="folder-plus" title="Add files or manage folders">Manage</button>
           <button data-act="filters" data-icon="settings-2" title="Search, sort and filter" aria-controls="filters" aria-expanded="false"></button>
           <div class="lib-layout" role="group" aria-label="Library view">

@@ -107,7 +107,9 @@ export function playerWindows(local, state, callbacks) {
     if (!old) return
     const source = old.player
     let item = old.lastItem, time = item?.position || 0, play = false
+    let picture
     try {
+      picture = source.pictureView()
       item = source.active()
       time = item ? source.media().currentTime || item.position || 0 : 0
       play = keepPlaying && source.playing()
@@ -128,7 +130,7 @@ export function playerWindows(local, state, callbacks) {
     if (keepPlaying && !old.view.closed) old.view.close()
     if (!keepPlaying) { tried = false; state.desktopPlacement = 'window' }
     paint()
-    callbacks.restore(item,time,play)
+    callbacks.restore(item,time,play,picture)
   }
   function bring() {
     if (linked && !linked.view.closed) {
@@ -164,6 +166,7 @@ export function playerWindows(local, state, callbacks) {
         host.lastItem = item
         const time = item ? local.media().currentTime || item.position || 0 : 0
         const play = local.playing() || entry.play
+        const picture = local.pictureView()
         const level = local.video.volume
         const muted = local.video.muted
         const speed = local.getSpeed()
@@ -174,7 +177,7 @@ export function playerWindows(local, state, callbacks) {
         local.focus(false)
         paint()
         callbacks.changed()
-        return {item,time,play,level,speed,muted}
+        return {item,time,play,level,speed,muted,picture}
       },
       leave() {
         if (!host.alive) return

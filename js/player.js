@@ -25,13 +25,14 @@ export function player(actions) {
   const line = timeline(video, { wake, seek, media, index: actions.index })
   const touch = gestures($('#surface'), video, {
     volume,
+    level, revealLevel,
     media,
     seek,
     fullscreen,
     wake,
     preview: line.showPreview,
     hint,
-    immediate: actions.playerInstance, tap: tapScreen,
+    immediate: actions.playerInstance, tap: tapScreen, onPlayerTap:actions.screen.onPlayerTap,
   })
   let item = null,
     source = '',
@@ -72,12 +73,25 @@ export function player(actions) {
     clearTimeout(feedbackTimer)
     feedbackTimer = setTimeout(() => ($('#feedback').hidden = true), 1000)
   }
+  let levelTimer
+  function level(name, value, maximum) {
+    const gauge = document.getElementById(name + 'Gauge')
+    gauge.style.setProperty('--fill', (100 * value / maximum) + '%')
+    gauge.querySelector('b').textContent = Math.round(100 * value) + '%'
+  }
+  function revealLevel() {
+    stage.classList.remove('resumeTap')
+    stage.classList.add('levelChange')
+    wake()
+    clearTimeout(levelTimer)
+    levelTimer = setTimeout(() => stage.classList.remove('levelChange'), 1200)
+  }
   function wake() {
     stage.classList.remove('sleep')
     clearTimeout(sleeping)
     sleeping = setTimeout(() => {
       if (
-        (playing() || actions.playerInstance) &&
+        item &&
         !stage.classList.contains('bars') &&
         jumps.hidden &&
         !document.querySelector('dialog[open],:popover-open')
@@ -93,7 +107,7 @@ export function player(actions) {
   function tapScreen() {
     if (!item || !blank.hidden) return
     actions.screen.onPlayerTap()
-    if (actions.playerInstance) {
+    if (!playing() || actions.playerInstance) {
       if (playing()) { stage.classList.remove('resumeTap'); pause() }
       else { stage.classList.add('resumeTap'); play(); stage.classList.add('sleep') }
       return
@@ -110,16 +124,18 @@ export function player(actions) {
     if (!jumps.hidden) tapTimer = setTimeout(hideJumps, 3500)
   }
   function controls() {
-    if(actions.playerInstance) {
-      $('#playerMeters').hidden = !playing()
-      $('#playerMeters meter').value = video.muted ? 0 : video.volume
-    }
+    stage.classList.toggle('isPlaying', playing())
+    stage.classList.toggle('hasMedia', !!item && blank.hidden)
     const label = playing() ? 'Pause' : 'Play'
     const play = $('#transport .play')
     play.title = label + ' (Space)'
     play.setAttribute('aria-label', label)
     play.classList.toggle('playing', playing())
     play.innerHTML = icon(label.toLowerCase())
+    const centre = $('#pictureTransport [data-act=play]')
+    centre.innerHTML = icon(label.toLowerCase())
+    centre.title = label
+    centre.setAttribute('aria-label', label)
     taps.setPlayback(label)
     btn('undo').disabled = !history.length
     btn('ab').classList.toggle('on', loop)
@@ -145,13 +161,14 @@ export function player(actions) {
     wake()
   }
   function volume(value) {
+    if (item) revealLevel()
     video.volume = clamp(value, 0, 1)
     video.muted = !value
     volumeUI()
   }
   function volumeUI() {
     const value = video.muted ? 0 : video.volume
-    $('#playerMeters meter').value = value
+    level('volume', value, 1)
     $('#volume').value = value
     $('#volume').style.setProperty('--vol', value * 100 + '%')
     btn('mute').innerHTML = icon(value ? 'volume-2' : 'volume-x')
@@ -251,7 +268,9 @@ export function player(actions) {
   function load(next, start = 0, autoplay = false, file = next.file) {
     prioritizePlayback(350)
     const same = next === item
+    const view = same && touch.snapshot()
     closeSource()
+    if (view) touch.restore(view)
     if (!same && item) {
       if (item.linkedPath && !item.offline) item.file = null
     }
@@ -858,7 +877,7 @@ export function player(actions) {
               touch.getBrightness() +
               '">',
           )
-          box.querySelector('input').oninput = (e) => touch.brightness(+e.target.value)
+          box.querySelector('input').oninput = (e) => { touch.brightness(+e.target.value); revealLevel() }
         },
       ],
       document.pictureInPictureEnabled && video.videoWidth
@@ -889,9 +908,10 @@ export function player(actions) {
   const showSeek = () => { stage.classList.remove('resumeTap'); stage.classList.add('showSeek'); wake() }
   stage.addEventListener('pointerdown', showSeek)
   stage.addEventListener('pointermove', e => {
-    if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) showSeek()
+    if (e.pointerType === 'mouse') showSeek()
     else wake()
   })
+  stage.addEventListener('pointerenter', e => { if(e.pointerType === 'mouse') showSeek() })
   stage.addEventListener('keydown', showSeek)
   document.addEventListener('fullscreenchange', controls)
   const hidden = () => {
@@ -910,6 +930,7 @@ export function player(actions) {
   volumeUI()
   return {
     video,
+    pictureView: touch.snapshot, restorePicture:touch.restore,
     reloadPlayback,
     background,
     media,

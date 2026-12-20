@@ -1,3 +1,4 @@
+import { librarySources } from './playlist-sources.js'
 import {libraryArchives} from './library-archive.js'
 import { playerWindows, takePlayer, canPop, playerInstance } from './player-window.js'
 import { configureDrops } from './drop.js'
@@ -153,8 +154,8 @@ const windows = playerWindows(localDeck,state,{
   items: () => items,
   resize: () => layout.resize(),
   save,changed,
-  restore(item,time,play) {
-    if (item) run(() => load(item,time,play))
+  restore(item,time,play,picture) {
+    if (item) run(() => load(item,time,play,false,picture))
     else stop()
   },
 })
@@ -371,7 +372,7 @@ function revealCurrent() {
     pane.scrollTop += box.top - bounds.top - Math.max(0,(bounds.height-box.height)/2)
   }
 }
-async function load(item, start = 0, autoplay = true, automatic = true) {
+async function load(item, start = 0, autoplay = true, automatic = true, picture = null) {
   if (!playerInstance && windows.activeHost()) return windows.activeHost().controls.load(item,start,autoplay)
   const seq = ++request
   const previous = deck.active()
@@ -394,6 +395,7 @@ async function load(item, start = 0, autoplay = true, automatic = true) {
   if (seq !== request) return
   if (autoplay && item.file) item.opened = Date.now()
   deck.load(item, start, autoplay)
+  if (picture) deck.restorePicture(picture)
   layout.surface(item)
   if (browsing()) browser.current()
   thumbnails.refresh()
@@ -1057,6 +1059,10 @@ const commands = {
   queue: () => view('queue'),
   pin: layout.togglePin,
   tapSettings, manageList,
+  libraryMedia: () => librarySources(state, ids => {
+    const wanted = new Set(ids)
+    share(items.filter(item=>wanted.has(item.id)), 'library')
+  }, folder => pick('library',folder)),
   collectionFiles: () => pick(page),
   collectionFolder: () => pick(page,true),
   appFull: () => screen.toggle(),
@@ -1251,7 +1257,7 @@ async function boot() {
     deck.volume(handover.level)
     deck.video.muted = handover.muted
     deck.setSpeed(handover.speed)
-    if (handover.item) await load(handover.item,handover.time,handover.play)
+    if (handover.item) await load(handover.item,handover.time,handover.play,false,handover.picture)
     else stop()
   } else if (host?.preset) {
     const item=items.find(m=>m.id===state.queue[state.index])

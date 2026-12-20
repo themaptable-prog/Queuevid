@@ -3722,10 +3722,6 @@ body:has(#player.pinned:not(.focus)) {
 }
 #remoteSeek { min-width:48px; width:clamp(56px,14vw,200px); accent-color:var(--bright) }
 .qRow.otherPlayer { box-shadow:inset 3px 0 #5ebbb8 }
-#playerMeters { position:absolute;right:14px;bottom:76px;display:grid;gap:4px;background:#151519bb;border-radius:8px;padding:8px;color:white;pointer-events:none;font-size:12px }
-#playerMeters label {display:flex;justify-content:space-between;gap:8px}
-#playerMeters meter {width:65px}
-#stage.sleep #playerMeters {opacity:0}
 .playerQueue {border-bottom:1px solid var(--line);padding:8px}
 .playerQueue ol {min-height:28px}
 .playerQueue li {cursor:grab}
@@ -3741,6 +3737,32 @@ body:has(#player.pinned:not(.focus)) {
   #remoteControls {flex-wrap:wrap}
   #remoteSeek {order:5;flex:1 0 90%}
 }
+#picture { position:absolute; inset:0; pointer-events:none; transform-origin:center }
+#playerMeters { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .14s }
+#stage.hasMedia.isPlaying:not(.sleep):not(.resumeTap) #playerMeters,
+#stage.hasMedia.levelChange #playerMeters { opacity:1 }
+.levelGauge {
+  position:absolute; top:50%; transform:translateY(-50%); height:clamp(40px,32%,210px);
+  width:clamp(20px,4%,40px); border-radius:7px; background:rgb(75 75 75 / .45);
+  box-shadow:inset 0 0 0 1px rgb(190 190 190 / .23); color:#eee;
+}
+#brightnessGauge { left:clamp(12px,3%,36px); --fill:50% }
+#volumeGauge { right:clamp(12px,3%,36px); --fill:80% }
+.levelGauge i { position:absolute; inset:auto 0 0; height:var(--fill); border-radius:inherit; background:rgb(166 166 166 / .62) }
+.levelGauge span { position:absolute; bottom:calc(100% + 4px); font-size:clamp(10px,1.3vw,13px); text-shadow:0 1px 3px black; white-space:nowrap }
+#volumeGauge span {right:0}
+#pictureTransport { position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%); display:flex; align-items:center; gap:clamp(8px,2vw,24px); pointer-events:none; visibility:hidden }
+#stage.hasMedia:not(.sleep):not(.resumeTap):has(#jumps[hidden]) #pictureTransport { visibility:visible }
+#pictureTransport button {pointer-events:auto; width:clamp(38px,5vw,60px); height:clamp(38px,5vw,60px); background:#171719ab; border:1px solid #ffffff45; border-radius:50%; color:white }
+#pictureTransport button[data-act=play] {width:clamp(46px,6vw,74px);height:clamp(46px,6vw,74px)}
+#pictureTransport svg {width:46%;height:46%;fill:currentColor}
+#stage:has(#blank:not([hidden])) :is(#pictureTransport,#playerMeters){display:none}
+#browse[data-mode=review] [data-act=libraryMedia] {display:none}
+@media(max-width:640px){#browse .head [data-act=libraryMedia]{font-size:0;gap:0}}
+#player #transport #volume {display:none}
+#pictureTransport button {width:calc(var(--transport-size,64px)*.8);height:calc(var(--transport-size,64px)*.8)}
+#pictureTransport button[data-act=play] {width:var(--transport-size,64px);height:var(--transport-size,64px)}
+#zoomReadout {color:#eee;font-size:12px;text-shadow:0 1px 3px black}
 
 /* Keep the list and tabs visible and interactive throughout an external drag. */
 #drop {
@@ -3804,9 +3826,11 @@ body:has(#player.pinned:not(.focus)) {
           <section id="stage" aria-label="Media player">
             <div id="ambience" aria-hidden="true"></div>
             <div id="surface">
+              <div id="picture">
               <video playsinline preload="auto" id="video" poster="./assets/0.jpg"></video>
               <canvas id="softwareVideo" hidden aria-label="Software video output"></canvas>
               <div class="audioOnly" hidden><i data-icon="audio-lines"></i><strong></strong></div>
+              </div>
               <div id="blank" hidden data-controls></div>
               <div id="idleTools" data-controls>
                 <button data-window-action data-act="newPlayer" data-icon="plus" title="New player window" hidden></button>
@@ -3817,14 +3841,22 @@ body:has(#player.pinned:not(.focus)) {
                 <button data-act="showTabs" data-icon="panel-right" title="Show controls and tabs"></button>
               </div>
               <div id="jumps" hidden data-controls></div>
-              <div id="playerMeters" hidden><label>Volume <meter min="0" max="1"></meter></label><label>Brightness <meter min="0" max="2" value="1"></meter></label></div>
+              <div id="playerMeters" aria-hidden="true">
+                <div class="levelGauge" id="brightnessGauge"><span>Brightness <b>100%</b></span><i></i></div>
+                <div class="levelGauge" id="volumeGauge"><span>Volume <b>80%</b></span><i></i></div>
+              </div>
+              <div id="pictureTransport" role="group" aria-label="Playback">
+                <button data-act="prev" data-icon="skip-back" title="Restart or play previous file"></button>
+                <button data-act="play" data-icon="play" title="Play"></button>
+                <button data-act="next" data-icon="skip-forward" title="Play next file"></button>
+              </div>
               <div id="feedback" hidden></div>
             </div>
             <div id="openingMedia" hidden data-controls><span role="status"></span><button data-icon="x" title="Cancel" aria-label="Cancel opening media"></button></div>
             <div id="topOverlay" class="flex" data-controls>
               <div class="grow ellipsis">
                 <h1 id="title">Beyond the Ridge</h1>
-                <div id="spec"></div>
+                <div id="spec"></div><small id="zoomReadout" hidden></small>
               </div>
               <button class="focusOnly" data-act="sources" data-icon="folder-open" title="Open files and folders"></button>
               <button data-act="bookmark" data-icon="bookmark" title="Add timecoded note (B)"></button>
@@ -3938,6 +3970,7 @@ body:has(#player.pinned:not(.focus)) {
           >
             Export notes
           </button>
+          <button class="secondary" data-act="libraryMedia" data-icon="list-plus" title="Add media to Library">Add media</button>
           <button class="secondary" data-act="manageList" data-icon="folder-plus" title="Add files or manage folders">Manage</button>
           <button data-act="filters" data-icon="settings-2" title="Search, sort and filter" aria-controls="filters" aria-expanded="false"></button>
           <div class="lib-layout" role="group" aria-label="Library view">
@@ -24953,6 +24986,477 @@ async function picker(remote, original, onFolder) {
   return files2;
 }
 
+// js/storage.js
+var scope = new URL("../", queuevidModuleURL).pathname;
+var fields = [
+  "id",
+  "inLibrary",
+  "inReview",
+  "name",
+  "title",
+  "folder",
+  "size",
+  "type",
+  "modified",
+  "created",
+  "opened",
+  "watched",
+  "duration",
+  "status",
+  "notes",
+  "ranges",
+  "position",
+  "track",
+  "demo",
+  "offline",
+  "handle",
+  "sourcePath",
+  "linkedPath",
+  "frameDuration",
+  "markIn",
+  "markOut"
+];
+var extensions = [
+  "mp4",
+  "webm",
+  "mov",
+  "m4v",
+  "mkv",
+  "avi",
+  "mpg",
+  "mpeg",
+  "m2ts",
+  "mts",
+  "ts",
+  "wmv",
+  "flv",
+  "3gp",
+  "3g2",
+  "ogv",
+  "vob",
+  "hevc",
+  "mxf",
+  "mp3",
+  "wav",
+  "aif",
+  "aiff",
+  "flac",
+  "m4a",
+  "m4b",
+  "aac",
+  "ogg",
+  "oga",
+  "opus",
+  "wma",
+  "weba",
+  "ac3",
+  "dts",
+  "amr",
+  "caf",
+  ..."asf divx rm rmvb mka wv ape au m2v m1v m2t m2a mp2 f4v 3gpp 3gpp2 avc h264 h265 ivf w64 voc tta dsf mpv eac3 asf".split(" ")
+];
+function isMedia(file) {
+  return /^(video|audio)\//.test(file.type) || extensions.includes(file.name.split(".").pop().toLowerCase());
+}
+var opening;
+function database() {
+  if (!opening) {
+    opening = new Promise((resolve, reject) => {
+      const request2 = indexedDB.open("queuevid-library:" + scope, 1);
+      request2.onupgradeneeded = () => {
+        const db2 = request2.result;
+        db2.createObjectStore("state");
+        db2.createObjectStore("copies");
+        db2.createObjectStore("folders", { autoIncrement: true });
+      };
+      request2.onblocked = () => reject(new Error("Another Queuevid window is using the library."));
+      request2.onerror = () => reject(request2.error);
+      request2.onsuccess = () => {
+        const db2 = request2.result;
+        db2.onversionchange = () => {
+          db2.close();
+          opening = null;
+        };
+        resolve(db2);
+      };
+    });
+  }
+  return opening;
+}
+async function transaction(names2, mode, start) {
+  const db2 = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db2.transaction(names2, mode);
+    tx.onabort = () => reject(tx.error || new Error("Storage operation interrupted"));
+    try {
+      const readResult = start(...names2.map((name) => tx.objectStore(name)));
+      tx.oncomplete = () => resolve(readResult?.());
+    } catch (error) {
+      tx.abort();
+      reject(error);
+    }
+  });
+}
+function recordsFor(items2) {
+  return items2.map((item) => {
+    const record2 = {};
+    for (const key2 of fields) if (item[key2] !== void 0) record2[key2] = item[key2];
+    return record2;
+  });
+}
+function write(state2, copies, items2, session2, owner) {
+  const ids = new Set(items2.map((record2) => record2.id));
+  state2.put({ items: items2, session: session2, owner }, "current");
+  const keys = copies.getAllKeys();
+  keys.onsuccess = () => {
+    for (const id2 of keys.result) if (!ids.has(id2)) copies.delete(id2);
+  };
+}
+function save(items2, session2, owner, originals = []) {
+  const records = recordsFor(items2);
+  return transaction(["state", "copies"], "readwrite", (state2, copies) => {
+    write(state2, copies, records, session2, owner);
+    for (const m of originals) copies.put(m.file, m.id);
+  });
+}
+function saveCollections(items2, { playlists, pathFolders }, owner) {
+  const records = recordsFor(items2);
+  return transaction(["state", "copies"], "readwrite", (state2, copies) => {
+    let saved = false;
+    const read2 = state2.get("current");
+    read2.onsuccess = () => {
+      if (read2.result?.owner !== owner) return;
+      const session2 = { ...read2.result.session, playlists, pathFolders };
+      const keep2 = new Set(session2.savedSession?.queue);
+      for (const library2 of session2.libraryShelf || []) for (const id2 of library2.ids) keep2.add(id2);
+      for (const player2 of session2.closedPlayers || []) for (const id2 of player2.queue) keep2.add(id2);
+      for (const list2 of playlists) for (const id2 of list2.ids) keep2.add(id2);
+      const referenced = records.filter((item) => item.inReview || item.inLibrary || keep2.has(item.id));
+      try {
+        write(state2, copies, referenced, session2, owner);
+        saved = true;
+      } catch {
+        state2.transaction.abort();
+      }
+    };
+    return () => saved;
+  });
+}
+async function keep(item, enabled = true) {
+  if (enabled && !item.file) throw new Error("Reconnect this file before keeping a copy.");
+  const copy = enabled && await materialize(item.file);
+  await transaction(["copies"], "readwrite", (copies) => {
+    if (enabled) copies.put(copy, item.id);
+    else copies.delete(item.id);
+  });
+  item.offline = enabled;
+}
+async function permitted(handle, prompt) {
+  if (!handle.queryPermission) return true;
+  const options3 = { mode: "read" };
+  if (await handle.queryPermission(options3) === "granted") return true;
+  return prompt && await handle.requestPermission(options3) === "granted";
+}
+async function readFile(handle, prompt) {
+  try {
+    if (handle && await permitted(handle, prompt)) return await handle.getFile();
+  } catch {
+  }
+  return null;
+}
+async function originalFile(item, prompt) {
+  const file = await readFile(item.handle, prompt);
+  if (!file || file.name !== item.name) return null;
+  if (item.size != null && file.size !== item.size) return null;
+  if (item.modified != null && file.lastModified !== item.modified) return null;
+  return file;
+}
+function reconnect2(item) {
+  return originalFile(item, true);
+}
+async function load() {
+  return transaction(["state", "copies"], "readonly", (state2, copies) => {
+    const saved = state2.get("current");
+    const copiesById = copies.getAllKeys();
+    return () => {
+      const data = saved.result || { items: [], session: {} };
+      const ids = new Set(copiesById.result);
+      for (const item of data.items) {
+        item.offline = ids.has(item.id);
+        item.file = null;
+      }
+      return data;
+    };
+  });
+}
+async function restoreFile(item) {
+  if (item.file || !item.offline && !item.handle) return item.file;
+  if (item.offline) {
+    const copy = await transaction(["copies"], "readonly", (copies) => {
+      const entry = copies.get(item.id);
+      return () => entry.result;
+    });
+    if (copy) return copy;
+  }
+  return originalFile(item, false);
+}
+function inputFiles(directory) {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.multiple = true;
+    if (directory) input.webkitdirectory = true;
+    else input.accept = ["audio/*", "video/*", ...extensions.map((ext) => "." + ext)].join(",");
+    input.oncancel = () => resolve([]);
+    input.onchange = () => resolve(
+      [...input.files].filter(isMedia).map((file) => ({
+        file,
+        handle: null,
+        folder: (file.webkitRelativePath || "").split("/").slice(0, -1).join("/")
+      }))
+    );
+    input.click();
+  });
+}
+async function pickFiles() {
+  if (location.protocol === "queuevid:" || !window.showOpenFilePicker) return inputFiles(false);
+  try {
+    const handles = await window.showOpenFilePicker({ multiple: true });
+    const entries = [];
+    for (const handle of handles) {
+      const file = await readFile(handle, false);
+      if (file && isMedia(file)) entries.push({ file, handle, folder: "" });
+    }
+    return entries;
+  } catch (error) {
+    if (error.name === "AbortError") return [];
+    if (error.name === "SecurityError") return inputFiles(false);
+    throw error;
+  }
+}
+async function scanFolder2(handle) {
+  if (!await permitted(handle, true)) throw new Error("Allow access to this folder to scan it.");
+  const entries = [];
+  async function visit(directory, folder3) {
+    for await (const child of directory.values()) {
+      if (child.kind === "directory") {
+        try {
+          await visit(child, folder3 + "/" + child.name);
+        } catch (error) {
+          if (!["NotAllowedError", "NotFoundError", "NotReadableError"].includes(error.name)) throw error;
+        }
+      } else {
+        const file = await readFile(child, false);
+        if (file && isMedia(file)) entries.push({ file, handle: child, folder: folder3 });
+      }
+    }
+  }
+  await visit(handle, handle.name);
+  const collator2 = new Intl.Collator(void 0, { numeric: true });
+  return entries.sort(
+    (a, b2) => collator2.compare(a.folder, b2.folder) || collator2.compare(a.file.name, b2.file.name)
+  );
+}
+function folderEntries() {
+  return transaction(["folders"], "readonly", (folders) => {
+    const keys = folders.getAllKeys();
+    const handles = folders.getAll();
+    return () => handles.result.map((handle, index2) => ({ handle, key: keys.result[index2] }));
+  });
+}
+async function getFolders() {
+  return (await folderEntries()).map((entry) => entry.handle);
+}
+async function folderKey(handle) {
+  for (const entry of await folderEntries()) {
+    if (await entry.handle.isSameEntry(handle)) return entry.key;
+  }
+}
+async function forgetFolder(handle) {
+  const key2 = await folderKey(handle);
+  if (key2 !== void 0)
+    await transaction(["folders"], "readwrite", (folders) => {
+      folders.delete(key2);
+    });
+}
+async function pickFolder(remember3 = false) {
+  if (location.protocol === "queuevid:" || !window.showDirectoryPicker) return inputFiles(true);
+  let handle;
+  try {
+    handle = await window.showDirectoryPicker({ mode: "read" });
+  } catch (error) {
+    if (error.name === "AbortError") return [];
+    if (error.name === "SecurityError") return inputFiles(true);
+    throw error;
+  }
+  const entries = await scanFolder2(handle);
+  if (!remember3) return entries;
+  try {
+    const key2 = await folderKey(handle);
+    await transaction(["folders"], "readwrite", (folders) => {
+      if (key2 === void 0) folders.add(handle);
+      else folders.put(handle, key2);
+    });
+  } catch {
+  }
+  return entries;
+}
+
+// js/playlist-sources.js
+var countText = (count) => count + (count === 1 ? " file" : " files");
+function playlistSources({ target, state: state2, library: library2, folderPaths: folderPaths2, addIDs, addEntries }) {
+  const others = state2.playlists.filter((list2) => list2 !== target);
+  const hasFolders = library2.some((file) => file.folder);
+  const available2 = others.filter((list2) => list2.ids.length);
+  const options3 = [
+    ["queue", "list-video", "Current queue", countText(state2.queue.length), state2.queue.length, () => addIDs(state2.queue)],
+    [
+      "playlist",
+      "list-music",
+      "Another playlist",
+      available2.length ? "Choose one" : "No other playlists with files",
+      available2.length,
+      () => pickPlaylist(others, state2, addIDs)
+    ],
+    [
+      "library",
+      "library",
+      "Entire library",
+      countText(library2.length),
+      library2.length,
+      () => addIDs(library2.map((file) => file.id))
+    ],
+    [
+      "folders",
+      "folder",
+      "Library folders",
+      hasFolders ? "Choose one or more" : "No folders in Library",
+      hasFolders,
+      () => pickLibraryFolders(library2, folderPaths2, addIDs)
+    ],
+    ["files", "files", "Choose files", "From this device", true, async () => addEntries(await pickFiles())],
+    ["folder", "folder-open", "Choose a folder", "Includes subfolders", true, async () => addEntries(await pickFolder(false))]
+  ];
+  const box = modal(
+    "Add to " + target.name,
+    '<div class="playlistSources" data-add-to-selection>' + options3.map(
+      ([key2, glyph, label, detail, enabled]) => '<button class="option" data-source="' + key2 + '"' + (enabled ? "" : " disabled") + ">" + icon(glyph) + "<span>" + label + "<small>" + detail + "</small></span></button>"
+    ).join("") + "</div><p>Files are added at the end. Repeated entries are kept.</p>"
+  );
+  box.querySelectorAll("[data-source]").forEach((button2, i17) => {
+    button2.onclick = () => {
+      box.close();
+      run(options3[i17][5]);
+    };
+  });
+}
+function librarySources(state2, addIDs, pick3) {
+  const box = modal(
+    "Add to Library",
+    '<div class="playlistSources" data-add-to-selection="library"><button class="option" data-source="queue">' + icon("list-video") + "Current queue \xB7 " + countText(state2.queue.length) + '</button><button class="option" data-source="playlist">' + icon("list-music") + 'Choose a playlist</button><button class="option" data-source="files">' + icon("files") + 'Choose files</button><button class="option" data-source="folder">' + icon("folder-open") + "Choose a folder</button></div>"
+  );
+  const source = (key2) => box.querySelector('[data-source="' + key2 + '"]');
+  source("queue").disabled = !state2.queue.length;
+  source("playlist").disabled = !state2.playlists.some((list2) => list2.ids.length);
+  source("queue").onclick = () => {
+    box.close();
+    addIDs(state2.queue);
+  };
+  source("playlist").onclick = () => pickPlaylist([...state2.playlists], state2, addIDs, "library");
+  for (const key2 of ["files", "folder"]) source(key2).onclick = () => {
+    box.close();
+    run(() => pick3(key2 === "folder"));
+  };
+}
+function pickPlaylist(lists, state2, addIDs, destination = "lists") {
+  const box = modal(
+    destination === "library" ? "Add playlist to Library" : "Add another playlist",
+    '<div class="playlistSources" data-add-to-selection="' + destination + '">' + lists.map(
+      (list2) => '<button class="option"' + (list2.ids.length ? "" : " disabled") + ">" + icon("list-music") + "<span>" + esc(list2.name) + "<small>" + countText(list2.ids.length) + "</small></span></button>"
+    ).join("") + "</div>"
+  );
+  box.querySelectorAll(".option").forEach((button2, i17) => {
+    button2.onclick = () => {
+      box.close();
+      if (!state2.playlists.includes(lists[i17])) return toast("Source playlist already removed");
+      addIDs(lists[i17].ids);
+    };
+  });
+}
+function pickLibraryFolders(library2, folderPaths2, addIDs) {
+  const paths = /* @__PURE__ */ new Map();
+  const rows = [];
+  for (const file of library2) {
+    if (!file.folder) continue;
+    const parents = folderPaths2(file.folder);
+    const direct = parents.at(-1);
+    if (!direct) continue;
+    rows.push({ id: file.id, parents, direct });
+    for (const path of parents) {
+      if (!paths.has(path)) paths.set(path, { direct: 0, total: 0 });
+      paths.get(path).total++;
+    }
+    paths.get(direct).direct++;
+  }
+  if (!paths.size) return toast("No folders in Library");
+  const collator2 = new Intl.Collator(void 0, { numeric: true });
+  const sorted = [...paths.keys()].sort((a, b2) => {
+    const x = a.split("/");
+    const y = b2.split("/");
+    for (let i17 = 0; i17 < Math.min(x.length, y.length); i17++) {
+      const order2 = collator2.compare(x[i17], y[i17]);
+      if (order2) return order2;
+    }
+    return x.length - y.length;
+  });
+  const box = modal(
+    "Add library folders",
+    (paths.size > 8 ? '<input type="search" placeholder="Find folders" aria-label="Find library folders">' : "") + '<label class="check"><input id="includeNested" type="checkbox" checked>Include subfolders</label><div class="playlistFolders">' + sorted.map((path) => '<label class="check"><input type="checkbox"><span>' + esc(path) + "</span><small></small></label>").join("") + '<p hidden>No matching folders</p></div><div class="actions"><button data-close>Cancel</button><button class="primary" aria-live="polite"></button></div>'
+  );
+  const recursive = box.querySelector("#includeNested");
+  const confirm = box.querySelector(".primary");
+  const checks = [...box.querySelectorAll(".playlistFolders input")];
+  const search = box.querySelector("input[type=search]");
+  if (search) search.oninput = () => {
+    const term = search.value.trim().toLocaleLowerCase();
+    let matches = 0;
+    checks.forEach((input, i17) => {
+      const match = sorted[i17].toLocaleLowerCase().includes(term);
+      if (match) matches++;
+      input.parentElement.hidden = !match;
+    });
+    box.querySelector(".playlistFolders p").hidden = !!matches;
+  };
+  const chosen = /* @__PURE__ */ new Set();
+  let ids;
+  function update2() {
+    ids = rows.filter((row) => recursive.checked ? row.parents.some((path) => chosen.has(path)) : chosen.has(row.direct)).map((row) => row.id);
+    confirm.textContent = "Add " + countText(ids.length);
+    confirm.disabled = !ids.length;
+  }
+  checks.forEach((input, i17) => {
+    input.onchange = () => {
+      if (input.checked) chosen.add(sorted[i17]);
+      else chosen.delete(sorted[i17]);
+      update2();
+    };
+  });
+  recursive.onchange = () => {
+    checks.forEach((input, i17) => {
+      const counts = paths.get(sorted[i17]);
+      const count = recursive.checked ? counts.total : counts.direct;
+      input.parentElement.querySelector("small").textContent = count;
+      input.disabled = !count;
+    });
+    update2();
+  };
+  recursive.onchange();
+  confirm.onclick = () => {
+    box.close();
+    addIDs(ids);
+  };
+}
+
 // js/frame-times.js
 var completed = /* @__PURE__ */ new WeakMap();
 async function frameTimes(file, signal) {
@@ -25137,7 +25641,7 @@ async function waveform(file, duration, signal, update2) {
 }
 
 // js/analysis.js
-var scope = new URL("../", queuevidModuleURL).pathname;
+var scope2 = new URL("../", queuevidModuleURL).pathname;
 var cache;
 var deferUntil2 = 0;
 var workers = /* @__PURE__ */ new Set();
@@ -25154,7 +25658,7 @@ async function yieldToPlayback(signal) {
 function openCache() {
   return cache ??= new Promise((resolve) => {
     try {
-      const request2 = indexedDB.open("queuevid-analysis:" + scope, 1);
+      const request2 = indexedDB.open("queuevid-analysis:" + scope2, 1);
       request2.onupgradeneeded = () => request2.result.createObjectStore("results");
       request2.onsuccess = () => {
         request2.result.onversionchange = () => {
@@ -25483,322 +25987,6 @@ async function writeAnalysis(item, mode, result) {
     tx.oncomplete = resolve;
     tx.onabort = () => reject(tx.error || Error("Analysis import interrupted."));
   });
-}
-
-// js/storage.js
-var scope2 = new URL("../", queuevidModuleURL).pathname;
-var fields = [
-  "id",
-  "inLibrary",
-  "inReview",
-  "name",
-  "title",
-  "folder",
-  "size",
-  "type",
-  "modified",
-  "created",
-  "opened",
-  "watched",
-  "duration",
-  "status",
-  "notes",
-  "ranges",
-  "position",
-  "track",
-  "demo",
-  "offline",
-  "handle",
-  "sourcePath",
-  "linkedPath",
-  "frameDuration",
-  "markIn",
-  "markOut"
-];
-var extensions = [
-  "mp4",
-  "webm",
-  "mov",
-  "m4v",
-  "mkv",
-  "avi",
-  "mpg",
-  "mpeg",
-  "m2ts",
-  "mts",
-  "ts",
-  "wmv",
-  "flv",
-  "3gp",
-  "3g2",
-  "ogv",
-  "vob",
-  "hevc",
-  "mxf",
-  "mp3",
-  "wav",
-  "aif",
-  "aiff",
-  "flac",
-  "m4a",
-  "m4b",
-  "aac",
-  "ogg",
-  "oga",
-  "opus",
-  "wma",
-  "weba",
-  "ac3",
-  "dts",
-  "amr",
-  "caf",
-  ..."asf divx rm rmvb mka wv ape au m2v m1v m2t m2a mp2 f4v 3gpp 3gpp2 avc h264 h265 ivf w64 voc tta dsf mpv eac3 asf".split(" ")
-];
-function isMedia(file) {
-  return /^(video|audio)\//.test(file.type) || extensions.includes(file.name.split(".").pop().toLowerCase());
-}
-var opening;
-function database() {
-  if (!opening) {
-    opening = new Promise((resolve, reject) => {
-      const request2 = indexedDB.open("queuevid-library:" + scope2, 1);
-      request2.onupgradeneeded = () => {
-        const db2 = request2.result;
-        db2.createObjectStore("state");
-        db2.createObjectStore("copies");
-        db2.createObjectStore("folders", { autoIncrement: true });
-      };
-      request2.onblocked = () => reject(new Error("Another Queuevid window is using the library."));
-      request2.onerror = () => reject(request2.error);
-      request2.onsuccess = () => {
-        const db2 = request2.result;
-        db2.onversionchange = () => {
-          db2.close();
-          opening = null;
-        };
-        resolve(db2);
-      };
-    });
-  }
-  return opening;
-}
-async function transaction(names2, mode, start) {
-  const db2 = await database();
-  return new Promise((resolve, reject) => {
-    const tx = db2.transaction(names2, mode);
-    tx.onabort = () => reject(tx.error || new Error("Storage operation interrupted"));
-    try {
-      const readResult = start(...names2.map((name) => tx.objectStore(name)));
-      tx.oncomplete = () => resolve(readResult?.());
-    } catch (error) {
-      tx.abort();
-      reject(error);
-    }
-  });
-}
-function recordsFor(items2) {
-  return items2.map((item) => {
-    const record2 = {};
-    for (const key2 of fields) if (item[key2] !== void 0) record2[key2] = item[key2];
-    return record2;
-  });
-}
-function write(state2, copies, items2, session2, owner) {
-  const ids = new Set(items2.map((record2) => record2.id));
-  state2.put({ items: items2, session: session2, owner }, "current");
-  const keys = copies.getAllKeys();
-  keys.onsuccess = () => {
-    for (const id2 of keys.result) if (!ids.has(id2)) copies.delete(id2);
-  };
-}
-function save(items2, session2, owner, originals = []) {
-  const records = recordsFor(items2);
-  return transaction(["state", "copies"], "readwrite", (state2, copies) => {
-    write(state2, copies, records, session2, owner);
-    for (const m of originals) copies.put(m.file, m.id);
-  });
-}
-function saveCollections(items2, { playlists, pathFolders }, owner) {
-  const records = recordsFor(items2);
-  return transaction(["state", "copies"], "readwrite", (state2, copies) => {
-    let saved = false;
-    const read2 = state2.get("current");
-    read2.onsuccess = () => {
-      if (read2.result?.owner !== owner) return;
-      const session2 = { ...read2.result.session, playlists, pathFolders };
-      const keep2 = new Set(session2.savedSession?.queue);
-      for (const library2 of session2.libraryShelf || []) for (const id2 of library2.ids) keep2.add(id2);
-      for (const player2 of session2.closedPlayers || []) for (const id2 of player2.queue) keep2.add(id2);
-      for (const list2 of playlists) for (const id2 of list2.ids) keep2.add(id2);
-      const referenced = records.filter((item) => item.inReview || item.inLibrary || keep2.has(item.id));
-      try {
-        write(state2, copies, referenced, session2, owner);
-        saved = true;
-      } catch {
-        state2.transaction.abort();
-      }
-    };
-    return () => saved;
-  });
-}
-async function keep(item, enabled = true) {
-  if (enabled && !item.file) throw new Error("Reconnect this file before keeping a copy.");
-  const copy = enabled && await materialize(item.file);
-  await transaction(["copies"], "readwrite", (copies) => {
-    if (enabled) copies.put(copy, item.id);
-    else copies.delete(item.id);
-  });
-  item.offline = enabled;
-}
-async function permitted(handle, prompt) {
-  if (!handle.queryPermission) return true;
-  const options3 = { mode: "read" };
-  if (await handle.queryPermission(options3) === "granted") return true;
-  return prompt && await handle.requestPermission(options3) === "granted";
-}
-async function readFile(handle, prompt) {
-  try {
-    if (handle && await permitted(handle, prompt)) return await handle.getFile();
-  } catch {
-  }
-  return null;
-}
-async function originalFile(item, prompt) {
-  const file = await readFile(item.handle, prompt);
-  if (!file || file.name !== item.name) return null;
-  if (item.size != null && file.size !== item.size) return null;
-  if (item.modified != null && file.lastModified !== item.modified) return null;
-  return file;
-}
-function reconnect2(item) {
-  return originalFile(item, true);
-}
-async function load() {
-  return transaction(["state", "copies"], "readonly", (state2, copies) => {
-    const saved = state2.get("current");
-    const copiesById = copies.getAllKeys();
-    return () => {
-      const data = saved.result || { items: [], session: {} };
-      const ids = new Set(copiesById.result);
-      for (const item of data.items) {
-        item.offline = ids.has(item.id);
-        item.file = null;
-      }
-      return data;
-    };
-  });
-}
-async function restoreFile(item) {
-  if (item.file || !item.offline && !item.handle) return item.file;
-  if (item.offline) {
-    const copy = await transaction(["copies"], "readonly", (copies) => {
-      const entry = copies.get(item.id);
-      return () => entry.result;
-    });
-    if (copy) return copy;
-  }
-  return originalFile(item, false);
-}
-function inputFiles(directory) {
-  return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.multiple = true;
-    if (directory) input.webkitdirectory = true;
-    else input.accept = ["audio/*", "video/*", ...extensions.map((ext) => "." + ext)].join(",");
-    input.oncancel = () => resolve([]);
-    input.onchange = () => resolve(
-      [...input.files].filter(isMedia).map((file) => ({
-        file,
-        handle: null,
-        folder: (file.webkitRelativePath || "").split("/").slice(0, -1).join("/")
-      }))
-    );
-    input.click();
-  });
-}
-async function pickFiles() {
-  if (location.protocol === "queuevid:" || !window.showOpenFilePicker) return inputFiles(false);
-  try {
-    const handles = await window.showOpenFilePicker({ multiple: true });
-    const entries = [];
-    for (const handle of handles) {
-      const file = await readFile(handle, false);
-      if (file && isMedia(file)) entries.push({ file, handle, folder: "" });
-    }
-    return entries;
-  } catch (error) {
-    if (error.name === "AbortError") return [];
-    if (error.name === "SecurityError") return inputFiles(false);
-    throw error;
-  }
-}
-async function scanFolder2(handle) {
-  if (!await permitted(handle, true)) throw new Error("Allow access to this folder to scan it.");
-  const entries = [];
-  async function visit(directory, folder3) {
-    for await (const child of directory.values()) {
-      if (child.kind === "directory") {
-        try {
-          await visit(child, folder3 + "/" + child.name);
-        } catch (error) {
-          if (!["NotAllowedError", "NotFoundError", "NotReadableError"].includes(error.name)) throw error;
-        }
-      } else {
-        const file = await readFile(child, false);
-        if (file && isMedia(file)) entries.push({ file, handle: child, folder: folder3 });
-      }
-    }
-  }
-  await visit(handle, handle.name);
-  const collator2 = new Intl.Collator(void 0, { numeric: true });
-  return entries.sort(
-    (a, b2) => collator2.compare(a.folder, b2.folder) || collator2.compare(a.file.name, b2.file.name)
-  );
-}
-function folderEntries() {
-  return transaction(["folders"], "readonly", (folders) => {
-    const keys = folders.getAllKeys();
-    const handles = folders.getAll();
-    return () => handles.result.map((handle, index2) => ({ handle, key: keys.result[index2] }));
-  });
-}
-async function getFolders() {
-  return (await folderEntries()).map((entry) => entry.handle);
-}
-async function folderKey(handle) {
-  for (const entry of await folderEntries()) {
-    if (await entry.handle.isSameEntry(handle)) return entry.key;
-  }
-}
-async function forgetFolder(handle) {
-  const key2 = await folderKey(handle);
-  if (key2 !== void 0)
-    await transaction(["folders"], "readwrite", (folders) => {
-      folders.delete(key2);
-    });
-}
-async function pickFolder(remember3 = false) {
-  if (location.protocol === "queuevid:" || !window.showDirectoryPicker) return inputFiles(true);
-  let handle;
-  try {
-    handle = await window.showDirectoryPicker({ mode: "read" });
-  } catch (error) {
-    if (error.name === "AbortError") return [];
-    if (error.name === "SecurityError") return inputFiles(true);
-    throw error;
-  }
-  const entries = await scanFolder2(handle);
-  if (!remember3) return entries;
-  try {
-    const key2 = await folderKey(handle);
-    await transaction(["folders"], "readwrite", (folders) => {
-      if (key2 === void 0) folders.add(handle);
-      else folders.put(handle, key2);
-    });
-  } catch {
-  }
-  return entries;
 }
 
 // js/samples.js
@@ -27600,7 +27788,9 @@ function playerWindows(local3, state2, callbacks) {
     if (!old) return;
     const source = old.player;
     let item = old.lastItem, time = item?.position || 0, play = false;
+    let picture;
     try {
+      picture = source.pictureView();
       item = source.active();
       time = item ? source.media().currentTime || item.position || 0 : 0;
       play = keepPlaying && source.playing();
@@ -27626,7 +27816,7 @@ function playerWindows(local3, state2, callbacks) {
       state2.desktopPlacement = "window";
     }
     paint();
-    callbacks.restore(item, time, play);
+    callbacks.restore(item, time, play, picture);
   }
   function bring() {
     if (linked && !linked.view.closed) {
@@ -27674,6 +27864,7 @@ function playerWindows(local3, state2, callbacks) {
         host2.lastItem = item;
         const time = item ? local3.media().currentTime || item.position || 0 : 0;
         const play = local3.playing() || entry.play;
+        const picture = local3.pictureView();
         const level = local3.video.volume;
         const muted = local3.video.muted;
         const speed = local3.getSpeed();
@@ -27684,7 +27875,7 @@ function playerWindows(local3, state2, callbacks) {
         local3.focus(false);
         paint();
         callbacks.changed();
-        return { item, time, play, level, speed, muted };
+        return { item, time, play, level, speed, muted, picture };
       },
       leave() {
         if (!host2.alive) return;
@@ -28043,13 +28234,13 @@ async function readDropEntries(roots, progress = () => {
 }
 function external(event) {
   const transfer = event.dataTransfer;
-  return transfer && (Array.from(transfer.types || []).includes("Files") || transfer.files?.length || Array.from(transfer.items || []).some((item) => item.kind === "file"));
+  return transfer && (Array.from(transfer.types || []).some((type) => ["files", "text/uri-list", "application/x-moz-file"].includes(type.toLowerCase())) || transfer.files?.length || Array.from(transfer.items || []).some((item) => item.kind === "file"));
 }
 function targetFor(target, destination) {
   const dialog = document.querySelector("dialog[open]");
   if (dialog) {
     const picker2 = dialog.querySelector("[data-add-to-selection],.playlistFolders");
-    return { dest: picker2 ? destination("lists") : null, picker: picker2 };
+    return { dest: picker2 ? destination(picker2.dataset.addToSelection === "library" ? "library" : "lists") : null, picker: picker2 };
   }
   const row = target.closest?.("[data-list]");
   const tab = target.closest?.('[role="tab"]');
@@ -28067,7 +28258,7 @@ function configureDrops({ destination, prepare, receive }) {
   status2.innerHTML = icon("folder-plus") + "<span></span>";
   const label = status2.querySelector("span");
   const listeners = new AbortController();
-  const on2 = (type, fn2) => window.addEventListener(type, fn2, { signal: listeners.signal });
+  const on2 = (type, fn2) => window.addEventListener(type, fn2, { capture: true, signal: listeners.signal });
   let marked, leaving, scanning = "", dragging = false;
   let pending3 = Promise.resolve();
   function show(text, top = false) {
@@ -28110,15 +28301,34 @@ function configureDrops({ destination, prepare, receive }) {
   on2("dragend", clear);
   on2("blur", clear);
   on2("drop", (event) => {
-    clear();
-    if (!external(event)) return;
+    if (!external(event)) {
+      clear();
+      return;
+    }
     event.preventDefault();
+    clear();
     try {
       const { dest, picker: picker2 } = targetFor(event.target, destination);
       if (!dest) return;
       const roots = captureDrop(event.dataTransfer);
       if (prepare?.(dest) === false) return;
       picker2?.closest("dialog").close();
+      if (!roots.length) {
+        let choose = function(folder3) {
+          box.close();
+          run(async () => {
+            const entries = await (folder3 ? pickFolder(false) : pickFiles());
+            if (entries.length) await receive(entries, dest);
+          });
+        };
+        const box = modal(
+          "Add to " + dest.label,
+          '<p>Chrome supplied a link. Choose the folder or files to give Queuevid access.</p><div class="actions"><button data-drop-files>Choose files</button><button class="primary" data-drop-folder>Choose folder</button></div>'
+        );
+        box.querySelector("[data-drop-files]").onclick = () => choose(false);
+        box.querySelector("[data-drop-folder]").onclick = () => choose(true);
+        return;
+      }
       pending3 = pending3.then(() => processDrop(roots, dest)).catch(report);
     } catch (error) {
       report(error);
@@ -28155,7 +28365,7 @@ function configureDrops({ destination, prepare, receive }) {
 }
 
 // js/version.js
-var version = "2026.12.21.4";
+var version = "2026.12.21.5";
 
 // js/web-update.js
 var webOrigin = /^https?:$/.test(location.protocol);
@@ -29364,6 +29574,7 @@ async function companionSetup(onReady) {
 var clamp2 = (value, min, max) => Math.max(min, Math.min(max, value));
 var controls = "button, input, select, textarea, a, [data-controls]";
 function gestures(surface, video, actions) {
+  const picture = surface.querySelector("#picture");
   const pointers = /* @__PURE__ */ new Map();
   let scale = 1;
   let light = 1;
@@ -29372,17 +29583,20 @@ function gestures(surface, video, actions) {
   let drag = null;
   let clickTimer = null;
   function render() {
-    const width = video.clientWidth;
-    const height = video.clientHeight;
-    const aspect = video.videoWidth / video.videoHeight || width / height;
+    const width = picture.clientWidth;
+    const height = picture.clientHeight;
+    const canvas = picture.querySelector("canvas");
+    const aspect = !canvas.hidden && canvas.width / canvas.height || video.videoWidth / video.videoHeight || width / height;
     if (width && height) {
       const overflowX = Math.max(0, Math.min(width, height * aspect) * scale - width);
       const overflowY = Math.max(0, Math.min(height, width / aspect) * scale - height);
       panX = clamp2(panX, -overflowX / 2, overflowX / 2);
       panY = clamp2(panY, -overflowY / 2, overflowY / 2);
     }
-    video.style.transform = scale === 1 ? "" : "translate(" + panX + "px," + panY + "px) scale(" + scale + ")";
-    document.getElementById("softwareVideo").style.transform = video.style.transform;
+    const readout = document.getElementById("zoomReadout");
+    readout.hidden = scale === 1;
+    readout.textContent = "Zoom " + Math.round(scale * 100) + "%";
+    picture.style.transform = scale === 1 ? "" : "translate(" + panX + "px," + panY + "px) scale(" + scale + ")";
     surface.style.cursor = scale > 1 ? "grab" : "";
   }
   function centre(point) {
@@ -29402,9 +29616,8 @@ function gestures(surface, video, actions) {
   }
   function brightness(value) {
     light = clamp2(value, 0.25, 2);
-    document.querySelector("#playerMeters label:last-child meter").value = light;
-    video.style.filter = light === 1 ? "" : "brightness(" + light + ")";
-    document.getElementById("softwareVideo").style.filter = video.style.filter;
+    picture.style.filter = light === 1 ? "" : "brightness(" + light + ")";
+    actions.level("brightness", light, 2);
   }
   function fit() {
     scale = 1;
@@ -29440,13 +29653,16 @@ function gestures(surface, video, actions) {
     };
   }
   surface.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0 || event.target.closest(controls) || pointers.size >= 2) return;
-    surface.setPointerCapture(event.pointerId);
+    const transportButton = event.target.closest("#pictureTransport button");
+    if (event.button !== 0 || event.target.closest(controls) && !transportButton || pointers.size >= 2) return;
+    if (!transportButton) surface.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, event);
     if (pointers.size === 1) {
       startDrag(event, "tap");
+      drag.button = transportButton;
     } else {
       if (drag.kind === "seek") actions.preview(null);
+      for (const id2 of pointers.keys()) surface.setPointerCapture(id2);
       drag = { ...pinch(), kind: "pinch", scale, panX, panY };
     }
   });
@@ -29467,7 +29683,10 @@ function gestures(surface, video, actions) {
     const box = surface.getBoundingClientRect();
     if (drag.kind === "tap") {
       if (Math.hypot(dx, dy2) < 8) return;
-      if (scale > 1) drag.kind = "pan";
+      if (drag.button) surface.setPointerCapture(event.pointerId);
+      const side = (drag.x - box.left) / box.width;
+      if (Math.abs(dy2) > Math.abs(dx) && (side < 0.2 || side > 0.8)) drag.kind = side < 0.5 ? "brightness" : "volume";
+      else if (scale > 1) drag.kind = "pan";
       else if (Math.abs(dx) > Math.abs(dy2)) drag.kind = "seek";
       else drag.kind = drag.x < box.left + box.width / 2 ? "brightness" : "volume";
     }
@@ -29482,14 +29701,15 @@ function gestures(surface, video, actions) {
       actions.preview(drag.position);
     } else if (drag.kind === "brightness") {
       brightness(drag.light + dy2 / box.height * 1.75);
-      actions.hint("Brightness " + Math.round(light * 100) + "%");
+      actions.revealLevel();
     } else if (drag.kind === "volume") {
       const volume = clamp2(drag.volume + dy2 / box.height, 0, 1);
       actions.volume(volume);
-      actions.hint("Volume " + Math.round(volume * 100) + "%");
+      actions.revealLevel();
     }
   });
   function finish(event) {
+    if (event.type === "lostpointercapture" && surface.hasPointerCapture(event.pointerId)) return;
     if (!pointers.delete(event.pointerId)) return;
     if (pointers.size) {
       startDrag(pointers.values().next().value, "pan");
@@ -29501,6 +29721,13 @@ function gestures(surface, video, actions) {
     if (event.type !== "pointerup") return;
     if (ended.kind === "seek" && ended.position !== void 0) actions.seek(ended.position);
     if (ended.kind !== "tap") return;
+    if (ended.button) {
+      if (event.pointerType === "touch") {
+        if (ended.button.dataset.act === "play") actions.onPlayerTap();
+        ended.button.click();
+      }
+      return;
+    }
     if (actions.immediate || event.pointerType !== "mouse") {
       actions.tap();
     } else if (clickTimer) {
@@ -29518,12 +29745,12 @@ function gestures(surface, video, actions) {
     surface.addEventListener(event, finish);
   }
   surface.addEventListener("touchend", (event) => {
-    if (event.cancelable && !event.target.closest(controls)) event.preventDefault();
+    if (event.cancelable && (!event.target.closest(controls) || event.target.closest("#pictureTransport button"))) event.preventDefault();
   }, { passive: false });
   surface.addEventListener(
     "wheel",
     (event) => {
-      if (event.target.closest(controls) || !event.deltaY) return;
+      if (event.target.closest(controls) && !event.target.closest("#pictureTransport") || !event.deltaY) return;
       event.preventDefault();
       actions.wake();
       zoom(event.deltaY > 0 ? -0.25 : 0.25, centre(event));
@@ -29532,7 +29759,18 @@ function gestures(surface, video, actions) {
   );
   new ResizeObserver(render).observe(video);
   video.addEventListener("loadedmetadata", render);
-  return { fit, zoom, reset, brightness, getZoom: () => scale, getBrightness: () => light };
+  function snapshot() {
+    return { scale, light, panX: panX / (picture.clientWidth || 1), panY: panY / (picture.clientHeight || 1) };
+  }
+  function restore2(view3) {
+    if (!view3) return;
+    scale = view3.scale;
+    panX = view3.panX * picture.clientWidth;
+    panY = view3.panY * picture.clientHeight;
+    brightness(view3.light);
+    render();
+  }
+  return { fit, zoom, reset, brightness, snapshot, restore: restore2, getZoom: () => scale, getBrightness: () => light };
 }
 
 // js/touch-controls.js
@@ -29624,6 +29862,11 @@ function tapOverlay(jumps) {
   let label = "Play", longest = 0;
   function fit() {
     const result = $("#modal[open] #tap-result");
+    const centreButton = $("#pictureTransport [data-act=play]");
+    centreButton.hidden = !prefs.centre;
+    const bounds = surface.getBoundingClientRect();
+    const buttonSize = Math.min(bounds.width / 5, bounds.height * 0.34, Math.max(prefs.minimum, Math.min(bounds.width, bounds.height) * prefs.ratio / 100));
+    surface.style.setProperty("--transport-size", buttonSize + "px");
     if (jumps.hidden && !result) return;
     const { width, height, top: y } = surface.getBoundingClientRect();
     if (!width || !height) return;
@@ -30901,6 +31144,8 @@ function player(actions) {
   const line = timeline(video, { wake, seek: seek2, media, index: actions.index });
   const touch = gestures($("#surface"), video, {
     volume,
+    level,
+    revealLevel,
     media,
     seek: seek2,
     fullscreen,
@@ -30908,7 +31153,8 @@ function player(actions) {
     preview: line.showPreview,
     hint,
     immediate: actions.playerInstance,
-    tap: tapScreen
+    tap: tapScreen,
+    onPlayerTap: actions.screen.onPlayerTap
   });
   let item = null, source = "", generation = 0, position = 0, history2 = [], loop = false, speed = 1, proxy = false;
   const routes2 = /* @__PURE__ */ new WeakMap();
@@ -30937,11 +31183,24 @@ function player(actions) {
     clearTimeout(feedbackTimer);
     feedbackTimer = setTimeout(() => $("#feedback").hidden = true, 1e3);
   }
+  let levelTimer;
+  function level(name, value, maximum) {
+    const gauge = document.getElementById(name + "Gauge");
+    gauge.style.setProperty("--fill", 100 * value / maximum + "%");
+    gauge.querySelector("b").textContent = Math.round(100 * value) + "%";
+  }
+  function revealLevel() {
+    stage.classList.remove("resumeTap");
+    stage.classList.add("levelChange");
+    wake();
+    clearTimeout(levelTimer);
+    levelTimer = setTimeout(() => stage.classList.remove("levelChange"), 1200);
+  }
   function wake() {
     stage.classList.remove("sleep");
     clearTimeout(sleeping);
     sleeping = setTimeout(() => {
-      if ((playing() || actions.playerInstance) && !stage.classList.contains("bars") && jumps.hidden && !document.querySelector("dialog[open],:popover-open"))
+      if (item && !stage.classList.contains("bars") && jumps.hidden && !document.querySelector("dialog[open],:popover-open"))
         stage.classList.add("sleep");
     }, 2650);
   }
@@ -30953,7 +31212,7 @@ function player(actions) {
   function tapScreen() {
     if (!item || !blank.hidden) return;
     actions.screen.onPlayerTap();
-    if (actions.playerInstance) {
+    if (!playing() || actions.playerInstance) {
       if (playing()) {
         stage.classList.remove("resumeTap");
         pause();
@@ -30976,16 +31235,18 @@ function player(actions) {
     if (!jumps.hidden) tapTimer = setTimeout(hideJumps, 3500);
   }
   function controls2() {
-    if (actions.playerInstance) {
-      $("#playerMeters").hidden = !playing();
-      $("#playerMeters meter").value = video.muted ? 0 : video.volume;
-    }
+    stage.classList.toggle("isPlaying", playing());
+    stage.classList.toggle("hasMedia", !!item && blank.hidden);
     const label = playing() ? "Pause" : "Play";
     const play2 = $("#transport .play");
     play2.title = label + " (Space)";
     play2.setAttribute("aria-label", label);
     play2.classList.toggle("playing", playing());
     play2.innerHTML = icon(label.toLowerCase());
+    const centre = $("#pictureTransport [data-act=play]");
+    centre.innerHTML = icon(label.toLowerCase());
+    centre.title = label;
+    centre.setAttribute("aria-label", label);
     taps.setPlayback(label);
     btn("undo").disabled = !history2.length;
     btn("ab").classList.toggle("on", loop);
@@ -31011,13 +31272,14 @@ function player(actions) {
     wake();
   }
   function volume(value) {
+    if (item) revealLevel();
     video.volume = clamp(value, 0, 1);
     video.muted = !value;
     volumeUI();
   }
   function volumeUI() {
     const value = video.muted ? 0 : video.volume;
-    $("#playerMeters meter").value = value;
+    level("volume", value, 1);
     $("#volume").value = value;
     $("#volume").style.setProperty("--vol", value * 100 + "%");
     btn("mute").innerHTML = icon(value ? "volume-2" : "volume-x");
@@ -31112,7 +31374,9 @@ function player(actions) {
   function load3(next, start = 0, autoplay = false, file = next.file) {
     prioritizePlayback(350);
     const same = next === item;
+    const view3 = same && touch.snapshot();
     closeSource();
+    if (view3) touch.restore(view3);
     if (!same && item) {
       if (item.linkedPath && !item.offline) item.file = null;
     }
@@ -31706,7 +31970,10 @@ function player(actions) {
             "Brightness",
             '<input aria-label="Brightness" style="width:100%" type="range" min=".25" max="2" step=".05" value="' + touch.getBrightness() + '">'
           );
-          box.querySelector("input").oninput = (e) => touch.brightness(+e.target.value);
+          box.querySelector("input").oninput = (e) => {
+            touch.brightness(+e.target.value);
+            revealLevel();
+          };
         }
       ],
       document.pictureInPictureEnabled && video.videoWidth ? [
@@ -31736,8 +32003,11 @@ function player(actions) {
   };
   stage.addEventListener("pointerdown", showSeek);
   stage.addEventListener("pointermove", (e) => {
-    if (e.pointerType === "mouse" && (e.movementX || e.movementY)) showSeek();
+    if (e.pointerType === "mouse") showSeek();
     else wake();
+  });
+  stage.addEventListener("pointerenter", (e) => {
+    if (e.pointerType === "mouse") showSeek();
   });
   stage.addEventListener("keydown", showSeek);
   document.addEventListener("fullscreenchange", controls2);
@@ -31757,6 +32027,8 @@ function player(actions) {
   volumeUI();
   return {
     video,
+    pictureView: touch.snapshot,
+    restorePicture: touch.restore,
     reloadPlayback,
     background,
     media,
@@ -32080,143 +32352,6 @@ function sessions(state2) {
     };
   }
   return { includes: (ids) => pending3?.queue.some((id2) => ids.has(id2)), restore: restore2, count, resume, reset, forget, exclude, snapshot };
-}
-
-// js/playlist-sources.js
-var countText = (count) => count + (count === 1 ? " file" : " files");
-function playlistSources({ target, state: state2, library: library2, folderPaths: folderPaths2, addIDs, addEntries }) {
-  const others = state2.playlists.filter((list2) => list2 !== target);
-  const hasFolders = library2.some((file) => file.folder);
-  const available2 = others.filter((list2) => list2.ids.length);
-  const options3 = [
-    ["queue", "list-video", "Current queue", countText(state2.queue.length), state2.queue.length, () => addIDs(state2.queue)],
-    [
-      "playlist",
-      "list-music",
-      "Another playlist",
-      available2.length ? "Choose one" : "No other playlists with files",
-      available2.length,
-      () => pickPlaylist(others, state2, addIDs)
-    ],
-    [
-      "library",
-      "library",
-      "Entire library",
-      countText(library2.length),
-      library2.length,
-      () => addIDs(library2.map((file) => file.id))
-    ],
-    [
-      "folders",
-      "folder",
-      "Library folders",
-      hasFolders ? "Choose one or more" : "No folders in Library",
-      hasFolders,
-      () => pickLibraryFolders(library2, folderPaths2, addIDs)
-    ],
-    ["files", "files", "Choose files", "From this device", true, async () => addEntries(await pickFiles())],
-    ["folder", "folder-open", "Choose a folder", "Includes subfolders", true, async () => addEntries(await pickFolder(false))]
-  ];
-  const box = modal(
-    "Add to " + target.name,
-    '<div class="playlistSources" data-add-to-selection>' + options3.map(
-      ([key2, glyph, label, detail, enabled]) => '<button class="option" data-source="' + key2 + '"' + (enabled ? "" : " disabled") + ">" + icon(glyph) + "<span>" + label + "<small>" + detail + "</small></span></button>"
-    ).join("") + "</div><p>Files are added at the end. Repeated entries are kept.</p>"
-  );
-  box.querySelectorAll("[data-source]").forEach((button2, i17) => {
-    button2.onclick = () => {
-      box.close();
-      run(options3[i17][5]);
-    };
-  });
-}
-function pickPlaylist(lists, state2, addIDs) {
-  const box = modal(
-    "Add another playlist",
-    '<div class="playlistSources" data-add-to-selection>' + lists.map(
-      (list2) => '<button class="option"' + (list2.ids.length ? "" : " disabled") + ">" + icon("list-music") + "<span>" + esc(list2.name) + "<small>" + countText(list2.ids.length) + "</small></span></button>"
-    ).join("") + "</div>"
-  );
-  box.querySelectorAll(".option").forEach((button2, i17) => {
-    button2.onclick = () => {
-      box.close();
-      if (!state2.playlists.includes(lists[i17])) return toast("Source playlist already removed");
-      addIDs(lists[i17].ids);
-    };
-  });
-}
-function pickLibraryFolders(library2, folderPaths2, addIDs) {
-  const paths = /* @__PURE__ */ new Map();
-  const rows = [];
-  for (const file of library2) {
-    if (!file.folder) continue;
-    const parents = folderPaths2(file.folder);
-    const direct = parents.at(-1);
-    if (!direct) continue;
-    rows.push({ id: file.id, parents, direct });
-    for (const path of parents) {
-      if (!paths.has(path)) paths.set(path, { direct: 0, total: 0 });
-      paths.get(path).total++;
-    }
-    paths.get(direct).direct++;
-  }
-  if (!paths.size) return toast("No folders in Library");
-  const collator2 = new Intl.Collator(void 0, { numeric: true });
-  const sorted = [...paths.keys()].sort((a, b2) => {
-    const x = a.split("/");
-    const y = b2.split("/");
-    for (let i17 = 0; i17 < Math.min(x.length, y.length); i17++) {
-      const order2 = collator2.compare(x[i17], y[i17]);
-      if (order2) return order2;
-    }
-    return x.length - y.length;
-  });
-  const box = modal(
-    "Add library folders",
-    (paths.size > 8 ? '<input type="search" placeholder="Find folders" aria-label="Find library folders">' : "") + '<label class="check"><input id="includeNested" type="checkbox" checked>Include subfolders</label><div class="playlistFolders">' + sorted.map((path) => '<label class="check"><input type="checkbox"><span>' + esc(path) + "</span><small></small></label>").join("") + '<p hidden>No matching folders</p></div><div class="actions"><button data-close>Cancel</button><button class="primary" aria-live="polite"></button></div>'
-  );
-  const recursive = box.querySelector("#includeNested");
-  const confirm = box.querySelector(".primary");
-  const checks = [...box.querySelectorAll(".playlistFolders input")];
-  const search = box.querySelector("input[type=search]");
-  if (search) search.oninput = () => {
-    const term = search.value.trim().toLocaleLowerCase();
-    let matches = 0;
-    checks.forEach((input, i17) => {
-      const match = sorted[i17].toLocaleLowerCase().includes(term);
-      if (match) matches++;
-      input.parentElement.hidden = !match;
-    });
-    box.querySelector(".playlistFolders p").hidden = !!matches;
-  };
-  const chosen = /* @__PURE__ */ new Set();
-  let ids;
-  function update2() {
-    ids = rows.filter((row) => recursive.checked ? row.parents.some((path) => chosen.has(path)) : chosen.has(row.direct)).map((row) => row.id);
-    confirm.textContent = "Add " + countText(ids.length);
-    confirm.disabled = !ids.length;
-  }
-  checks.forEach((input, i17) => {
-    input.onchange = () => {
-      if (input.checked) chosen.add(sorted[i17]);
-      else chosen.delete(sorted[i17]);
-      update2();
-    };
-  });
-  recursive.onchange = () => {
-    checks.forEach((input, i17) => {
-      const counts = paths.get(sorted[i17]);
-      const count = recursive.checked ? counts.total : counts.direct;
-      input.parentElement.querySelector("small").textContent = count;
-      input.disabled = !count;
-    });
-    update2();
-  };
-  recursive.onchange();
-  confirm.onclick = () => {
-    box.close();
-    addIDs(ids);
-  };
 }
 
 // js/queue.js
@@ -34129,8 +34264,8 @@ var windows = playerWindows(localDeck, state, {
   resize: () => layout.resize(),
   save: save2,
   changed: changed2,
-  restore(item, time, play) {
-    if (item) run(() => load2(item, time, play));
+  restore(item, time, play, picture) {
+    if (item) run(() => load2(item, time, play, false, picture));
     else stop();
   }
 });
@@ -34366,7 +34501,7 @@ function revealCurrent() {
     pane.scrollTop += box.top - bounds.top - Math.max(0, (bounds.height - box.height) / 2);
   }
 }
-async function load2(item, start = 0, autoplay = true, automatic = true) {
+async function load2(item, start = 0, autoplay = true, automatic = true, picture = null) {
   if (!playerInstance && windows.activeHost()) return windows.activeHost().controls.load(item, start, autoplay);
   const seq = ++request;
   const previous = deck.active();
@@ -34390,6 +34525,7 @@ async function load2(item, start = 0, autoplay = true, automatic = true) {
   if (seq !== request) return;
   if (autoplay && item.file) item.opened = Date.now();
   deck.load(item, start, autoplay);
+  if (picture) deck.restorePicture(picture);
   layout.surface(item);
   if (browsing()) browser.current();
   thumbnails.refresh();
@@ -35034,6 +35170,10 @@ var commands = {
   pin: layout.togglePin,
   tapSettings,
   manageList,
+  libraryMedia: () => librarySources(state, (ids) => {
+    const wanted = new Set(ids);
+    share(items.filter((item) => wanted.has(item.id)), "library");
+  }, (folder3) => pick2("library", folder3)),
   collectionFiles: () => pick2(page),
   collectionFolder: () => pick2(page, true),
   appFull: () => screen.toggle(),
@@ -35225,7 +35365,7 @@ async function boot() {
     deck.volume(handover.level);
     deck.video.muted = handover.muted;
     deck.setSpeed(handover.speed);
-    if (handover.item) await load2(handover.item, handover.time, handover.play);
+    if (handover.item) await load2(handover.item, handover.time, handover.play, false, handover.picture);
     else stop();
   } else if (host?.preset) {
     const item = items.find((m) => m.id === state.queue[state.index]);

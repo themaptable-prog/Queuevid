@@ -2,6 +2,7 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 const controls = 'button, input, select, textarea, a, [data-controls]'
 
 export function gestures(surface, video, actions) {
+  const picture = surface.querySelector('#picture')
   const pointers = new Map()
   let scale = 1
   let light = 1
@@ -13,17 +14,20 @@ export function gestures(surface, video, actions) {
   function render() {
     // Clamp to the actual picture, so portrait videos in a wide viewport
     // stay centred until their scaled image fills the available width.
-    const width = video.clientWidth
-    const height = video.clientHeight
-    const aspect = video.videoWidth / video.videoHeight || width / height
+    const width = picture.clientWidth
+    const height = picture.clientHeight
+    const canvas = picture.querySelector('canvas')
+    const aspect = (!canvas.hidden && canvas.width / canvas.height) || video.videoWidth / video.videoHeight || width / height
     if (width && height) {
       const overflowX = Math.max(0, Math.min(width, height * aspect) * scale - width)
       const overflowY = Math.max(0, Math.min(height, width / aspect) * scale - height)
       panX = clamp(panX, -overflowX / 2, overflowX / 2)
       panY = clamp(panY, -overflowY / 2, overflowY / 2)
     }
-    video.style.transform = scale === 1 ? '' : 'translate(' + panX + 'px,' + panY + 'px) scale(' + scale + ')'
-    document.getElementById('softwareVideo').style.transform = video.style.transform
+    const readout = document.getElementById('zoomReadout')
+    readout.hidden = scale === 1
+    readout.textContent = 'Zoom ' + Math.round(scale * 100) + '%'
+    picture.style.transform = scale === 1 ? '' : 'translate(' + panX + 'px,' + panY + 'px) scale(' + scale + ')'
     surface.style.cursor = scale > 1 ? 'grab' : ''
   }
 
@@ -47,9 +51,8 @@ export function gestures(surface, video, actions) {
 
   function brightness(value) {
     light = clamp(value, 0.25, 2)
-    document.querySelector('#playerMeters label:last-child meter').value = light
-    video.style.filter = light === 1 ? '' : 'brightness(' + light + ')'
-    document.getElementById('softwareVideo').style.filter = video.style.filter
+    picture.style.filter = light === 1 ? '' : 'brightness(' + light + ')'
+    actions.level('brightness', light, 2)
   }
 
   function fit() {
@@ -90,13 +93,16 @@ export function gestures(surface, video, actions) {
   }
 
   surface.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || event.target.closest(controls) || pointers.size >= 2) return
-    surface.setPointerCapture(event.pointerId)
+    const transportButton = event.target.closest('#pictureTransport button')
+    if (event.button !== 0 || (event.target.closest(controls) && !transportButton) || pointers.size >= 2) return
+    if (!transportButton) surface.setPointerCapture(event.pointerId)
     pointers.set(event.pointerId, event)
     if (pointers.size === 1) {
       startDrag(event, 'tap')
+      drag.button = transportButton
     } else {
       if (drag.kind === 'seek') actions.preview(null)
+      for (const id of pointers.keys()) surface.setPointerCapture(id)
       drag = { ...pinch(), kind: 'pinch', scale, panX, panY }
     }
   })
@@ -118,7 +124,10 @@ export function gestures(surface, video, actions) {
     const box = surface.getBoundingClientRect()
     if (drag.kind === 'tap') {
       if (Math.hypot(dx, dy) < 8) return
-      if (scale > 1) drag.kind = 'pan'
+      if (drag.button) surface.setPointerCapture(event.pointerId)
+      const side = (drag.x - box.left) / box.width
+      if (Math.abs(dy) > Math.abs(dx) && (side < .20 || side > .80)) drag.kind = side < .5 ? 'brightness' : 'volume'
+      else if (scale > 1) drag.kind = 'pan'
       else if (Math.abs(dx) > Math.abs(dy)) drag.kind = 'seek'
       else drag.kind = drag.x < box.left + box.width / 2 ? 'brightness' : 'volume'
     }
@@ -133,15 +142,16 @@ export function gestures(surface, video, actions) {
       actions.preview(drag.position)
     } else if (drag.kind === 'brightness') {
       brightness(drag.light + (dy / box.height) * 1.75)
-      actions.hint('Brightness ' + Math.round(light * 100) + '%')
+      actions.revealLevel()
     } else if (drag.kind === 'volume') {
       const volume = clamp(drag.volume + dy / box.height, 0, 1)
       actions.volume(volume)
-      actions.hint('Volume ' + Math.round(volume * 100) + '%')
+      actions.revealLevel()
     }
   })
 
   function finish(event) {
+    if (event.type === 'lostpointercapture' && surface.hasPointerCapture(event.pointerId)) return
     if (!pointers.delete(event.pointerId)) return
     if (pointers.size) {
       // Keep panning with the remaining finger without triggering a tap,
@@ -155,6 +165,13 @@ export function gestures(surface, video, actions) {
     if (event.type !== 'pointerup') return
     if (ended.kind === 'seek' && ended.position !== undefined) actions.seek(ended.position)
     if (ended.kind !== 'tap') return
+    if (ended.button) {
+      if (event.pointerType === 'touch') {
+        if (ended.button.dataset.act === 'play') actions.onPlayerTap()
+        ended.button.click()
+      }
+      return
+    }
     if (actions.immediate || event.pointerType !== 'mouse') {
       actions.tap()
     } else if (clickTimer) {
@@ -176,12 +193,12 @@ export function gestures(surface, video, actions) {
   // on the button that just appeared under the finger. Actual controls still
   // receive their normal click when the touch started on a button.
   surface.addEventListener('touchend', (event) => {
-    if (event.cancelable && !event.target.closest(controls)) event.preventDefault()
+    if (event.cancelable && (!event.target.closest(controls) || event.target.closest('#pictureTransport button'))) event.preventDefault()
   }, { passive: false })
   surface.addEventListener(
     'wheel',
     (event) => {
-      if (event.target.closest(controls) || !event.deltaY) return
+      if ((event.target.closest(controls) && !event.target.closest('#pictureTransport')) || !event.deltaY) return
       event.preventDefault()
       actions.wake()
       zoom(event.deltaY > 0 ? -0.25 : 0.25, centre(event))
@@ -190,5 +207,16 @@ export function gestures(surface, video, actions) {
   )
   new ResizeObserver(render).observe(video)
   video.addEventListener('loadedmetadata', render)
-  return { fit, zoom, reset, brightness, getZoom: () => scale, getBrightness: () => light }
+  function snapshot() {
+    return { scale, light, panX:panX / (picture.clientWidth || 1), panY:panY / (picture.clientHeight || 1) }
+  }
+  function restore(view) {
+    if (!view) return
+    scale = view.scale
+    panX = view.panX * picture.clientWidth
+    panY = view.panY * picture.clientHeight
+    brightness(view.light)
+    render()
+  }
+  return { fit, zoom, reset, brightness, snapshot, restore, getZoom: () => scale, getBrightness: () => light }
 }
