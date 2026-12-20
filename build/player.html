@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Queuevid</title>
+    <meta name="theme-color" content="#0e1014" />
+    <meta
+      name="description"
+      content="Play local media, scan scenes and waveforms, and save timecoded notes and clips."
+    />
+    <meta property="og:title" content="Queuevid" />
+    <meta property="og:image" content="./assets/cover.jpg" />
+    <link rel="icon" href="./favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="./assets/icon-180.png" />
+    <link rel="manifest" href="./app.webmanifest" />
+    <link rel="preload" as="font" type="font/woff2" href="./assets/inter.woff2" crossorigin />
+    <link rel="preload" as="image" href="./assets/0.jpg" />
+    <style>/* QUEUEVID_STYLES */</style>
+  </head>
+  <body>
+    <header id="bar">
+      <a class="brand" href="./" data-act="player"><img src="./assets/icon-96.png" alt="" />Queuevid</a>
+      <nav aria-label="Views">
+        <button data-act="player" data-icon="circle-play" class="active">Player</button>
+        <button data-act="library" data-icon="library">Library</button>
+        <button data-act="review" data-icon="list-checks">Review</button>
+      </nav>
+      <div class="grow"></div>
+      <div class="split">
+        <button data-act="open" data-icon="folder-open">Open media</button>
+        <button data-act="sources" data-icon="chevron-down" title="Open folders and locations"></button>
+      </div>
+      <button data-act="downloads" data-icon="download" title="Install or download Queuevid" hidden></button>
+      <button data-act="settings" data-icon="settings" title="Settings"></button>
+    </header>
+    <main>
+      <section id="player">
+        <div id="desk">
+          <section id="stage" aria-label="Media player">
+            <div id="surface">
+              <video playsinline preload="auto" id="video" poster="./assets/0.jpg"></video>
+              <div class="audioOnly" hidden><i data-icon="audio-lines"></i><strong></strong></div>
+              <div id="blank" hidden></div>
+              <div id="jumps" hidden data-controls></div>
+              <div id="feedback" hidden></div>
+            </div>
+            <div id="topOverlay" class="flex" data-controls>
+              <div class="grow ellipsis">
+                <h1 id="title">Beyond the Ridge</h1>
+                <div id="spec"></div>
+              </div>
+              <button data-act="bookmark" data-icon="bookmark" title="Add timecoded note (B)"></button>
+              <button data-act="more" data-icon="ellipsis" title="Playback options"></button>
+            </div>
+            <div id="bottomOverlay" data-controls>
+              <div id="preview" hidden>
+                <img alt="" />
+                <div class="adjacent" hidden></div>
+                <time></time>
+              </div>
+              <div id="scrub" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0">
+                <div id="line">
+                  <div id="buffer"></div>
+                  <div id="played"></div>
+                  <div id="dots"></div>
+                </div>
+              </div>
+              <div class="flex" id="transport">
+                <button data-act="play" class="play" data-icon="play" title="Play (Space)"></button>
+                <button data-act="prev" data-icon="skip-back" title="Previous file"></button>
+                <button data-act="back" data-icon="rotate-ccw" title="Back 10 seconds">
+                  <small>10</small>
+                </button>
+                <button data-act="forward" data-icon="rotate-cw" title="Forward 10 seconds">
+                  <small>10</small>
+                </button>
+                <button data-act="next" data-icon="skip-forward" title="Next file"></button>
+                <div class="clock">
+                  <time id="elapsed">00:00</time><span>/</span><time id="duration">00:00</time>
+                </div>
+                <div class="grow"></div>
+                <button data-act="mute" data-icon="volume-2" title="Mute (M)"></button>
+                <input type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume" id="volume" />
+                <button data-act="speed" title="Playback speed">1×</button>
+                <button data-act="mixer" data-icon="sliders-vertical" title="EQ and channel mixer"></button>
+                <button data-act="layout" data-icon="panel-right" title="Focus on video"></button>
+                <button data-act="full" data-icon="maximize" title="Fullscreen (F)"></button>
+              </div>
+            </div>
+          </section>
+          <section id="timeline" class="panel">
+            <div class="flex tools">
+              <button
+                class="sectionTitle"
+                data-act="film"
+                data-icon="film"
+                aria-expanded="true"
+                title="Toggle filmstrip"
+              >
+                Timeline
+              </button>
+              <span class="sep"></span>
+              <button data-act="undo" data-icon="undo-2" title="Undo seek (Z)"></button>
+              <button data-act="frameBack" data-icon="step-back" title="Previous frame (,)"></button>
+              <button data-act="frameNext" data-icon="step-forward" title="Next frame (.)"></button>
+              <div class="grow"></div>
+              <button data-act="markIn" title="Mark in (I)"><b>[</b> In</button>
+              <button data-act="markOut" title="Mark out (O)">Out <b>]</b></button>
+              <button data-act="ab" title="Loop selection (L)">A–B</button>
+              <button data-act="clip" data-icon="scissors" class="soft">Clip</button>
+            </div>
+            <div id="track" tabindex="0" role="slider" aria-label="Review timeline" aria-valuemin="0">
+              <div id="ticks"></div>
+              <div id="strip"></div>
+              <canvas id="wave"></canvas>
+              <div id="marks"></div>
+              <div id="cursor"></div>
+            </div>
+            <div id="rangeInfo" class="flex" hidden></div>
+          </section>
+        </div>
+        <aside id="side" class="panel">
+          <div class="flex tabs">
+            <button data-act="queue" class="active">Queue <span id="count"></span></button>
+            <button data-act="lists">Playlists</button>
+            <div class="grow"></div>
+            <button data-act="queueMenu" data-icon="ellipsis" title="Queue options"></button>
+          </div>
+          <div id="rows"></div>
+          <div id="sidebottom"></div>
+        </aside>
+      </section>
+      <section id="browse" hidden>
+        <div class="flex head">
+          <h1></h1>
+          <div class="grow"></div>
+          <button
+            class="secondary"
+            data-act="exportReview"
+            title="Download selected reviews or all notes and ranges as JSON"
+            data-icon="file-output"
+          >
+            Export notes
+          </button>
+          <button class="secondary" data-act="sources" data-icon="folder-plus">Locations</button>
+          <button class="secondary" data-act="previews" data-icon="film" aria-label="Thumbnail previews" title="Thumbnail previews"><span>Previews</span></button>
+          <div class="lib-layout" role="group" aria-label="Library view">
+            <button data-layout="cards" data-icon="layout-grid" title="Cards">Cards</button>
+            <button data-layout="compact" data-icon="list" title="Compact">Compact</button>
+            <button data-layout="detailed" data-icon="list-video" title="Detailed">Detailed</button>
+          </div>
+        </div>
+        <div class="flex filters">
+          <label class="search"
+            ><i data-icon="search"></i
+            ><input
+              type="search"
+              placeholder="Search files and folders"
+              aria-label="Search files and folders"
+          /></label>
+          <select id="filter" aria-label="Filter review status"></select>
+          <select id="sort" aria-label="Sort library">
+            <option value="order">Added order</option>
+            <option value="name">Filename</option>
+            <option value="folder">Folder</option>
+            <option value="modified">Modified</option>
+            <option value="created">Created</option>
+            <option value="opened">Last opened</option>
+            <option value="watched">Last watched</option>
+            <option value="duration">Duration</option>
+          </select>
+          <button data-act="order" data-icon="arrow-up-narrow-wide" title="Reverse sort"></button>
+          <button data-act="density" data-icon="scaling" title="Thumbnail size"></button>
+          <div class="grow"></div>
+          <button data-act="select" data-icon="square-check">Select all</button>
+        </div>
+        <div id="selection" class="flex" hidden></div>
+        <div id="results"></div>
+      </section>
+    </main>
+    <div id="popup" popover></div>
+    <dialog id="modal"></dialog>
+    <div id="toast" role="status" hidden></div>
+    <div id="drop" hidden>Drop media to play</div>
+    <aside id="startup" hidden role="alert">
+      <strong>The player could not start.</strong>
+      <span>Reload Queuevid or open it with a temporary library. Your saved files stay on this device.</span>
+      <a href="./">Reload</a>
+      <a href="./?temporary=1">Open temporary library</a>
+    </aside>
+    <script>
+      const startupNotice = document.getElementById('startup')
+      const showStartupError = () => {
+        if (!document.documentElement.dataset.ready) startupNotice.hidden = false
+      }
+      window.addEventListener('error', showStartupError, { once: true })
+      window.setTimeout(showStartupError, 8000)
+    </script>
+    <script type="module">/* QUEUEVID_PLAYER */</script>
+  </body>
+</html>

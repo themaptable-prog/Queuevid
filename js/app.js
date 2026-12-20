@@ -16,14 +16,37 @@ import {
 import * as store from './storage.js'
 import * as bridge from './bridge.js'
 import { openExport } from './export.js'
+import { downloads } from './downloads.js'
 import {backgroundPlayback} from './background.js'
 import {companionSetup as companionInfo} from './setup.js'
 import { player } from './player.js'
 import { queue } from './queue.js'
-import { library } from './library.js'
+import { library, fileDetails } from './library.js'
+import { previews } from './previews.js'
 import { indexer, sampleItems, setupSample, sampleFile } from './indexer.js'
 
+const desktop = location.protocol === 'queuevid:'
+const temporary = new URLSearchParams(location.search).has('temporary')
+btn('downloads').hidden = desktop || location.hostname === '127.0.0.1'
 decorate()
+
+async function within(operation, milliseconds, fallback) {
+  let timer
+  try {
+    return await Promise.race([
+      operation, new Promise(resolve => { timer = setTimeout(() => resolve(fallback), milliseconds) })
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function restore(item) {
+  if (!item.file && (item.offline || item.handle)) {
+    const file = await within(store.restoreFile(item).catch(() => null), 3500, null)
+    if (file && !item.file) item.file = file
+  }
+}
 let items = [],
   page = 'player',
   request = 0,
@@ -37,12 +60,20 @@ const state = {
   playlists: [],
   pathFolders: [],
   background: true,
+  libraryView: 'cards',
+  librarySize: 1,
+  previewMode: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : 'all',
+  previewSeconds: 1.5,
   bars: false,
   rate: 1,
   level: 0.8,
   restore: true,
 }
 const active = () => deck.active()
+const thumbnails = previews(active)
+function applyPreviewSettings() {
+  thumbnails.configure({mode: state.previewMode, seconds: state.previewSeconds})
+}
 const index = indexer((item, mode) => {
   if (active() === item) deck.refresh(true)
   if (mode === 'thumbs') list.updateItem(item)
@@ -50,6 +81,10 @@ const index = indexer((item, mode) => {
 })
 const deck = player({
   save,
+  watched(item) {
+    if (page !== 'player') browser.update(item)
+    save()
+  },
   ready(item) {
     index.active(item)
     list.updateItem(item)
@@ -68,6 +103,7 @@ const deck = player({
   repeat: () => list.repeat(btn('more')),
 })
 const list = queue(state, {
+  thumbnails,
   items: () => items,
   current: active,
   load,
@@ -84,6 +120,9 @@ const list = queue(state, {
 })
 backgroundPlayback(deck,list,{stop,enabled:()=>state.background})
 const browser = library({
+  preferences: state,
+  save,
+  thumbnails,
   items: () => items,
   current: active,
   menu,
@@ -152,6 +191,8 @@ async function load(item, start = 0, autoplay = true) {
       report(error)
     }
   }
+  if (!item.file && (item.offline || item.handle)) await restore(item)
+  if (seq !== request) return
   if (!item.file && item.linkedPath) {
     const file = await bridge.reconnect(item)
     if (seq !== request) return
@@ -160,6 +201,7 @@ async function load(item, start = 0, autoplay = true) {
   if (seq !== request) return
   if (autoplay && item.file) item.opened = Date.now()
   deck.load(item, start, autoplay)
+  thumbnails.refresh()
   changed()
   const current = $('.qRow.current')
   if (current) {
@@ -171,6 +213,7 @@ async function load(item, start = 0, autoplay = true) {
 function stop() {
   request++
   deck.stop()
+  thumbnails.refresh()
   changed()
 }
 function fileIdentity(file, folder) {
@@ -301,8 +344,8 @@ function exportReview() {
   setTimeout(() => URL.revokeObjectURL(link.href), 60000)
 }
 async function sources() {
-  const folders = await store.getFolders().catch(() => [])
-  const local = await bridge.available()
+  const folders = unavailable ? [] : await within(store.getFolders().catch(() => []), 1200, [])
+  const local = await within(bridge.available(), 1500, false)
   const choices = [
     ['files', 'Open files', () => pick()],
     ['folder-open', 'Open folder', () => pick('open', true)],
@@ -415,6 +458,7 @@ function saveRange() {
 async function exportRanges(item, ranges) {
   if (!item) return toast('Open a file first.')
   if (item.demo != null) await sampleFile(item)
+  await restore(item)
   if (!item.file && item.linkedPath) item.file = await bridge.reconnect(item)
   if (!item.file) return toast('Reconnect this file to export it.')
   return openExport({ item, ranges, video: item === active() ? deck.video : null, audio: deck.audio, toast })
@@ -472,6 +516,8 @@ async function locate(item) {
   browser.locate(item)
 }
 async function offline(item) {
+  if (unavailable) return toast('Reopen your saved library to change offline copies.')
+  await restore(item)
   if (!item.file && item.linkedPath) item.file = await bridge.reconnect(item)
   if (!item.file) return connect(item)
   if (!item.offline) toast('Saving a copy on this device…')
@@ -494,6 +540,7 @@ function menu(e, item, extra = []) {
     ['list-plus', 'Add to playlist', () => list.add([item], 'playlist')],
     '-',
     ['folder-search', 'Locate file', () => locate(item)],
+    ['info', 'File details', () => fileDetails(item)],
     item.demo == null && [
       item.offline ? 'cloud-download' : 'download',
       item.offline ? 'Remove offline copy' : item.file || item.linkedPath ? 'Keep offline' : 'Reconnect file',
@@ -542,14 +589,63 @@ function shortcuts() {
       .join(''),
   )
 }
+function previewControls() {
+  return `<div class="preview-controls">
+    <label class="item"><span>Animate thumbnails</span>
+      <select id="preview-mode" aria-label="Animate thumbnails">
+        <option value="all">All visible clips</option>
+        <option value="one">One at a time</option>
+        <option value="hover">Hovered or active clip</option>
+        <option value="active">Active clip only</option>
+        <option value="off">Off</option>
+      </select>
+    </label>
+    <div class="item">
+      <label for="preview-speed">Time per image</label>
+      <output for="preview-speed" id="preview-seconds"></output>
+      <input type="range" id="preview-speed" min="0.5" max="5" step="0.5">
+    </div>
+  </div>`
+}
+
+function bindPreviews(box) {
+  const mode = box.querySelector('#preview-mode')
+  const speed = box.querySelector('#preview-speed')
+  const value = box.querySelector('#preview-seconds')
+  mode.value = state.previewMode
+  speed.value = state.previewSeconds
+  function reflect() {
+    speed.disabled = mode.value === 'off'
+    value.value = Number(speed.value) + ' s'
+    speed.setAttribute('aria-valuetext', value.value)
+  }
+  function update() {
+    state.previewMode = mode.value
+    state.previewSeconds = Number(speed.value)
+    reflect()
+    applyPreviewSettings()
+    save()
+  }
+  mode.onchange = update
+  speed.oninput = update
+  reflect()
+}
+
+function previewSettings() {
+  const box = modal('Thumbnail previews', previewControls() +
+    '<div class="actions"><button class="primary" data-close>Done</button></div>')
+  bindPreviews(box)
+}
+
 function settings() {
   const box = modal(
     'Settings',
     '<img alt="Queuevid" src="./assets/cover.jpg" class="cover"><div class="item"><span>Player controls</span><select id="mode" aria-label="Player controls"><option value="overlay">Video overlay</option><option value="bars">Menu bars</option></select></div><label class="check"><input type="checkbox" id="remember" ' +
       (state.restore ? 'checked' : '') +
-      '> Restore the last position on launch</label><label class="check"><input id="background" type="checkbox" '+(state.background?'checked':'')+'> Continue playing in the background</label><hr><button class="option" id="install">' +
+      '> Restore the last position on launch</label><label class="check"><input id="background" type="checkbox" '+(state.background?'checked':'')+'> Continue playing in the background</label><hr>' +
+      previewControls() + '<hr><button class="option" id="install">' +
       icon('download') +
-      'Install Queuevid</button><button class="option" id="keys">' +
+      'Install or download Queuevid</button><button class="option" id="keys">' +
       icon('keyboard') +
       'Keyboard shortcuts</button><button class="option" id="samples">' +
       icon('film') +
@@ -557,6 +653,7 @@ function settings() {
       icon('server') +
       'Playback codecs &amp; companion setup</button><p id="offlineStatus">Checking offline availability…</p>',
   )
+  bindPreviews(box)
   $('#mode').value = state.bars ? 'bars' : 'overlay'
   $('#mode').onchange = (e) => {
     state.bars = e.target.value === 'bars'
@@ -567,10 +664,8 @@ function settings() {
     state.restore = e.target.checked
     save()
   }
-  $('#install').onclick = () => {
-    box.close()
-    install()
-  }
+  $('#install').hidden = desktop
+  $('#install').onclick = () => downloads(install)
   $('#keys').onclick = shortcuts
   $('#background').onchange = e => {state.background=e.target.checked; save()}
   $('#guide').onclick = ()=>run(()=>companionInfo())
@@ -589,10 +684,13 @@ function settings() {
     )
   }
   const info = $('#offlineStatus')
-  const offlineReady = () => (info.textContent = 'Queuevid 1.1 · App cached for offline use')
-  if (navigator.serviceWorker?.controller) offlineReady()
-  else if (navigator.serviceWorker) navigator.serviceWorker.ready.then(offlineReady)
-  else info.textContent = 'App caching requires HTTPS or localhost.'
+  const showStatus = () => {
+    info.textContent = 'Queuevid 1.3 · ' + offlineStatus
+    if (unavailable) info.textContent += ' · Temporary library'
+  }
+  showStatus()
+  window.addEventListener('queuevid-cache', showStatus)
+  box.addEventListener('close', () => window.removeEventListener('queuevid-cache', showStatus), {once:true})
 }
 const commands = {
   ...list.commands,
@@ -601,6 +699,8 @@ const commands = {
   library: () => view('library'),
   review: () => view('review'),
   settings,
+  previews: previewSettings,
+  downloads: () => downloads(install),
   sources,
   exportReview,
   open: () => pick(),
@@ -613,7 +713,10 @@ document.addEventListener('click', (event) => {
   const button = event.target.closest('[data-act]')
   if (!button || !commands[button.dataset.act]) return
   event.preventDefault()
-  if (!ready) return
+  if (!ready && !['downloads','settings'].includes(button.dataset.act)) {
+    toast('Opening your library…')
+    return
+  }
   run(() => commands[button.dataset.act](button))
 })
 document.addEventListener('keydown', (e) => {
@@ -679,11 +782,14 @@ setInterval(() => {
 }, 5000)
 
 async function boot() {
-  const stored = await store.load().catch(() => {
+  let stored = temporary ? null : await within(store.load().catch(() => null), 2800, null)
+  if (!stored || !Array.isArray(stored.items) || !stored.session ||
+      stored.items.some(item => !item || typeof item.name !== 'string' ||
+        !Array.isArray(item.notes) || !Array.isArray(item.ranges))) {
     unavailable = true
-    toast('Session storage unavailable')
-    return { items: [], session: {} }
-  })
+    stored = {items: [], session: {}}
+    toast('Temporary library · Reload to retry opening your saved library.')
+  }
   const first = !Array.isArray(stored.session.queue)
   items = first ? sampleItems() : stored.items
   for (const item of items) if (item.demo != null) setupSample(item)
@@ -691,18 +797,61 @@ async function boot() {
     state.queue = items.map((item) => item.id)
     state.index = 0
   } else Object.assign(state, stored.session)
+  applyPreviewSettings()
   list.render()
   deck.volume(state.level)
   deck.setSpeed(state.rate)
   deck.mode(state.bars)
   ready = true
+  document.documentElement.dataset.ready = 'true'
+  $('#startup').hidden = true
   const current = items.find((item) => item.id === state.queue[state.index])
   if (current && !state.stopped) await load(current, state.restore ? current.position : 0, false)
   else stop()
-  for (const item of items) if (!item.linkedPath) index.schedule(item)
+  // Reconnect saved handles after the player is interactive, with bounded concurrency.
+  for (let offset = 0; offset < items.length; offset += 8) {
+    await Promise.all(items.slice(offset, offset + 8).map(async item => {
+      if (item.linkedPath || item.demo != null) return
+      if (item.handle && !item.offline && !item.file) {
+        await restore(item)
+        if (item.file) list.updateItem(item)
+      }
+      index.schedule(item)
+    }))
+  }
 }
-boot().catch(report)
-if ('serviceWorker' in navigator)
-  navigator.serviceWorker
-    .register('./sw.js')
-    .catch(() => toast('Offline caching is unavailable in this browser.'))
+
+let offlineStatus = desktop ? 'Windows desktop · Ready offline' : 'Preparing offline access…'
+function cacheStatus(message) {
+  offlineStatus = message
+  window.dispatchEvent(new Event('queuevid-cache'))
+}
+
+async function cachePlayer() {
+  if (desktop) return
+  if (!('serviceWorker' in navigator)) return cacheStatus('App caching requires HTTPS or localhost.')
+  try {
+    const registration = await navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'})
+    function listen(worker) {
+      if (!worker) return
+      const reportState = () => {
+        if (worker.state === 'activated') cacheStatus('App cached for offline use')
+        if (worker.state === 'redundant' && !registration.active) {
+          cacheStatus('Offline setup failed. Reopen online after the site finishes updating.')
+        }
+      }
+      worker.addEventListener('statechange', reportState)
+      reportState()
+    }
+    registration.addEventListener('updatefound', () => listen(registration.installing))
+    listen(registration.installing || registration.active)
+    if (registration.active) cacheStatus('App cached for offline use')
+  } catch {
+    cacheStatus('Offline caching is unavailable. Reopen online to retry.')
+  }
+}
+cachePlayer()
+boot().catch(error => {
+  report(error)
+  if (!ready) $('#startup').hidden = false
+})

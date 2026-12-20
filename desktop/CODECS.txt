@@ -1,0 +1,7 @@
+Queuevid includes an unmodified @ffmpeg/core 0.12.10 UMD build for optional
+offline conversions in a dedicated worker. Distributed under GPL-2.0-or-later.
+See GPL-2.txt and the upstream source and build recipes at
+https://github.com/ffmpegwasm/ffmpeg.wasm/tree/core-v0.12.10
+https://www.npmjs.com/package/@ffmpeg/core/v/0.12.10
+The embedded Electron distribution includes its own LICENSE and
+LICENSES.chromium.html. Further component notices are in resources/app/web.

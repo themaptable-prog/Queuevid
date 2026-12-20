@@ -1,13 +1,23 @@
-# Queuevid 1.1
+# Queuevid 1.3.0
 
 Queuevid is an installable offline media player for reviewing local audio and video. Five short photo sequences with original stereo sound are included. Select **Open media** to start your own queue, or drop files onto the player. The first sample opens paused at 16 seconds so you can try stepping in both directions.
 
+## Choose how to run Queuevid
+
+- **Chrome or Edge** — Open the GitHub Pages address. In **Settings → Install or download Queuevid** choose **Install from Chrome or Edge**. The download arrow in the top bar opens the same menu on desktop.
+- **Windows installer** — Choose **Download Windows installer**. Run the downloaded EXE to install for your Windows account with Start menu and desktop shortcuts. Remove it from Windows Installed apps.
+- **Windows portable** — Choose **Download portable EXE**. Open that single file. It unpacks its runtime into a temporary folder for the duration of the session. Both desktop editions are for 64-bit Windows 10 and 11 and include the runtime and offline codec pack. They save the library and preferences in the Windows account's application data. They share the desktop profile. Chrome's library belongs to the site.
+- **Debian** — Download the Debian ZIP, extract it and run `sh q` from the directory containing `q`. Use option 3 to start silently and option 0 to exit the menu. Later, run `sh q` and choose 6 to stop. The default companion mode enables Debian folder access. Option 8 switches between companion and web-only mode for the next launch. [All Debian commands](companion/README.md)
+
 ## Publish on GitHub Pages
 
-1. Extract the ZIP. Upload its contents, including `index.html`, `app.webmanifest`, `sw.js`, `favicon.ico`, `style.css`, `assets/` `js/` and `Queuevid.pyz`, to the root of your GitHub repository. Keep the directory structure. The optional `companion/` directory contains source code for local use. GitHub Pages serves the web application directly.
-2. In **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, and save. Substitute your publishing branch if needed. [GitHub Pages guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
-3. Open the published HTTPS page. Wait until **Settings** says **App cached for offline use**. Choose **Install Queuevid** there, or use the install option in Chrome or Edge. On a supported mobile browser, use **Add to Home screen**.
-4. Try opening the installed app with networking disabled. The app caches its code, font, icons and sample media on first load. Open a file's **⋮ → Keep offline** to place an independent copy in browser storage. A large file needs enough free storage on that device.
+1. Extract the **GitHub Pages** ZIP into the repository root containing `index.html`. In RepoDeck, sync all new and changed files. Leave the Windows EXEs out of the branch and offline cache.
+2. [Create the Queuevid release](https://github.com/themaptable-prog/Queuevid/releases/new) with tag `v1.3.0`. Attach `Queuevid-Setup-1.3.0-x64.exe` and `Queuevid-Portable-1.3.0-x64.exe` as release assets. Publish the release so the web player's Windows buttons can download those files. See [Windows packaging and publishing](desktop/README.md) for details and how to change the repository URL.
+3. In **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, and save. Substitute your publishing branch if needed. [GitHub Pages guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+4. Open the published HTTPS page. Wait until **Settings** says **App cached for offline use**. Choose **Install or download Queuevid → Install from Chrome or Edge** there, or use the install option in Chrome or Edge. On a supported mobile browser, use **Add to Home screen**.
+5. Try opening the installed app with networking disabled. The app caches its code, font, icons and sample media on first load. Open a file's **⋮ → Keep offline** to place an independent copy in browser storage. A large file needs enough free storage on that device.
+
+After publishing, close any old Queuevid windows, open the updated site online and check **Settings** for version 1.3. Use **Ctrl+Shift+R** to reload a stale page.
 
 For immediate local use, open the included [companion guide](companion/README.md). With Python installed you can also serve just the static version from the extracted folder using `python -m http.server 8000 --bind 127.0.0.1` and open [localhost](http://127.0.0.1:8000/). ES modules and installation require a web server.
 
@@ -19,12 +29,15 @@ For immediate local use, open the included [companion guide](companion/README.md
 
 **Settings → Playback codecs & companion setup** offers two choices. In the web app, **Download codecs** fetches and verifies a 32 MB FFmpeg package once for this site. It can then prepare WMV, WMA and other supported files offline. For a manual import, save both files linked there and choose **Select downloaded files**. The browser conversion accepts files up to 512 MiB and needs free memory. Debian FFmpeg is preferable for larger files. Unsupported recordings need a temporary conversion before playback starts.
 
-For the local companion, download **Queuevid.pyz** and run `python3 Queuevid.pyz` from its download directory in Debian. Python 3.10 or newer is required. The launcher extracts the packaged player in your Debian account and starts it. Open the printed address if no browser opens. From Queuevid's setup screen choose **Install FFmpeg** or **Install SFTP support** as needed. This uses the configured Debian package repositories and requires network access during installation. Authorise through Debian if prompted. Run the launcher again after stopping it or restarting Debian. A browser file picker cannot start the Python process.
+The alternative single-file companion is **Queuevid.pyz**. Run `python3 Queuevid.pyz` from its download directory in Debian. Python 3.10 or newer is required. The launcher extracts the packaged player in your Debian account and starts it. Open the printed address if no browser opens. From Queuevid's setup screen choose **Install FFmpeg** or **Install SFTP support** as needed. This uses the configured Debian package repositories and requires network access during installation. Authorise through Debian if prompted. Run the launcher again after stopping it or restarting Debian. A browser file picker cannot start the Python process.
 
 ## Review a recording
 
 - **Open media** replaces the active queue. **Add to queue** appends. The arrow beside Open media opens folders and locations. Saved folders can be rescanned where the browser supports persistent handles. You can also select several files, choose **Play next**, **Add to end**, or insert them after a specific item in a saved playlist.
-- **Library** shows a contact sheet at 15-second intervals. Tap an image to play from its timestamp. Long-press a thumbnail or use the checkboxes to select files. The size button changes density. Use **List** for dates and folder details. Sorting uses full timestamps. Missing creation dates appear as a dash.
+- In **Library → Cards**, click a thumbnail or title to see that file's frames at 15-second intervals. Click a frame to play there. Click the card again to collapse it, or choose another card to switch. The small play button starts playback directly. The size button changes the grid density.
+- **Compact** keeps a thumbnail, filename and length on a single line. **Detailed** adds the folder, creation date and last watched date. Click a column heading or use the sort menu. Sorting uses full timestamps. A dash means the source did not supply a creation date or there is no recorded playback yet. **Watched** records the most recent playback start. Browsing previews does not count. Find all dates under **⋯ → File details**.
+- In **Library → Previews** (the film icon on narrow screens) or **Settings**, choose **All visible clips**, **One at a time**, **Hovered or active clip**, **Active clip only** or **Off**. One at a time cycles through the visible files in turn. Hover mode also responds to touch and keyboard focus. Choose 0.5 to 5 seconds per image. The default is 1.5 seconds, with animation initially off when the device requests reduced motion. Only clips with multiple preview images animate. Queuevid remembers the layout and preview choices on this device.
+- Use the checkboxes or long-press a thumbnail to select files for queue, playlist and review actions.
 - **Locate file** highlights its folder inside Queuevid. The companion can reveal files opened by full path in a desktop file manager. For another user or device to access the media, they need their own copy or access to its location.
 - Tap the picture for ±5, 10, 15 and 30-second jumps. Swipe horizontally to seek. Swipe vertically on the left for brightness and on the right for volume. Pinch or use the wheel to zoom, then drag to pan. Choose **Fit picture** from the player menu to reset.
 - Drag the progress bar upwards for a strip of previews. The lower timeline combines a waveform, frame previews, white scene markers and yellow notes. Press **Z** to undo a seek. Tap a detected cut, then press **,** for the last frame of the preceding shot and **.** to return. A short initial scan prepares the markers.
@@ -50,12 +63,13 @@ Media, previews, notes and playlists stay on the device. Browser permission can 
 
 ## Reuse and updates
 
-The code uses ES modules with relative imports and no build step. Copy the modules needed by a host together with their relative dependencies. Keep the included licences with the files.
+The editable source uses ES modules with relative imports. The web build bundles these modules for startup. Copy the modules needed by a host together with their relative dependencies. Keep the included licences with the files.
 
 | Module | Entry point |
 | --- | --- |
 | File selection and persistence | `js/storage.js` exports pickFiles, pickFolder, load, save, keep and reconnect |
 | Frame previews and sound | `js/analysis.js` exports analyze, preview and frameTimes. Keep waveform, scene-worker, frame-times and the bundled Mediabunny module together |
+| Thumbnail playback | `js/previews.js` exports previews(getActive). Register each image with watch(image, item), then set the mode and seconds with configure. Call destroy when done. |
 | Audio routing | `js/audio.js` exports createAudio(video). Include audio.css and activate on a play gesture |
 | Audio extraction | `js/listen.js` exports listen(item, signal) and tracks(item) |
 | Clip export | `js/export.js` exports openExport. Include export.css, bridge.js and mediabunny.mjs |
@@ -78,6 +92,6 @@ for (const { time, url } of thumbs) {
 }
 ```
 
-When changing the static files, change the version at the top of `sw.js` and update its asset list for added or removed files. Publish the updated files together. Reopen the app online to install the new cache.
+The `js/` modules, `style.css` and `build/player.html` are the editable web sources. To rebuild after edits, run `npm install` once and `npm run build` in the site root. This regenerates `index.html`, `sw.js` and `build/assets.json`. The downloaded ZIP already includes these outputs. Publish the generated page and worker together. Reopen online to update the offline cache. See [desktop build instructions](desktop/README.md) for Windows packaging.
 
 Bundled projects include [Mediabunny](js/MediaBunny-LICENSE.txt), [Lucide](assets/lucide-LICENSE.txt) and [Inter](assets/inter-LICENSE.txt).

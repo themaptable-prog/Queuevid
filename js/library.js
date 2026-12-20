@@ -1,20 +1,16 @@
-import { icon, esc, fmt, confirmAction } from './ui.js'
+import { icon, esc, fmt, modal, confirmAction } from './ui.js'
 
 const statuses = ['Unreviewed', 'In progress', 'Reviewed', 'Flagged']
 const sizes = [96, 132, 176]
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 const calendar = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
-const columns = {
-  name: 'Filename',
-  folder: 'Folder',
-  created: 'Created',
-  modified: 'Modified',
-  opened: 'Last opened',
-}
+const columns = { name: 'Name', duration: 'Length', created: 'Created', watched: 'Watched' }
+const modes = ['cards', 'compact', 'detailed']
+const recentFirst = ['opened', 'watched', 'created', 'modified', 'duration']
 const isAudio = (item) =>
   /^audio\//.test(item.type || item.file?.type) ||
   /\.(mp3|m4a|ogg|aac|wav|flac|opus|weba|aif|aiff|wma)$/i.test(item.name)
-const disconnected = (item) => !item.file && !item.linkedPath && !item.demo && item.demo !== 0
+const disconnected = (item) => !item.file && !item.offline && !item.linkedPath && !item.demo && item.demo !== 0
 const fileTitle = (item) => item.title || item.name
 const lengthText = (item) => (item.duration ? fmt(item.duration) : '—')
 
@@ -39,9 +35,25 @@ function date(value) {
   return `<time title="${esc(when.toLocaleString())}">${calendar.format(when)}</time>`
 }
 
-function poster(item) {
-  const url = item.thumbs?.[0]?.url
-  return `<span class="poster">${url ? `<img loading="lazy" alt="" src="${esc(url)}">` : icon(isAudio(item) ? 'audio-lines' : 'film')}<time class="lib-length">${lengthText(item)}</time></span>`
+export function fileDetails(item) {
+  const entries = [
+    ['Filename', item.name], ['Folder', item.folder], ['Length', lengthText(item)],
+    ...['created', 'modified', 'opened', 'watched'].map((key, index) => [
+      ['Created', 'Modified', 'Last opened', 'Last watched'][index],
+      item[key] ? new Date(item[key]).toLocaleString() : null
+    ]),
+    ['Review status', item.status], ['File size', item.size ? (item.size / 1048576).toFixed(2) + ' MiB' : null]
+  ]
+  modal('File details', entries.map(([label, value]) =>
+    `<div class="item"><span>${label}</span><strong>${esc(value || '—')}</strong></div>`
+  ).join(''))
+}
+
+function poster(item, overlay = true) {
+  const url = item.thumbs?.[0]?.url || item.poster
+  const image = url ? `<img loading="lazy" decoding="async" alt="" draggable="false" src="${esc(url)}">` :
+    icon(isAudio(item) ? 'audio-lines' : 'film')
+  return `<span class="poster">${image}${overlay ? `<time class="lib-length">${lengthText(item)}</time>` : ''}</span>`
 }
 
 function tiles(thumbs) {
@@ -58,11 +70,10 @@ function folderLink(item) {
   return `<button class="lib-folder" data-lib="folder" title="${esc(item.folder)}">${icon('folder')}<span class="ellipsis">${esc(item.folder)}</span></button>`
 }
 
-function titleButton(item, list) {
-  const title = list ? item.name : fileTitle(item)
+function titleButton(item) {
   const access = disconnected(item) ? 'Reconnect' : item.offline ? 'Offline copy' : ''
   const resume = item.position > 0 && item.position < item.duration
-  return `<button data-lib="open" class="lib-title" title="${esc(item.name)}"><strong class="ellipsis">${esc(title)}</strong>${access ? `<small>${access}</small>` : ''}</button>
+  return `<button data-lib="open" class="lib-title" title="${esc(item.name)}"><strong class="ellipsis">${esc(fileTitle(item))}</strong>${access ? `<small>${access}</small>` : ''}</button>
     ${resume ? `<button class="lib-resume" data-lib="resume" title="Resume at ${fmt(item.position)}">${icon('play')}${fmt(item.position)}</button>` : ''}`
 }
 
@@ -94,35 +105,46 @@ function annotationRows(item) {
 function reviewRow(item) {
   return `<div class="lib-review-head">
     <button class="lib-poster" data-lib="open" aria-label="Play ${esc(fileTitle(item))}">${poster(item)}</button>
-    <div class="lib-info"><div class="flex">${titleButton(item, false)}</div>${folderLink(item)}</div>
+    <div class="lib-info"><div class="flex">${titleButton(item)}</div>${folderLink(item)}</div>
     ${statusMenu(item)}
     ${button('reviewNext', 'circle-check', 'Mark reviewed and play next', 'Reviewed & next')}
     ${button('menu', 'ellipsis', 'File options')}
   </div>${annotationRows(item)}`
 }
 
-function listRow(item) {
-  return `<button class="lib-poster" data-lib="open" aria-label="Play ${esc(item.name)}">${poster(item)}</button>
-    <div class="lib-info"><div class="flex">${titleButton(item, true)}</div></div>
-    ${folderLink(item)}
-    ${Object.entries(columns)
-      .slice(2)
-      .map(([key, label]) => `<span class="lib-date" data-label="${label}">${date(item[key])}</span>`)
-      .join('')}
-    ${statusMenu(item)}${button('menu', 'ellipsis', 'File options')}`
+function listRow(item, detailed) {
+  const title = `<button data-lib="open" class="lib-title" title="${esc(item.name)}"><strong class="ellipsis">${esc(item.name)}</strong></button>`
+  const dates = detailed ? `<div class="lib-dates">
+    <span class="lib-date" data-label="Created">${date(item.created)}</span>
+    <span class="lib-date" data-label="Watched">${date(item.watched)}</span></div>` : ''
+  return `<button class="lib-poster" data-lib="open" aria-label="Play ${esc(item.name)}">${poster(item, false)}</button>
+    <div class="lib-info">${title}${detailed && item.folder ? folderLink(item) : ''}</div>
+    <time class="lib-length">${lengthText(item)}</time>
+    ${dates}${button('menu', 'ellipsis', 'File options')}`
+}
+
+function card(item) {
+  const title = esc(fileTitle(item))
+  return `<button class="lib-poster" data-lib="expand" aria-expanded="false" aria-label="Show frames for ${title}">${poster(item)}</button>
+    <div class="lib-card-footer">
+      ${button('open', 'circle-play', 'Play ' + fileTitle(item))}
+      <button data-lib="expand" class="lib-title" title="${esc(item.name)}" aria-expanded="false">
+        <strong class="ellipsis">${title}</strong>${icon('chevron-down')}
+      </button>
+      ${button('menu', 'ellipsis', 'File options')}
+    </div>`
 }
 
 function sheet(item) {
-  return `<div class="lib-meta"><div class="flex">${titleButton(item, false)}</div>
-    <time class="lib-length">${lengthText(item)}</time>${statusMenu(item)}${button('menu', 'ellipsis', 'File options')}</div>
-    <div class="lib-sheet-footer">${folderLink(item)}</div>
-    <div class="lib-frames"></div>`
+  return `<div class="lib-meta">
+    <div class="lib-info"><div class="flex">${titleButton(item)}</div>${item.folder ? folderLink(item) : ''}</div>
+    ${statusMenu(item)}${button('collapse', 'x', 'Collapse frames')}
+    </div><div class="lib-frames"></div>`
 }
 
 function updateSheet(row, item) {
   const grid = row.querySelector('.lib-frames')
   const count = item.thumbs?.length || 0
-  row.classList.toggle('lib-wide', count > 4 || item.duration > 60 || isAudio(item))
   if (count) {
     if (!grid.querySelector('[data-time]') || grid.childElementCount > count) grid.replaceChildren()
     grid.insertAdjacentHTML('beforeend', tiles(item.thumbs.slice(grid.childElementCount)))
@@ -157,7 +179,8 @@ export function library(actions) {
   const search = find('input[type=search]')
   const filter = find('#filter')
   const sort = find('#sort')
-  const layout = find('[data-act=view]')
+  const layout = find('.lib-layout')
+  const preferences = actions.preferences
   const direction = find('[data-act=order]')
   const density = find('[data-act=density]')
   const selectAll = find('[data-act=select]')
@@ -168,8 +191,11 @@ export function library(actions) {
   const rows = new Map()
   let visible = []
   let review = false
-  let list = false
-  let size = 1
+  let expanded = null
+  const drawer = document.createElement('section')
+  drawer.className = 'lib-expanded'
+  drawer.id = 'expanded-frames'
+  const currentSize = () => sizes[preferences.librarySize] || sizes[1]
   let descending = false
   let folder = null
   let anchor = null
@@ -243,26 +269,86 @@ export function library(actions) {
   }
 
   function setSize() {
-    root.style.setProperty('--lib-size', sizes[size] + 'px')
+    const size = preferences.librarySize
+    root.style.setProperty('--lib-size', currentSize() + 'px')
+    root.style.setProperty('--card-width', [160, 210, 272][size] + 'px')
     density.title = 'Thumbnail size · ' + ['Small', 'Medium', 'Large'][size]
     density.setAttribute('aria-label', density.title)
   }
 
+  function markExpanded(row, open) {
+    if (!row) return
+    row.classList.toggle('lib-open', open)
+    for (const control of row.querySelectorAll('[data-lib="expand"]')) {
+      control.setAttribute('aria-expanded', String(open))
+      if (open) control.setAttribute('aria-controls', drawer.id)
+      else control.removeAttribute('aria-controls')
+    }
+    const poster = row.querySelector('.lib-poster')
+    poster.setAttribute('aria-label', (open ? 'Hide' : 'Show') + ' frames for ' + fileTitle(visible[row.dataset.row]))
+  }
+
+  function collapse(focus = false) {
+    const row = rows.get(expanded?.id)
+    markExpanded(row, false)
+    expanded = null
+    drawer.remove()
+    drawer.replaceChildren()
+    if (focus) row?.querySelector('.lib-poster')?.focus({preventScroll: true})
+  }
+
+  // Place the filmstrip after the current grid row without reordering other cards.
+  function positionDrawer() {
+    if (!expanded || root.hidden) return
+    const columns = getComputedStyle(results).gridTemplateColumns.split(' ').length
+    const index = Number(drawer.dataset.row)
+    const end = Math.min(Math.ceil((index + 1) / columns) * columns, visible.length)
+    const last = rows.get(visible[end - 1].id)
+    if (last.nextElementSibling !== drawer) last.after(drawer)
+  }
+  new ResizeObserver(positionDrawer).observe(results)
+
+  function expand(item) {
+    if (expanded === item) return collapse()
+    const row = rows.get(item.id)
+    const top = row.getBoundingClientRect().top
+    collapse()
+    expanded = item
+    markExpanded(row, true)
+    drawer.dataset.row = row.dataset.row
+    drawer.setAttribute('aria-label', 'Frames for ' + fileTitle(item))
+    drawer.innerHTML = sheet(item)
+    updateSheet(drawer, item)
+    positionDrawer()
+    const rect = row.getBoundingClientRect()
+    const space = Math.max(0, innerHeight - rect.height - Math.min(220, drawer.offsetHeight + 32))
+    if (rect.top < 0 || rect.top > space) {
+      window.scrollBy({top: rect.top - Math.min(space, Math.max(0, top)), behavior: 'instant'})
+    }
+    if (!item.thumbs?.length) actions.index(item)
+  }
+
+  function registerPoster(row, item) {
+    const image = row.querySelector('.poster img')
+    if (image) actions.thumbnails.watch(image, item)
+  }
+
   function render() {
+    const previous = expanded
+    collapse()
     observer.disconnect()
     rows.clear()
     visible = filteredItems()
     const ids = new Set(visible.map((item) => item.id))
     for (const id of picked) if (!ids.has(id)) picked.delete(id)
-    const mode = review ? 'review' : list ? 'list' : 'sheets'
+    const mode = review ? 'review' : modes.includes(preferences.libraryView) ? preferences.libraryView : 'cards'
     root.dataset.mode = mode
     find('h1').textContent = review ? 'Review inbox' : 'Library'
     layout.hidden = review
-    density.hidden = mode !== 'sheets'
-    layout.title = list ? 'Show contact sheets' : 'Show list'
-    layout.setAttribute('aria-label', layout.title)
-    layout.innerHTML =
-      icon(list ? 'layout-grid' : 'list') + `<span>${list ? 'Contact sheets' : 'List'}</span>`
+    density.hidden = mode !== 'cards'
+    for (const control of layout.querySelectorAll('button')) {
+      control.setAttribute('aria-pressed', String(control.dataset.layout === mode))
+    }
     direction.innerHTML = icon(descending ? 'arrow-down-wide-narrow' : 'arrow-up-narrow-wide')
     direction.title = descending ? 'Sort ascending' : 'Sort descending'
     direction.setAttribute('aria-label', direction.title)
@@ -270,22 +356,17 @@ export function library(actions) {
     location.hidden = folder === null
     location.innerHTML =
       folder === null ? '' : button('allFolders', 'x', 'Clear folder filter', folder || 'Local files')
-    const header =
-      mode === 'list' && visible.length
-        ? `<div class="lib-columns">
-      ${Object.entries(columns)
-        .map(
-          ([key, label]) =>
-            `<button data-sort="${key}">${label}${sort.value === key ? direction.innerHTML : ''}</button>`,
-        )
-        .join('')}
-      <span>Status</span></div>`
-        : ''
+    const isList = mode === 'compact' || mode === 'detailed'
+    const headers = Object.entries(columns).slice(0, mode === 'compact' ? 2 : 4)
+    const header = isList && visible.length
+      ? `<div class="lib-columns">${headers.map(([key, label]) =>
+        `<button data-sort="${key}">${label}${sort.value === key ? direction.innerHTML : ''}</button>`
+      ).join('')}</div>` : ''
     results.innerHTML =
       header +
       visible
         .map((item, i) => {
-          const content = review ? reviewRow(item) : list ? listRow(item) : sheet(item)
+          const content = review ? reviewRow(item) : isList ? listRow(item, mode === 'detailed') : card(item)
           const active = actions.current()?.id === item.id ? ' lib-current' : ''
           const focus = highlighted === item.id ? ' lib-highlight' : ''
           return `<article class="lib-row${active}${focus}" data-row="${i}">
@@ -295,9 +376,10 @@ export function library(actions) {
     results.querySelectorAll('article').forEach((row) => {
       const item = visible[row.dataset.row]
       rows.set(item.id, row)
-      if (mode === 'sheets') updateSheet(row, item)
+      registerPoster(row, item)
       observer.observe(row)
     })
+    if (previous && mode === 'cards' && rows.has(previous.id)) expand(previous)
     if (!visible.length) {
       const empty = !actions.items().length
       results.innerHTML = `<div class="empty">${icon(empty ? 'folder-open' : 'search')}${empty ? 'Open a video or audio file to begin.' : 'No files match these filters.'}<br>
@@ -310,10 +392,17 @@ export function library(actions) {
     const row = rows.get(item.id)
     if (!row || root.hidden) return
     row.querySelector('.lib-length').textContent = lengthText(item)
-    if (root.dataset.mode === 'sheets') updateSheet(row, item)
-    else if (item.thumbs?.length && !row.querySelector('.poster img')) {
-      row.querySelector('.lib-poster').innerHTML = poster(item)
+    const watched = row.querySelector('[data-label="Watched"]')
+    if (watched && item.watched && watched.dataset.timestamp !== String(item.watched)) {
+      watched.innerHTML = date(item.watched)
+      watched.dataset.timestamp = item.watched
     }
+    if (item.thumbs?.length && !row.querySelector('.poster img')) {
+      const overlay = ['cards', 'review'].includes(root.dataset.mode)
+      row.querySelector('.lib-poster').innerHTML = poster(item, overlay)
+    }
+    registerPoster(row, item)
+    if (expanded === item) updateSheet(drawer, item)
   }
 
   function clearFilters() {
@@ -326,6 +415,7 @@ export function library(actions) {
   function show(view) {
     const nextReview = view === 'review'
     if (initial || nextReview !== review) clearFilters()
+    if (view === 'library') collapse()
     initial = false
     review = nextReview
     render()
@@ -355,27 +445,37 @@ export function library(actions) {
 
   function orderBy(key) {
     descending =
-      sort.value === key ? !descending : ['opened', 'created', 'modified', 'duration'].includes(key)
+      sort.value === key ? !descending : recentFirst.includes(key)
     sort.value = key
     render()
   }
 
   sort.onchange = () => {
-    descending = ['opened', 'created', 'modified', 'duration'].includes(sort.value)
+    descending = recentFirst.includes(sort.value)
     render()
   }
   search.oninput = filter.onchange = render
-  layout.onclick = () => {
-    list = !list
+  layout.onclick = event => {
+    const mode = event.target.closest('button')?.dataset.layout
+    if (!modes.includes(mode) || mode === preferences.libraryView) return
+    preferences.libraryView = mode
     render()
+    actions.save()
   }
+  root.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && expanded && !document.querySelector(':popover-open,dialog[open]')) {
+      collapse(true)
+    }
+  })
   direction.onclick = () => {
     descending = !descending
     render()
   }
   density.onclick = () => {
-    size = (size + 1) % sizes.length
+    preferences.librarySize = (preferences.librarySize + 1) % sizes.length
     setSize()
+    positionDrawer()
+    actions.save()
   }
   selectAll.onclick = () => {
     if (picked.size === visible.length) picked.clear()
@@ -403,7 +503,7 @@ export function library(actions) {
   }
   results.onchange = (event) => {
     if (!event.target.matches('.lib-status')) return
-    const item = visible[event.target.closest('article').dataset.row]
+    const item = visible[event.target.closest('[data-row]').dataset.row]
     item.status = event.target.value
     actions.change(item)
     render()
@@ -415,7 +515,7 @@ export function library(actions) {
     suppressClick = false
     const tile = event.target.closest('.tile,.lib-poster')
     if (!tile || event.button !== 0) return
-    const item = visible[tile.closest('article').dataset.row]
+    const item = visible[tile.closest('[data-row]').dataset.row]
     hold = setTimeout(() => {
       suppressClick = true
       toggle(item)
@@ -431,7 +531,15 @@ export function library(actions) {
       return
     }
     const target = event.target.closest('button,input')
-    if (!target) return
+    if (!target) {
+      const card = event.target.closest('.lib-row')
+      if (card && root.dataset.mode === 'cards' && !event.target.closest('label')) {
+        const item = visible[card.dataset.row]
+        if (picked.size) toggle(item, event.shiftKey)
+        else expand(item)
+      }
+      return
+    }
     if (target.dataset.sort) return orderBy(target.dataset.sort)
     const key = target.dataset.lib
     if (key === 'clear') {
@@ -439,15 +547,21 @@ export function library(actions) {
       render()
       return
     }
-    const row = target.closest('article')
+    const row = target.closest('[data-row]')
     if (!row) return
     const item = visible[row.dataset.row]
-    if (target.type === 'checkbox' || (picked.size && ['seek', 'open', 'wave'].includes(key))) {
+    if (target.type === 'checkbox' || (picked.size && ['seek', 'open', 'wave', 'expand', 'resume'].includes(key))) {
       return toggle(item, event.shiftKey)
     }
     const note = item.notes?.[target.closest('[data-note]')?.dataset.note]
     const range = item.ranges?.[target.closest('[data-range]')?.dataset.range]
     switch (key) {
+      case 'expand':
+        expand(item)
+        break
+      case 'collapse':
+        collapse(true)
+        break
       case 'open':
         actions.open(item, 0)
         break

@@ -11,6 +11,7 @@ const fields = [
   'modified',
   'created',
   'opened',
+  'watched',
   'duration',
   'status',
   'notes',
@@ -81,6 +82,7 @@ function database() {
         db.createObjectStore('copies')
         db.createObjectStore('folders', { autoIncrement: true })
       }
+      request.onblocked = () => reject(new Error('Another Queuevid window is using the library.'))
       request.onerror = () => reject(request.error)
       request.onsuccess = () => {
         const db = request.result
@@ -167,38 +169,33 @@ export function reconnect(item) {
   return originalFile(item, true)
 }
 
+// A disconnected drive must never hold up menus, playback or app installation.
 export async function load() {
-  const { items, session } = await transaction(['state', 'copies'], 'readonly', (state, copies) => {
+  return transaction(['state', 'copies'], 'readonly', (state, copies) => {
     const saved = state.get('current')
-    const files = new Map()
-    const cursor = copies.openCursor()
-    cursor.onsuccess = () => {
-      const entry = cursor.result
-      if (entry) {
-        files.set(entry.key, entry.value)
-        entry.continue()
-      }
-    }
+    const copiesById = copies.getAllKeys()
     return () => {
-      const data = saved.result || { items: [], session: {} }
+      const data = saved.result || {items: [], session: {}}
+      const ids = new Set(copiesById.result)
       for (const item of data.items) {
-        item.offline = files.has(item.id)
-        item.file = files.get(item.id) || null
+        item.offline = ids.has(item.id)
+        item.file = null
       }
       return data
     }
   })
-  // Limit concurrent stat requests on large collections and never prompt
-  // while restoring a session in the background.
-  const linked = items.filter((item) => !item.file && item.handle)
-  for (let start = 0; start < linked.length; start += 12) {
-    await Promise.all(
-      linked.slice(start, start + 12).map(async (item) => {
-        item.file = await originalFile(item, false)
-      }),
-    )
+}
+
+export async function restoreFile(item) {
+  if (item.file || (!item.offline && !item.handle)) return item.file
+  if (item.offline) {
+    const copy = await transaction(['copies'], 'readonly', copies => {
+      const entry = copies.get(item.id)
+      return () => entry.result
+    })
+    if (copy) return copy
   }
-  return { items, session }
+  return originalFile(item, false)
 }
 
 function inputFiles(directory) {
@@ -222,7 +219,7 @@ function inputFiles(directory) {
 }
 
 export async function pickFiles() {
-  if (!window.showOpenFilePicker) return inputFiles(false)
+  if (location.protocol === 'queuevid:' || !window.showOpenFilePicker) return inputFiles(false)
   try {
     const handles = await window.showOpenFilePicker({ multiple: true })
     const entries = []
@@ -289,7 +286,7 @@ export async function forgetFolder(handle) {
 }
 
 export async function pickFolder() {
-  if (!window.showDirectoryPicker) return inputFiles(true)
+  if (location.protocol === 'queuevid:' || !window.showDirectoryPicker) return inputFiles(true)
   let handle
   try {
     handle = await window.showDirectoryPicker({ mode: 'read' })

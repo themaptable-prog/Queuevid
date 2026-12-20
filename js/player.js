@@ -321,6 +321,11 @@ export function player(actions) {
     cancelAnimationFrame(tick)
     animate()
   }
+  video.onplaying = () => {
+    if (!item || video.src !== source || video.paused) return
+    item.watched = Date.now()
+    actions.watched(item)
+  }
   video.onended = () => {
     if (!item) return
     if (loop) {

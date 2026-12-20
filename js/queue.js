@@ -189,7 +189,10 @@ export function queue(state, actions) {
     ids.forEach((id, i) => {
       if (id === target.id) {
         const el = rows.querySelector('[data-pos="' + i + '"]')
-        if (el) el.outerHTML = row(target, i)
+        if (!el) return
+        el.outerHTML = row(target, i)
+        const image = rows.querySelector('[data-pos="' + i + '"] .poster img')
+        if (image) actions.thumbnails.watch(image, target)
       }
     })
   }
@@ -198,7 +201,7 @@ export function queue(state, actions) {
     const poster = media.poster || media.thumbs?.[0]?.url
     const type = media.name.split('.').pop().toUpperCase()
     const status =
-      media.demo != null ? (media.demo === 0 ? '900p' : '540p') : !media.file && !media.linkedPath ? 'Reconnect' : media.status
+      media.demo != null ? (media.demo === 0 ? '900p' : '540p') : !media.file && !media.offline && !media.linkedPath ? 'Reconnect' : media.status
     return (
       '<article draggable="true" class="qRow ' +
       (current ? 'current' : '') +
@@ -281,6 +284,10 @@ export function queue(state, actions) {
         '<div class="empty">' +
           icon('list-video') +
           'Choose media from your library or open new files.</div>')
+    for (const image of rows.querySelectorAll('.poster img')) {
+      const pos = Number(image.closest('[data-pos]').dataset.pos)
+      actions.thumbnails.watch(image, lookup.get(ids[pos]))
+    }
     bottom.innerHTML = selected
       ? '<button class="add" data-act="playList">' +
         icon('play') +
