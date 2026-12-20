@@ -216,7 +216,7 @@ export function backgroundPlayback(deck, queue, settings) {
       lastTitle = item?.title
       if (typeof MediaMetadata !== 'undefined') session.metadata = item ? new MediaMetadata({
         title: item.title, artist: 'Queuevid', album: item.folder || '',
-        artwork: [{src: new URL('../assets/icon-512.png', import.meta.url).href, sizes: '512x512', type: 'image/png'}],
+        artwork: ['queuevid:', 'file:'].includes(location.protocol) ? [] : [{src: new URL('../assets/icon-512.png', import.meta.url).href, sizes: '512x512', type: 'image/png'}],
       }) : null
     }
     session.playbackState = !item ? 'none' : media.paused ? 'paused' : 'playing'

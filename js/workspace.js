@@ -10,30 +10,61 @@ export function workspace(state, deck, save) {
   const sizes = {compact: 28, balanced: 43, large: 62}
   const offsets = new Map()
 
+  const timeline = $('#timeline')
+  const desk = $('#desk')
+  const paneBar = $('.paneBar')
+  const header = $('#bar')
+  const blank = $('#blank')
+  // Only the file pane scrolls in pinned mode. Prevent Chrome from restoring
+  // a previous page offset on launch, including after a rotation or upgrade.
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
+  blank.setAttribute('data-controls', '')
+  let revealTimeline = false
+
   function resize() {
-    if (player.classList.contains('focus') || document.fullscreenElement) return
-    const available = window.innerHeight - player.getBoundingClientRect().top - window.scrollY
-    const tools = $('#sharedTools').offsetHeight + $('#timeline').offsetHeight + $('.paneBar').offsetHeight
-    const barSpace = state.bars ? $('#topOverlay').offsetHeight + $('#bottomOverlay').offsetHeight : 0
-    const minimum = Math.max(150, barSpace + 108, !$('#blank').hidden ? 238 : 0)
+    const focused = player.classList.contains('focus') || !!document.fullscreenElement
+    const pinned = state.pinned !== false
+    const viewport = window.visualViewport
+    // Chrome's address bar and keyboard can resize the visible part of the
+    // page independently of the layout viewport. Leave pinch zoom alone.
+    const height = viewport && viewport.scale === 1 && viewport.height > 265
+      ? Math.floor(Math.min(innerHeight, viewport.height)) : innerHeight
+    const available = height - header.offsetHeight - parseFloat(getComputedStyle(player.parentElement).paddingTop)
+    const budget = available - $('#sharedTools').offsetHeight - paneBar.offsetHeight
+    // Separate title and transport bars can occupy the entire picture in
+    // landscape. Temporarily overlay them and restore the preference on return.
+    const bars = state.bars && (focused || !pinned || budget >= 338)
+    if (stage.classList.contains('bars') !== bars) deck.mode(bars)
+    if (focused) return
+    const barSpace = bars ? $('#topOverlay').offsetHeight + $('#bottomOverlay').offsetHeight : 0
+    const minimum = Math.max(100, Math.min(150, budget - 96), barSpace + 80,
+      blank.hidden ? 0 : Math.min(200, budget - 96))
     const fullWidth = Math.round(player.clientWidth * 9 / 16)
-    const wanted = (state.playerSize === 'custom' ? state.playerPercent : sizes[state.playerSize]) || 43
-    let picture = Math.round(innerHeight * wanted / 100)
+    const wanted = state.playerSize === 'custom' ? state.playerPercent : sizes[state.playerSize]
+    let picture = Math.round(height * (wanted || sizes.balanced) / 100)
     if (state.playerSize === 'balanced') picture = Math.min(fullWidth, picture)
     if (state.playerSize === 'compact') picture = Math.min(Math.round(fullWidth * .74), picture)
-    const limit = Math.floor(available - tools - 184)
-    const canPin = limit >= minimum
-    const pinned = state.pinned && canPin
+    const reserve = clamp(Math.floor(budget * .42), 96, 184)
+    const strip = timeline.offsetHeight
+    // Keep all four tabs and the shared step buttons visible even with the
+    // waveform open. Only the optional strip moves, never the media element.
+    const inList = pinned && !timeline.hidden && budget - strip < minimum + reserve
+    if (inList && timeline.parentNode !== workspace) workspace.prepend(timeline)
+    else if (!inList && timeline.parentNode !== desk) desk.append(timeline)
+    if (inList && revealTimeline) workspace.scrollTop = 0
+    revealTimeline = false
+    const limit = budget - (inList ? 0 : strip) - reserve
+    const stageHeight = Math.max(minimum, Math.min(picture + barSpace, pinned ? limit : Infinity))
+    player.style.setProperty('--stage-height', stageHeight + 'px')
+    player.style.setProperty('--room', available + 'px')
     player.classList.toggle('pinned', pinned)
+    player.classList.toggle('short-player', pinned && stageHeight < 156)
+    player.classList.toggle('short-list', pinned && budget - stageHeight - (inList ? 0 : strip) < 200)
+    if (pinned && window.scrollY && (!viewport || viewport.scale === 1)) window.scrollTo(0, 0)
     pin.classList.toggle('on', pinned)
     pin.setAttribute('aria-pressed', String(pinned))
-    pin.disabled = !canPin
-    pin.title = !canPin ? 'More height is needed to pin the player' :
-      pinned ? 'Unpin player while browsing' : 'Pin player while browsing'
+    pin.title = pinned ? 'Unpin player while browsing' : 'Pin player at the top'
     pin.setAttribute('aria-label', pin.title)
-    const height = Math.max(minimum, Math.min(picture + barSpace, pinned ? limit : Infinity))
-    player.style.setProperty('--stage-height', height + 'px')
-    player.style.setProperty('--room', Math.ceil(available) + 'px')
   }
 
   let pending
@@ -46,11 +77,20 @@ export function workspace(state, deck, save) {
   new MutationObserver(schedule).observe(player, {attributes:true, attributeFilter:['class']})
   new MutationObserver(schedule).observe($('#blank'), {attributes:true, attributeFilter:['hidden']})
   window.addEventListener('resize', schedule)
+  window.addEventListener('pageshow', schedule)
+  window.visualViewport?.addEventListener('resize', schedule)
+  const range = $('#rangeInfo')
+  let rangeHidden = range.hidden
+  new MutationObserver(() => {
+    if (rangeHidden === range.hidden) return
+    rangeHidden = range.hidden
+    if (!rangeHidden) revealTimeline = true
+    schedule()
+  }).observe(range, {attributes:true, attributeFilter:['hidden']})
   document.addEventListener('fullscreenchange', schedule)
 
   function paint() {
     stage.classList.toggle('ambient', state.ambient)
-    deck.mode(state.bars)
     resize()
   }
   function surface(item) {
@@ -95,10 +135,11 @@ export function workspace(state, deck, save) {
         <input id="pictureHeight" type="range" min="20" max="85" step="1">
       </div>
       <div class="item"><label for="mode">Player controls</label><select id="mode"><option value="overlay">Video overlay</option><option value="bars">Menu bars</option></select></div>
-      <label class="check"><input id="pinned" type="checkbox"> Pin player while browsing</label>
+      <label class="check"><input id="pinned" type="checkbox"> Pin player at the top</label>
       <label class="check"><input id="ambient" type="checkbox"> Soft background beside video</label>
       <label class="check"><input id="filmOpen" type="checkbox"> Show timeline and waveform</label>
-      <p>On short screens, Queuevid lets the player scroll so the lists stay accessible.</p>
+      <p>On short screens the timeline can scroll with the list. Player controls may overlay the video to keep the tabs visible.</p>
+      <button type="button" id="resetLayout" class="secondary">${icon('rotate-ccw')}Reset layout</button>
     </div>`
   }
   function bind() {
@@ -115,6 +156,18 @@ export function workspace(state, deck, save) {
       $('#filmOpen').checked = state.filmOpen
     }
     sync()
+    $('#resetLayout').onclick = () => {
+      if (state.filmOpen) deck.commands.film()
+      Object.assign(state, {playerSize:'balanced', playerPercent:43, bars:false, pinned:true, ambient:true})
+      offsets.clear()
+      workspace.scrollTop = 0
+      window.scrollTo(0, 0)
+      sync()
+      paint()
+      save()
+      $('#modal').close()
+      toast('Layout reset · Player pinned at the top')
+    }
     field.onchange = () => {
       state.playerSize = field.value
       sync()
@@ -148,9 +201,15 @@ export function workspace(state, deck, save) {
   }
   btn('film').addEventListener('timelinechange', () => {
     state.filmOpen = btn('film').getAttribute('aria-expanded') === 'true'
+    revealTimeline = state.filmOpen
+    schedule()
     save()
   })
   function init() {
+    if (!Object.hasOwn(sizes, state.playerSize) && state.playerSize !== 'custom') state.playerSize = 'balanced'
+    if (typeof state.pinned !== 'boolean') state.pinned = true
+    if (!Number.isFinite(state.playerPercent)) state.playerPercent = 43
+    state.playerPercent = clamp(state.playerPercent, 20, 85)
     paint()
     if (state.filmOpen) deck.commands.film()
   }

@@ -336,3 +336,78 @@ main {
   #side #sidebottom .add .ico { display:none }
   #side #sidebottom button { padding-inline:4px }
 }
+
+/* Keep the player and its tab bar in the viewport at phone sizes. The
+   independent lower pane owns vertical scrolling, including after rotation. */
+body:has(#player.pinned:not(.focus)) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+#player.pinned:not(.focus) {
+  overflow: clip;
+}
+#player.pinned #workspace {
+  overflow-anchor: none;
+}
+#player.pinned:not(.focus) #stage:has(#blank:not([hidden])) {
+  min-height: 0;
+}
+#player.pinned:not(.focus) #stage:has(#blank:not([hidden])) #surface {
+  min-height: 0;
+  touch-action: pan-y;
+}
+#stage #blank {
+  overflow-y: auto;
+  justify-content: safe center;
+}
+#stage #blank .flex {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+#stage.bars #ambience { z-index: -1 }
+#workspace > #timeline {
+  margin-block: 6px;
+  border-radius: 8px;
+  background: var(--panel);
+}
+#player.short-player:not(.focus) #stage:not(:fullscreen) #topOverlay {
+  padding: 4px 10px 12px;
+}
+#player.short-player:not(.focus) #stage:not(:fullscreen) #bottomOverlay {
+  padding: 5px 10px 4px;
+}
+#player.short-player:not(.focus) #stage:not(:fullscreen) #topOverlay h1 { font-size: 15px }
+#player.short-player:not(.focus) #stage:not(:fullscreen) #spec { display: none }
+#player.short-player:not(.focus) #stage:not(:fullscreen) #scrub { height: 19px }
+#player.short-player:not(.focus) #stage:not(:fullscreen) .audioOnly { flex-direction: row; padding: 5px }
+#player.short-player:not(.focus) #stage:not(:fullscreen) .audioOnly strong { display:none }
+#player.short-player:not(.focus) #stage:not(:fullscreen) .audioOnly .ico { width:40px; height:40px }
+#player.short-player:not(.focus) #stage:not(:fullscreen) #blank { padding: 6px; gap: 6px }
+#player.short-player:not(.focus) #stage:not(:fullscreen) #blank h2 { font-size: 15px }
+#player.short-player:not(.focus) #stage:not(:fullscreen) #blank p { font-size: 12px; line-height: 1.2 }
+#modal .layoutOptions #resetLayout { width: 100% }
+/* A sticky selection bar must leave room to reach the selected rows. */
+#player.short-list #browse #selection { position: static }
+@media(max-height: 480px) {
+  #bar { height: 42px }
+  #bar .brand img { width: 31px; height: 31px }
+  #bar .brand { font-size: 19px }
+  main { padding-top: 3px }
+  #sharedTools { padding-block: 2px; gap: 2px }
+  #sharedTools .tools button { min-height: 32px }
+  .paneBar { height: 38px }
+  #browse .fileTools { padding-block: 5px }
+}
+@media(max-height: 480px) and (min-width: 460px) and (max-width: 640px) {
+  #sharedTools { flex-wrap: nowrap }
+  #sharedTools .tools { flex: none; gap: 1px }
+  #sharedTools .tools button { padding-inline: 4px }
+  #sharedTools .tools button.soft { font-size: 0; gap: 0 }
+  #sharedTools #posterControls { width: auto; gap: 0; border: 0; padding: 0 }
+  #sharedTools #posterControls [data-act=previews] span { display: none }
+}
+@media(max-height: 360px) and (max-width: 459px) {
+  #sharedTools { flex-wrap: nowrap; overflow-x: auto }
+  #sharedTools .tools { flex: none }
+  #sharedTools #posterControls { width: auto; border: 0; padding: 0 }
+}

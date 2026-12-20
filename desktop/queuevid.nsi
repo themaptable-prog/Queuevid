@@ -8,14 +8,14 @@ SetCompressor lzma
 SetCompressorDictSize 16
 SetDatablockOptimize off
 ManifestDPIAware true
-BrandingText "Queuevid 1.4.0"
+BrandingText "Queuevid 1.5.0"
 !define MUI_ICON "${ICONFILE}"
 !define MUI_UNICON "${ICONFILE}"
 !define UNINSTALLKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Queuevid"
-VIProductVersion "1.4.0.0"
+VIProductVersion "1.5.0.0"
 VIAddVersionKey /LANG=1033 "ProductName" "Queuevid"
-VIAddVersionKey /LANG=1033 "FileVersion" "1.4.0"
-VIAddVersionKey /LANG=1033 "ProductVersion" "1.4.0"
+VIAddVersionKey /LANG=1033 "FileVersion" "1.5.0"
+VIAddVersionKey /LANG=1033 "ProductVersion" "1.5.0"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "Queuevid contributors"
 !ifdef PORTABLE
   VIAddVersionKey /LANG=1033 "FileDescription" "Queuevid Portable"
@@ -68,7 +68,7 @@ Section "Queuevid"
   CreateShortCut "$SMPROGRAMS\Queuevid.lnk" "$INSTDIR\Queuevid.exe"
   CreateShortCut "$DESKTOP\Queuevid.lnk" "$INSTDIR\Queuevid.exe"
   WriteRegStr HKCU "${UNINSTALLKEY}" "DisplayName" "Queuevid"
-  WriteRegStr HKCU "${UNINSTALLKEY}" "DisplayVersion" "1.4.0"
+  WriteRegStr HKCU "${UNINSTALLKEY}" "DisplayVersion" "1.5.0"
   WriteRegStr HKCU "${UNINSTALLKEY}" "Publisher" "Queuevid"
   WriteRegStr HKCU "${UNINSTALLKEY}" "DisplayIcon" "$INSTDIR\Queuevid.exe"
   WriteRegStr HKCU "${UNINSTALLKEY}" "InstallLocation" "$INSTDIR"

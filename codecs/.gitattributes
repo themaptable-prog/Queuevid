@@ -1,0 +1,3 @@
+# Preserve the exact bytes checked by both the build and player on Windows.
+ffmpeg-core-*.js -text
+ffmpeg-core-*.bin binary

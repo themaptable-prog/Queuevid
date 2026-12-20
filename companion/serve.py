@@ -37,8 +37,9 @@ MIMES = {
     ".webm": "video/webm", ".weba": "audio/webm", ".opus": "audio/ogg",
     ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2",
     ".wasm": "application/wasm", ".json": "application/json",
+    ".bin": "application/octet-stream", ".mp3": "audio/mpeg",
 }
-ASSETS = set("html js mjs css png jpg jpeg webp avif ico svg webmanifest woff woff2 ttf otf wav mp4 webm mp3 json wasm txt".split())
+ASSETS = set("html js mjs css png jpg jpeg webp avif ico svg webmanifest woff woff2 ttf otf wav mp4 webm mp3 json wasm txt bin".split())
 WORKERS = threading.BoundedSemaphore(2)
 
 

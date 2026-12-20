@@ -1708,3 +1708,25 @@ dialog::backdrop {
   opacity: .4;
   cursor: default;
 }
+#openingMedia {
+  position: absolute;
+  z-index: 12;
+  right: 12px;
+  top: 42%;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 3px 2px 12px;
+  background: #17191ee6;
+  border: 1px solid #ffffff2b;
+  border-radius: 10px;
+  font-size: 12px;
+}
+#openingMedia button { padding: 6px; min-height: 29px }
+#openingMedia button svg { width: 15px; height: 15px }
+#stage #surface .audioOnly.sampleSlides { background-size: contain; background-repeat: no-repeat; background-color: #050506 }
+#stage .sampleSlides > * { display: none }
+#blank { overflow-y: auto }
+#blank .flex { flex-wrap: wrap; justify-content: center; }
+#softwareVideo {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#050506;pointer-events:none}
+#stage[data-playback="software"] video {visibility:hidden}

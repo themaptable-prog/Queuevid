@@ -10,7 +10,7 @@ window.addEventListener('DOMContentLoaded', () => {
   function update() {
     const enabled = root.dataset.backgroundPlayback === 'true'
     if (!enabled && root.dataset.nativeHidden === 'true' && !media.paused) media.pause()
-    const running = enabled && !media.paused && !media.ended && !media.error
+    const running = enabled && (root.dataset.softwarePlaying === 'true' || (!media.paused && !media.ended && !media.error))
     if (running === holding) return
     holding = running
     ipcRenderer.send('queuevid:background-playback', running)
@@ -18,7 +18,7 @@ window.addEventListener('DOMContentLoaded', () => {
   for (const type of ['play', 'playing', 'pause', 'ended', 'error', 'emptied', 'abort']) {
     media.addEventListener(type, update)
   }
-  new MutationObserver(update).observe(root, { attributeFilter: ['data-background-playback'] })
+  new MutationObserver(update).observe(root, { attributeFilter: ['data-background-playback', 'data-software-playing'] })
   ipcRenderer.on('queuevid:native-hidden', (_, hidden) => {
     root.dataset.nativeHidden = String(hidden)
     document.dispatchEvent(new Event('queuevid-visibilitychange'))

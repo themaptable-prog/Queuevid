@@ -3,12 +3,10 @@ const cacheName = prefix + version
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName)
-    // Install a complete player before switching an existing offline installation.
-    await cache.addAll(Object.keys(manifest).map(url => new Request(url, {cache:'reload'})))
-    const page = await cache.match('./index.html')
-    if (!page || !(await page.clone().text()).includes('queuevidModuleURL')) {
-      throw new Error('Incomplete Queuevid site')
-    }
+    // addAll commits atomically. A missing asset or stale 200 response during
+    // deployment must leave the currently active offline player intact.
+    await cache.addAll(Object.entries(manifest).map(([url, hash]) =>
+      new Request(url, { cache: 'reload', integrity: 'sha256-' + hash })))
     await self.skipWaiting()
   })())
 })
@@ -19,6 +17,9 @@ self.addEventListener('activate', event => {
     }
     await self.clients.claim()
   })())
+})
+self.addEventListener('message', event => {
+  if (event.data === 'queuevid-version') event.ports[0]?.postMessage({ version, release })
 })
 self.addEventListener('fetch', event => {
   const request = event.request

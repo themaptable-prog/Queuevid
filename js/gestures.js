@@ -23,6 +23,7 @@ export function gestures(surface, video, actions) {
       panY = clamp(panY, -overflowY / 2, overflowY / 2)
     }
     video.style.transform = scale === 1 ? '' : 'translate(' + panX + 'px,' + panY + 'px) scale(' + scale + ')'
+    document.getElementById('softwareVideo').style.transform = video.style.transform
     surface.style.cursor = scale > 1 ? 'grab' : ''
   }
 
@@ -47,6 +48,7 @@ export function gestures(surface, video, actions) {
   function brightness(value) {
     light = clamp(value, 0.25, 2)
     video.style.filter = light === 1 ? '' : 'brightness(' + light + ')'
+    document.getElementById('softwareVideo').style.filter = video.style.filter
   }
 
   function fit() {
@@ -82,7 +84,7 @@ export function gestures(surface, video, actions) {
       panY,
       light,
       volume: video.muted ? 0 : video.volume,
-      time: video.currentTime,
+      time: actions.media().currentTime,
     }
   }
 
@@ -124,9 +126,9 @@ export function gestures(surface, video, actions) {
       panY = drag.panY - dy
       render()
     } else if (drag.kind === 'seek') {
-      if (!Number.isFinite(video.duration)) return
-      const span = Math.min(video.duration, 90)
-      drag.position = clamp(drag.time + (dx / box.width) * span, 0, video.duration)
+      if (!Number.isFinite(actions.media().duration)) return
+      const span = Math.min(actions.media().duration, 90)
+      drag.position = clamp(drag.time + (dx / box.width) * span, 0, actions.media().duration)
       actions.preview(drag.position)
     } else if (drag.kind === 'brightness') {
       brightness(drag.light + (dy / box.height) * 1.75)

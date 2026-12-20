@@ -496,6 +496,7 @@ export function createAudio(video) {
   return {
     activate,
     open,
+    softwareInput() { start(); return { context, input } },
     resetSource() {
       if (!state.pin && graph) changeRouting(routing(), 'Default')
     },

@@ -21,6 +21,9 @@ app.mkdir(parents=True, exist_ok=True)
 for name in ['package.json', 'main.cjs', 'preload.cjs']:
     shutil.copy2(desktop / name, app / name)
 for relative in json.loads((project / 'build' / 'assets.json').read_text()):
+    # Windows carries the unpacked decoder and its notices separately.
+    if relative.startswith('codecs/'):
+        continue
     target = web / relative
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(project / relative, target)

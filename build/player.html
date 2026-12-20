@@ -37,11 +37,13 @@
             <div id="ambience" aria-hidden="true"></div>
             <div id="surface">
               <video playsinline preload="auto" id="video" poster="./assets/0.jpg"></video>
+              <canvas id="softwareVideo" hidden aria-label="Software video output"></canvas>
               <div class="audioOnly" hidden><i data-icon="audio-lines"></i><strong></strong></div>
               <div id="blank" hidden></div>
               <div id="jumps" hidden data-controls></div>
               <div id="feedback" hidden></div>
             </div>
+            <div id="openingMedia" hidden data-controls><span role="status"></span><button data-icon="x" title="Cancel" aria-label="Cancel opening media"></button></div>
             <div id="topOverlay" class="flex" data-controls>
               <div class="grow ellipsis">
                 <h1 id="title">Beyond the Ridge</h1>

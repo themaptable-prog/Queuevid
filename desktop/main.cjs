@@ -9,7 +9,7 @@ const types = {
   '.js': 'application/javascript', '.mjs': 'application/javascript',
   '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json',
   '.jpg': 'image/jpeg', '.png': 'image/png', '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2', '.webm': 'video/webm', '.txt': 'text/plain'
+  '.woff2': 'font/woff2', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.txt': 'text/plain'
 }
 protocol.registerSchemesAsPrivileged([{
   scheme: 'queuevid', privileges: { standard: true, secure: true, supportFetchAPI: true,

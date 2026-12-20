@@ -2,6 +2,7 @@
 import { build } from 'esbuild'
 import { readFile, writeFile, readdir } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
+import { gunzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
@@ -19,16 +20,29 @@ const template = await readFile('build/player.html', 'utf8')
 await writeFile('index.html', template.replace('/* QUEUEVID_STYLES */', () => css.join('\n'))
   .replace('/* QUEUEVID_PLAYER */', () => script))
 
+// Verify the executable assets before adding them to the offline cache manifest.
+const decoder = {
+  'codecs/ffmpeg-core-0.12.10.js': 'b266ab5b952555881dd6310663986994a182acb2b7ff25cf10a25f7a37ac2b21',
+  'codecs/ffmpeg-core-0.12.10.bin': '9f57947a5bd530d8f00c5b3f2cb2a3492faa7e5d823315342d6a8656d0a6b7b7',
+}
+for (const [name, expected] of Object.entries(decoder)) {
+  const bytes = await readFile(name)
+  const raw = name.endsWith('.bin') ? gunzipSync(bytes) : bytes
+  if (createHash('sha256').update(raw).digest('hex') !== expected) throw Error('Invalid decoder asset ' + name)
+}
 const assets = ['index.html', 'favicon.ico', 'app.webmanifest', 'js/scene-worker.js',
-  'js/codec-worker.js', 'js/mediabunny.mjs', 'js/MediaBunny-LICENSE.txt',
+  'js/codec-worker.js', 'js/stream-worker.js', 'js/mediabunny.mjs', 'js/MediaBunny-LICENSE.txt',
+  ...Object.keys(decoder), 'codecs/CODECS.txt', 'codecs/GPL-2.txt',
   ...(await readdir('assets')).filter(name => !name.startsWith('.')).sort().map(name => 'assets/' + name)]
 const manifest = {}
 for (const name of assets) {
   manifest['./' + name] = createHash('sha256').update(await readFile(name)).digest('base64')
 }
 await writeFile('build/assets.json', JSON.stringify(assets, null, 2))
-const worker = await readFile('build/cache.js','utf8')
+const release = JSON.parse(await readFile('package.json', 'utf8')).version
+const worker = 'const release = ' + JSON.stringify(release) + '\n' + await readFile('build/cache.js','utf8')
 const version = createHash('sha256').update(JSON.stringify(manifest)).update(worker).digest('hex').slice(0,12)
 await writeFile('sw.js', "const version = '" + version + "'\nconst manifest = " +
   JSON.stringify(manifest, null, 2) + '\n' + worker)
 console.log(version, assets.length, 'offline assets')
+await import('./local.mjs')

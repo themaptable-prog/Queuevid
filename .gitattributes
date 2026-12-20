@@ -1,0 +1,10 @@
+# These exact bytes are verified on offline installation.
+index.html -text
+js/*-worker.js -text
+js/mediabunny.mjs -text
+js/MediaBunny-LICENSE.txt -text
+app.webmanifest -text
+assets/* -text
+codecs/* -text
+*.zip binary
+*.pyz binary

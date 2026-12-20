@@ -57,7 +57,7 @@ export function timeline(video, actions) {
     })
   }
   function update() {
-    const position = hover ?? (video.readyState ? video.currentTime : item?.position || 0)
+    const position = hover ?? (actions.media().readyState ? actions.media().currentTime : item?.position || 0)
     $('#player').style.setProperty('--progress', pct(position))
     $('#elapsed').textContent = fmt(position)
     if (!document.hidden) $('#frameClock').textContent = fmt(position, true)
@@ -217,17 +217,17 @@ export function timeline(video, actions) {
     el.addEventListener('pointerdown', (event) => {
       if (!duration() || event.button || pointer) return
       const marker = event.target.closest('[data-time]')
-      const current = video.currentTime
+      const current = actions.media().currentTime
       pointer = {
         id: event.pointerId,
         x: event.clientX,
         y: event.clientY,
         marker,
         current,
-        resume: !video.paused,
+        resume: !actions.media().paused,
       }
       el.setPointerCapture(event.pointerId)
-      video.pause()
+      actions.media().pause()
       showPreview(marker ? +marker.dataset.time : fraction(el, event.clientX) * duration())
     })
     el.addEventListener('pointermove', (e) => {
@@ -246,7 +246,7 @@ export function timeline(video, actions) {
       pointer = null
       showPreview(null)
       if (event.type === 'pointerup' && target != null) actions.seek(target, true, current)
-      if (resume && !marker) run(() => video.play())
+      if (resume && !marker) run(() => actions.media().play())
     }
     el.addEventListener('pointerup', release)
     el.addEventListener('pointercancel', release)
@@ -254,7 +254,7 @@ export function timeline(video, actions) {
       if (event.target.dataset.time && ['Enter', ' '].includes(event.key)) {
         event.preventDefault()
         event.stopPropagation()
-        video.pause()
+        actions.media().pause()
         actions.seek(+event.target.dataset.time)
       }
     })

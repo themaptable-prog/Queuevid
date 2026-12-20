@@ -70,6 +70,7 @@ const state = {
   playerSize: 'balanced',
   playerPercent: 43,
   pinned: true,
+  software: false,
   ambient: true,
   filmOpen: false,
   tab: 'library',
@@ -99,6 +100,8 @@ const index = indexer((item, mode) => {
 })
 const deck = player({
   save,
+  software: () => !!state.software,
+  background: () => state.background,
   watched(item) {
     if (browsing()) browser.update(item)
     save()
@@ -222,12 +225,10 @@ function revealCurrent() {
 async function load(item, start = 0, autoplay = true) {
   const seq = ++request
   if (deck.active() !== item) deck.pause()
-  if (item.demo != null && !item.file) {
+  if (item.demo != null && !item.file && location.protocol !== 'file:') {
     try {
       await sampleFile(item)
-    } catch (error) {
-      report(error)
-    }
+    } catch { /* The player can also open the packaged sample directly. */ }
   }
   if (!item.file && (item.offline || item.handle)) await restore(item)
   if (seq !== request) return
@@ -465,7 +466,7 @@ async function sources() {
 }
 function note(item, existing = null) {
   if (!item) return toast('Open a file first.')
-  const time = existing?.time ?? deck.video.currentTime
+  const time = existing?.time ?? deck.media().currentTime
   ask(existing ? 'Edit note' : 'Add note', 'Note at ' + fmt(time, true), existing?.text || '', (text) => {
     if (existing) existing.text = text
     else item.notes.push({ time, text })
@@ -690,6 +691,11 @@ function showBackgroundStatus() {
   const info = $('#backgroundStatus')
   if (!info) return
   const status = deck.background.status()
+  if ($('#stage').dataset.playback === 'software' && status !== 'disabled' && !desktop) {
+    info.textContent = 'Software playback uses Web Audio. The browser may pause it when the screen locks.'
+    $('#prepareAudio').hidden = true
+    return
+  }
   info.textContent = {
     disabled: 'Hiding the player pauses playback.',
     desktop: 'The app keeps playing when minimised or when the display turns off.',
@@ -710,6 +716,8 @@ function settings() {
       (state.restore ? 'checked' : '') +
       '> Restore the last position on launch</label><label class="check"><input id="background" type="checkbox" '+(state.background?'checked':'')+'> Continue playing in the background</label>' +
       '<p id="backgroundStatus" role="status"></p><button class="secondary" id="prepareAudio" hidden>Prepare background audio</button><hr>' +
+      '<label class="check"><input id="softwarePlayback" type="checkbox" '+(state.software?'checked':'')+'> Software playback</label>' +
+      '<p>If even the samples fail, try this on your device. It plays audio and draws video up to 480 × 270 at 12 fps.</p><hr>' +
       previewControls() + '<hr><button class="option" id="install">' +
       icon('download') +
       'Install or download Queuevid</button><button class="option" id="keys">' +
@@ -724,6 +732,12 @@ function settings() {
   $('#remember').onchange = (e) => {
     state.restore = e.target.checked
     save()
+  }
+  $('#softwarePlayback').onchange = e => {
+    state.software = e.target.checked
+    save()
+    deck.reloadPlayback()
+    showBackgroundStatus()
   }
   $('#install').hidden = desktop
   $('#install').onclick = () => downloads(install)
@@ -747,8 +761,17 @@ function settings() {
     )
   }
   const info = $('#offlineStatus')
+  if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) {
+    const update = document.createElement('a')
+    update.className = 'option'
+    update.href = './update.html'
+    update.target = '_blank'
+    update.rel = 'noopener'
+    update.innerHTML = icon('rotate-ccw') + 'Check for updates'
+    info.after(update)
+  }
   const showStatus = () => {
-    info.textContent = 'Queuevid 1.4 · ' + offlineStatus
+    info.textContent = 'Queuevid 1.5.0 · ' + offlineStatus
     if (unavailable) info.textContent += ' · Temporary library'
   }
   showStatus()
@@ -922,6 +945,7 @@ function cacheStatus(message) {
 
 async function cachePlayer() {
   if (desktop) return
+  if (location.protocol === 'file:') return cacheStatus('Playing from the extracted folder')
   if (!('serviceWorker' in navigator)) return cacheStatus('App caching requires HTTPS or localhost.')
   try {
     const registration = await navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'})
