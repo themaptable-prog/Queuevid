@@ -207,6 +207,7 @@ export function createAudio(video) {
   const key = 'Queuevid:' + new URL('.', location.href).pathname + ':audio-v1'
   const state = { ...routing(), preamp: 0, eq: [...curves.Flat], bypass: false, pin: false }
   let context, input, bus, capture, graph, dialog, meterFrame, responseTimer
+  const sources = new WeakMap()
   let routeName = 'Default'
   try {
     const saved = JSON.parse(localStorage.getItem(key))
@@ -242,13 +243,21 @@ export function createAudio(video) {
     graph = next
   }
 
+  function attach(element) {
+    if (sources.has(element)) return
+    const node = context.createMediaElementSource(element)
+    node.connect(input)
+    sources.set(element, node)
+  }
+
   function start() {
     if (graph) return
     const Audio = window.AudioContext || window.webkitAudioContext
     if (!Audio) throw Error('This browser does not support Web Audio.')
     context ??= new Audio({ latencyHint: 'interactive' })
     if (input) input.disconnect()
-    else input = context.createMediaElementSource(video)
+    else input = context.createGain()
+    attach(video)
     bus ??= context.createGain()
     if (context.state !== 'running') context.resume().catch(() => announce('Tap play to activate audio.'))
     try {
@@ -262,9 +271,12 @@ export function createAudio(video) {
     bus.connect(context.destination)
   }
 
-  async function activate() {
+  async function activate(element = video) {
     try {
       if (!state.bypass && (state.preamp || state.eq.some(Boolean))) start()
+      // The same EQ, channel routing and mute state apply on the lock screen.
+      // Without a mixer, both players retain native audio output.
+      if (context && input && element instanceof HTMLMediaElement) attach(element)
       if (context && context.state !== 'running') await context.resume()
     } catch (error) {
       announce(error.message)

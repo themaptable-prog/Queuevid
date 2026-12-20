@@ -164,7 +164,7 @@ async function makeProxy(media, input, track, format, encode, signal) {
   }
 }
 
-export async function listen(item, signal) {
+export async function listen(item, signal, { copyOnly = false } = {}) {
   signal?.throwIfAborted()
   if (!item?.file) throw Error('Reconnect the source before listening.')
   const index = Number(item.track ?? 0)
@@ -186,8 +186,11 @@ export async function listen(item, signal) {
 
     const [codec, start] = await Promise.all([track.getCodec(), track.getFirstTimestamp()])
     const delayed = start > 0.025
-    const choices = [
-      [delayed ? null : copyFormat(media, codec), null],
+    // Automatic background listening must not start a software transcode or
+    // change sync by dropping a delayed track's initial silence.
+    const direct = [delayed ? null : copyFormat(media, codec), null]
+    const choices = copyOnly ? [direct] : [
+      direct,
       [new media.WebMOutputFormat(), { codec: 'opus', sampleRate: 48000, quality: media.QUALITY_HIGH }],
       [new media.Mp4OutputFormat({ fastStart: false }), { codec: 'aac', quality: media.QUALITY_HIGH }],
     ]

@@ -29,8 +29,6 @@ export function queue(state, actions) {
   function open(target, time = 0) {
     let index = state.queue.indexOf(target.id)
     if (index === -1) index = state.queue.push(target.id) - 1
-    tab = 'queue'
-    selected = null
     return goto(index, true, time)
   }
   function move(step, ended = false) {
@@ -54,8 +52,6 @@ export function queue(state, actions) {
     const ids = items.map((x) => x.id)
     const index = where === 'next' ? state.index + 1 : state.queue.length
     state.queue.splice(index, 0, ...ids)
-    tab = 'queue'
-    selected = null
     toast(ids.length + ' added to queue')
     persist()
   }
@@ -63,6 +59,7 @@ export function queue(state, actions) {
     ask('Save playlist', 'Playlist name', '', (name) => {
       const list = { name, ids: [...ids] }
       state.playlists.push(list)
+      actions.openLists()
       selectList(list)
       toast('Playlist saved')
       actions.save()
@@ -115,8 +112,7 @@ export function queue(state, actions) {
   }
   function setQueue(ids, index = 0, play = true) {
     state.queue = [...ids]
-    selected = null
-    tab = 'queue'
+    actions.openQueue()
     state.index = ids.length ? index : -1
     if (ids.length) goto(index, play)
     else actions.stop()
@@ -234,8 +230,9 @@ export function queue(state, actions) {
     )
   }
   function render() {
-    btn('queue').classList.toggle('active', tab === 'queue')
-    btn('lists').classList.toggle('active', tab === 'lists')
+    btn('queueMenu').hidden = tab === 'lists' && !selected
+    btn('queueMenu').title = tab === 'lists' ? 'Playlist options' : 'Queue options'
+    btn('queueMenu').setAttribute('aria-label',btn('queueMenu').title)
     $('#count').textContent = state.queue.length
     const ids = entries()
     if (!ids) {
@@ -272,7 +269,7 @@ export function queue(state, actions) {
       })
       .join('')
     const title = selected
-      ? '<button data-act="lists" class="listName">' +
+      ? '<button data-act="backToLists" class="listName">' +
         icon('chevron-left') +
         '<span class="ellipsis">' +
         esc(selected.name) +
@@ -416,6 +413,10 @@ export function queue(state, actions) {
   }
   return {
     render,
+    show(name) {
+      if (name === 'lists') selectList()
+      else selectQueue()
+    },
     updateItem,
     setQueue,
     move,
@@ -425,8 +426,7 @@ export function queue(state, actions) {
     repeat,
     repeatLabel: () => names[state.repeat],
     commands: {
-      queue: selectQueue,
-      lists: () => selectList(),
+      backToLists: () => selectList(),
       newList: () => newList(),
       shuffle,
       repeat,
@@ -434,7 +434,7 @@ export function queue(state, actions) {
       playList: () => setQueue(selected.ids, anchor),
       appendList: () => {
         add(selected.ids.map(item), 'last')
-        selectQueue()
+        actions.openQueue()
       },
       prev: () => move(-1),
       next: () => move(1),

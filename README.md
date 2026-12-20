@@ -1,4 +1,4 @@
-# Queuevid 1.3.0
+# Queuevid 1.4.0
 
 Queuevid is an installable offline media player for reviewing local audio and video. Five short photo sequences with original stereo sound are included. Select **Open media** to start your own queue, or drop files onto the player. The first sample opens paused at 16 seconds so you can try stepping in both directions.
 
@@ -12,18 +12,37 @@ Queuevid is an installable offline media player for reviewing local audio and vi
 ## Publish on GitHub Pages
 
 1. Extract the **GitHub Pages** ZIP into the repository root containing `index.html`. In RepoDeck, sync all new and changed files. Leave the Windows EXEs out of the branch and offline cache.
-2. [Create the Queuevid release](https://github.com/themaptable-prog/Queuevid/releases/new) with tag `v1.3.0`. Attach `Queuevid-Setup-1.3.0-x64.exe` and `Queuevid-Portable-1.3.0-x64.exe` as release assets. Publish the release so the web player's Windows buttons can download those files. See [Windows packaging and publishing](desktop/README.md) for details and how to change the repository URL.
+2. [Create the Queuevid release](https://github.com/themaptable-prog/Queuevid/releases/new) with tag `v1.4.0`. Attach `Queuevid-Setup-1.4.0-x64.exe` and `Queuevid-Portable-1.4.0-x64.exe` as release assets. Publish the release so the web player's Windows buttons can download those files. See [Windows packaging and publishing](desktop/README.md) for details and how to change the repository URL.
 3. In **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, and save. Substitute your publishing branch if needed. [GitHub Pages guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 4. Open the published HTTPS page. Wait until **Settings** says **App cached for offline use**. Choose **Install or download Queuevid → Install from Chrome or Edge** there, or use the install option in Chrome or Edge. On a supported mobile browser, use **Add to Home screen**.
 5. Try opening the installed app with networking disabled. The app caches its code, font, icons and sample media on first load. Open a file's **⋮ → Keep offline** to place an independent copy in browser storage. A large file needs enough free storage on that device.
 
-After publishing, close any old Queuevid windows, open the updated site online and check **Settings** for version 1.3. Use **Ctrl+Shift+R** to reload a stale page.
+After publishing, close any old Queuevid windows, open the updated site online and check **Settings** for version 1.4. Use **Ctrl+Shift+R** to reload a stale page.
 
 For immediate local use, open the included [companion guide](companion/README.md). With Python installed you can also serve just the static version from the extracted folder using `python -m http.server 8000 --bind 127.0.0.1` and open [localhost](http://127.0.0.1:8000/). ES modules and installation require a web server.
 
-## Background audio, folders and codecs
+## Background playback
 
-**Continue playing in the background** is on by default in Settings. Start playback before switching apps or locking the screen. A supporting browser can show the current title and play, pause, seek and queue controls on the lock screen. The local server and installed web app use the same player. Keep the player open and leave Debian running when the queue uses Debian files. Android can suspend either process.
+**Settings → Continue playing in the background** is enabled by default. Queuevid respects your existing choice when upgrading. Start playback, then minimise the window, switch apps or lock the screen. Leave Queuevid running. Closing it or putting the entire computer to sleep stops playback.
+
+- **Windows installer and portable app** request that the computer stay active during playback. The display may turn off. Pausing, stopping or turning off background playback releases the request.
+- **Chrome, installed web app and Debian** use the same browser player. For supported movies, Queuevid copies the selected audio track into a temporary local file while the video plays. It switches to that soundtrack when hidden and brings the video back to the current time on return. Lock-screen controls can pause, seek and change tracks on supported devices. Keep Debian running when the queue uses Debian files.
+- **Before locking a phone**, open Settings and look for **Background audio ready for this file**. Tap **Prepare background audio** if offered. This is useful for source files of 512 MiB or larger, which otherwise wait until the page is hidden before preparing. Automatic preparation copies audio without re-encoding and is limited to 192 MiB of audio. Silent videos, incompatible codecs and tracks with substantially different timing keep ordinary playback.
+- **If audio stops**, try **Playback options → Listen only** while the player is visible. With unsupported media this may take longer to prepare. A browser or operating system can still suspend a page or local server. If the browser blocks playback, bring Queuevid back and tap Play.
+
+## Player and layout
+
+The top player remains open above **Library**, **Review**, **Playlists** and **Queue**. Switching tabs does not restart a file. Queuevid remembers the selected tab and layout. In Playlists, select a file then choose **Play from selected** to load that playlist into the queue.
+
+Use **Layout** in the header (the panel icon on a phone) for **Compact**, **Balanced**, **Large** or **Custom** player height, overlay or separate controls, background shading and timeline visibility. The pin beside the tabs keeps the player above the scrolling list. On short screens Queuevid allows the entire page to scroll. Player height is limited when pinned to leave room for the list. Unpin to give the player more space. **Focus on video** hides the controls below the player. Press **Esc** or use the restore button to return.
+
+The shared toolbar separates **video frame stepping** from **thumbnail stepping**.
+
+- **Previous frame** and **Next frame** beside Timeline move the actual playhead. Keyboard shortcuts are `,` and `.`. **Timeline** toggles the frame strip, waveform and scene markers.
+- The arrows beside **Previews** move saved thumbnail images forward or back without seeking the video. Use `[` and `]` on a keyboard. Pause holds the visible images for manual inspection. Use the same button to resume. Select **Off** in Previews to turn automatic cycling off across launches.
+- Each image stays up for 3 seconds by default. When upgrading from 1.3 the saved interval doubles once. The next image is decoded ahead of time, and the outgoing image fades away over up to 180 ms. Turn off **Fade between thumbnails** for instant changes. Reduced motion disables fades. Playback and the timeline's reference frames stay unchanged.
+
+## Folders and codecs
 
 **Open media ▾ → Browse by full path** in the companion accepts a Debian directory. Open the directory, optionally tick **Include subfolders**, then choose **Add this folder to library**. This indexes the media and saves its location. Open Locations to rescan. Debian can read directories mounted or shared into its environment. A connection saved only inside another Android file manager needs to be mounted in Debian or added separately under SFTP.
 
@@ -34,9 +53,9 @@ The alternative single-file companion is **Queuevid.pyz**. Run `python3 Queuevid
 ## Review a recording
 
 - **Open media** replaces the active queue. **Add to queue** appends. The arrow beside Open media opens folders and locations. Saved folders can be rescanned where the browser supports persistent handles. You can also select several files, choose **Play next**, **Add to end**, or insert them after a specific item in a saved playlist.
-- In **Library → Cards**, click a thumbnail or title to see that file's frames at 15-second intervals. Click a frame to play there. Click the card again to collapse it, or choose another card to switch. The small play button starts playback directly. The size button changes the grid density.
+- In **Library → Cards**, click a thumbnail or title to see that file's frames at 15-second intervals. Click a frame to play there. Click the card again to collapse it, or choose another card to switch. The small play button starts playback directly. The size button changes the grid density. On narrow screens, open the sliders beside the layout buttons to search, filter, select all or change grid density.
 - **Compact** keeps a thumbnail, filename and length on a single line. **Detailed** adds the folder, creation date and last watched date. Click a column heading or use the sort menu. Sorting uses full timestamps. A dash means the source did not supply a creation date or there is no recorded playback yet. **Watched** records the most recent playback start. Browsing previews does not count. Find all dates under **⋯ → File details**.
-- In **Library → Previews** (the film icon on narrow screens) or **Settings**, choose **All visible clips**, **One at a time**, **Hovered or active clip**, **Active clip only** or **Off**. One at a time cycles through the visible files in turn. Hover mode also responds to touch and keyboard focus. Choose 0.5 to 5 seconds per image. The default is 1.5 seconds, with animation initially off when the device requests reduced motion. Only clips with multiple preview images animate. Queuevid remembers the layout and preview choices on this device.
+- In **Previews** below the player or **Settings**, choose **All visible clips**, **One at a time**, **Hovered or active clip**, **Active clip only** or **Off**. One at a time cycles through the visible files in turn. Hover mode also responds to touch and keyboard focus. Choose 0.5 to 10 seconds per image. Animation is initially off when the device requests reduced motion. Only clips with multiple preview images animate. Queuevid remembers the layout and preview choices on this device.
 - Use the checkboxes or long-press a thumbnail to select files for queue, playlist and review actions.
 - **Locate file** highlights its folder inside Queuevid. The companion can reveal files opened by full path in a desktop file manager. For another user or device to access the media, they need their own copy or access to its location.
 - Tap the picture for ±5, 10, 15 and 30-second jumps. Swipe horizontally to seek. Swipe vertically on the left for brightness and on the right for volume. Pinch or use the wheel to zoom, then drag to pan. Choose **Fit picture** from the player menu to reset.
@@ -44,7 +63,7 @@ The alternative single-file companion is **Queuevid.pyz**. Run `python3 Queuevid
 - Open **⋯ → Listen only** for difficult footage. Queuevid prepares a temporary audio file and shows stills while playing it. **Return to video** restores the picture at the same position. In browsers without native track switching, choosing another audio track uses this listening mode. Temporary audio is limited to 192 MiB.
 - Mark the first frame with **I**, then the last frame with **O**. The Out timestamp identifies the first instant after that last frame. Press **L** for an A–B loop, **Save range** to name it or **Clip** to export. The queue repeat button also supports one extra pass or continuous repeat for a file or the whole queue.
 - **B** adds a timecoded note. **R** marks the file reviewed and plays the next. Use **Review** to filter by status, play named ranges, edit notes or export several clips. **Export notes** saves selected reviews as JSON, or all annotated files when nothing is selected. Times use seconds. The end of each range is exclusive.
-- Under **Settings**, switch between video overlays and separate menu bars. The panel icon hides the queue and timeline. **F** enters fullscreen and **Esc** exits. See **Keyboard shortcuts** for other controls.
+- Under **Layout**, switch between video overlays and separate menu bars. **F** enters fullscreen and **Esc** exits. See **Keyboard shortcuts** for other controls.
 - Open the sliders icon for a ten-band EQ, per-channel controls, routing and metering. Choose **Left to both** for a single microphone recorded on one side. Physical surround playback depends on the browser's audio output and connected hardware.
 
 ## Playback and export
@@ -69,7 +88,9 @@ The editable source uses ES modules with relative imports. The web build bundles
 | --- | --- |
 | File selection and persistence | `js/storage.js` exports pickFiles, pickFolder, load, save, keep and reconnect |
 | Frame previews and sound | `js/analysis.js` exports analyze, preview and frameTimes. Keep waveform, scene-worker, frame-times and the bundled Mediabunny module together |
-| Thumbnail playback | `js/previews.js` exports previews(getActive). Register each image with watch(image, item), then set the mode and seconds with configure. Call destroy when done. |
+| Thumbnail playback | `js/previews.js` exports previews(getActive). Register each image with watch(image, item), then set mode, seconds, paused and fade with configure. Use step(1) or step(-1) for manual changes. Call destroy when done. |
+| Player layout | `js/workspace.js` exports workspace. Include workspace.css and the player and tab markup from build/player.html. |
+| Background playback | `js/background.js` exports audioHandoff and backgroundPlayback. Keep listen.js, audio.js and the Media Session handlers together. |
 | Audio routing | `js/audio.js` exports createAudio(video). Include audio.css and activate on a play gesture |
 | Audio extraction | `js/listen.js` exports listen(item, signal) and tracks(item) |
 | Clip export | `js/export.js` exports openExport. Include export.css, bridge.js and mediabunny.mjs |

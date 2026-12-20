@@ -1,6 +1,6 @@
-const version = 'c612fdb2ca0f'
+const version = 'c22292f72036'
 const manifest = {
-  "./index.html": "kow6CX+Qsxwp8Zh/Uo1HJNuawRO26I/uhRIX/3D+vxE=",
+  "./index.html": "rNSiVSbnR7+C3umZ8REbD4GIKiNhZWwApP3bUGxazxU=",
   "./favicon.ico": "ZEzkw4JGxHyXg7lX09dQmWK1hNPSy1XY7jhffiehG1o=",
   "./app.webmanifest": "JLNOl8OyE/M5CiFnNMAw1ItwdqlCpAvhEJIQVBO0gcc=",
   "./js/scene-worker.js": "fhOpwgEFAWAJm43O5nD6PLUiXO69Nb+hYZI5q7dQHx8=",

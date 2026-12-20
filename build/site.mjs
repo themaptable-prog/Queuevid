@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
-const css = await Promise.all(['style.css','js/audio.css','js/export.css','js/library.css']
+const css = await Promise.all(['style.css','js/audio.css','js/export.css','js/library.css','js/workspace.css']
   .map(name => readFile(name, 'utf8')))
 const result = await build({
   absWorkingDir: process.cwd(), entryPoints: ['js/app.js'], bundle: true, write: false, format: 'esm',

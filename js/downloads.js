@@ -1,6 +1,6 @@
 import { modal, icon } from './ui.js'
 
-const version = '1.3.0'
+const version = '1.4.0'
 const release = 'https://github.com/themaptable-prog/Queuevid/releases/download/v' + version
 
 export function downloads(install) {

@@ -1,15 +1,19 @@
 # Queuevid Windows downloads
 
+## Playback while minimised or locked
+
+Turn on **Continue playing in the background** in Settings. Start playback and minimise the window or lock Windows. Both the installer and portable editions ask Windows to keep Queuevid running during playback while allowing the display to switch off. Pausing, stopping, disabling background playback or closing Queuevid releases the request. Closing the app, forcing sleep or hibernating the computer interrupts playback.
+
 ## Publish the supplied Windows files
 
-The web player links directly to two assets on the GitHub Release tagged `v1.3.0`. The browser downloads each EXE from GitHub when selected. The Pages ZIP and the offline web cache contain the player and omit the Windows binaries.
+The web player links directly to two assets on the GitHub Release tagged `v1.4.0`. The browser downloads each EXE from GitHub when selected. The Pages ZIP and the offline web cache contain the player and omit the Windows binaries.
 
 1. Extract the GitHub Pages ZIP into the Queuevid repository and sync the files to the branch used for Pages. If you previously published the version 1.2 split installers, you can remove the old `windows/` package directory after testing the new downloads.
-2. Open [New release for Queuevid](https://github.com/themaptable-prog/Queuevid/releases/new). Choose or create the tag `v1.3.0` on the commit containing this build. Enter `Queuevid 1.3.0` as the title.
+2. Open [New release for Queuevid](https://github.com/themaptable-prog/Queuevid/releases/new). Choose or create the tag `v1.4.0` on the commit containing this build. Enter `Queuevid 1.4.0` as the title.
 3. Attach both EXEs to the release with these exact filenames.
 
-   - `Queuevid-Setup-1.3.0-x64.exe`
-   - `Queuevid-Portable-1.3.0-x64.exe`
+   - `Queuevid-Setup-1.4.0-x64.exe`
+   - `Queuevid-Portable-1.4.0-x64.exe`
 
 4. Select **Publish release**. Open Queuevid online, choose **Settings → Install or download Queuevid** and test both Windows links.
 

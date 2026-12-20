@@ -311,7 +311,6 @@ export function library(actions) {
   function expand(item) {
     if (expanded === item) return collapse()
     const row = rows.get(item.id)
-    const top = row.getBoundingClientRect().top
     collapse()
     expanded = item
     markExpanded(row, true)
@@ -320,10 +319,17 @@ export function library(actions) {
     drawer.innerHTML = sheet(item)
     updateSheet(drawer, item)
     positionDrawer()
+    const pane = root.parentElement
+    const pinned = pane.closest('.pinned')
+    const bounds = pinned ? pane.getBoundingClientRect() : { top: 0, bottom: innerHeight }
     const rect = row.getBoundingClientRect()
-    const space = Math.max(0, innerHeight - rect.height - Math.min(220, drawer.offsetHeight + 32))
-    if (rect.top < 0 || rect.top > space) {
-      window.scrollBy({top: rect.top - Math.min(space, Math.max(0, top)), behavior: 'instant'})
+    const bottom = Math.min(drawer.getBoundingClientRect().bottom + 8, rect.bottom + 210)
+    const needed = bottom - bounds.bottom
+    const room = rect.top - bounds.top - 6
+    if (room < 0 || needed > 0) {
+      const offset = room < 0 ? room : Math.min(needed, room)
+      if (pinned) pane.scrollTop += offset
+      else window.scrollBy({top:offset,behavior:'instant'})
     }
     if (!item.thumbs?.length) actions.index(item)
   }
@@ -624,5 +630,21 @@ export function library(actions) {
     }
   }
 
-  return { show, render, update, selected, locate }
+  function current() {
+    const item = actions.current()
+    const previous = results.querySelector('article.lib-current')
+    const row = rows.get(item?.id)
+    if (previous !== row) {
+      previous?.classList.remove('lib-current')
+      row?.classList.add('lib-current')
+    }
+    if (!row) return
+    const status = (expanded === item ? drawer : row).querySelector('.lib-status')
+    if (status && status.value !== item.status) {
+      status.value = item.status
+      status.dataset.status = status.selectedIndex
+    }
+    update(item)
+  }
+  return { show, render, update, selected, locate, current }
 }

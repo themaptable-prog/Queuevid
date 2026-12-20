@@ -1,6 +1,7 @@
 import { $, btn, icon, esc, fmt, toast, clamp, run, popup, modal, report } from './ui.js'
 import { gestures } from './gestures.js'
 import { createAudio } from './audio.js'
+import { audioHandoff } from './background.js'
 import { timeline } from './timeline.js'
 import { frameTimes, prioritizePlayback } from './analysis.js'
 import * as bridge from './bridge.js'
@@ -13,6 +14,8 @@ export function player(actions) {
     jumps = $('#jumps'),
     blank = $('#blank')
   const audio = createAudio(video)
+  const background = audioHandoff(video, audio)
+  const { media, pause, sound } = background
   const line = timeline(video, { wake, seek, index: actions.index })
   const touch = gestures($('#surface'), video, {
     volume,
@@ -38,7 +41,7 @@ export function player(actions) {
     job,
     tapTimer,
     frameRequest = Promise.resolve()
-  const playing = () => !video.paused
+  const playing = () => !media().paused
   function hint(text) {
     $('#feedback').textContent = text
     $('#feedback').hidden = false
@@ -85,7 +88,7 @@ export function player(actions) {
     btn('speed').textContent = speed + '×'
     btn('layout').innerHTML = icon($('#player').classList.contains('focus') ? 'shrink' : 'panel-right')
     btn('layout').title = $('#player').classList.contains('focus')
-      ? 'Show queue and timeline'
+      ? 'Show controls and tabs'
       : 'Focus on video'
     btn('full').innerHTML = icon(document.fullscreenElement ? 'minimize' : 'maximize')
     const meta = []
@@ -134,7 +137,7 @@ export function player(actions) {
     generation++
     job?.abort()
     cancelAnimationFrame(tick)
-    video.pause()
+    background.reset()
     video.removeAttribute('src')
     video.removeAttribute('poster')
     video.load()
@@ -212,6 +215,7 @@ export function player(actions) {
     }
     source = URL.createObjectURL(file)
     video.src = source
+    background.source(file, proxy || item.playbackFile ? 0 : item.track || 0, start)
     video.playbackRate = speed
     if (!proxy && item.track > 0 && !video.audioTracks?.length) {
       run(() => swapAudio(item.track, autoplay, start))
@@ -221,22 +225,21 @@ export function player(actions) {
     if (!item) return actions.restart()
     if (!source && item.file) return
     if (!source) return actions.connect(item)
-    audio.activate()
-    if (loop && outside(video.currentTime)) video.currentTime = item.markIn || 0
-    video.play().catch((error) => {
+    if (loop && outside(media().currentTime)) media().currentTime = item.markIn || 0
+    background.play()?.catch((error) => {
       if (error.name === 'NotAllowedError') toast('Tap Play to resume.')
     })
   }
-  function seek(time, remember = true, previous = video.currentTime) {
+  function seek(time, remember = true, previous = media().currentTime) {
     if (!item || !source || !Number.isFinite(time)) return
-    time = clamp(time, 0, item.duration || video.duration || 0)
+    time = clamp(time, 0, item.duration || media().duration || 0)
     if (remember && Math.abs(time - previous) > 0.04) {
       history.push(previous)
       if (history.length > 50) history.shift()
     }
     if (loop && outside(time)) setLoop(false)
     prioritizePlayback()
-    video.currentTime = time
+    media().currentTime = time
     item.position = time
     actions.save()
     btn('undo').disabled = !history.length
@@ -248,7 +251,7 @@ export function player(actions) {
     else toast('No earlier seek')
   }
   function skip(seconds) {
-    seek(video.currentTime + seconds)
+    seek(media().currentTime + seconds)
     hint((seconds > 0 ? '+' : '') + seconds + ' s')
   }
   function outside(t) {
@@ -257,7 +260,7 @@ export function player(actions) {
   function setLoop(active) {
     if (active && item?.markIn == null && item?.markOut == null) return toast('Set an In or Out point first.')
     loop = !!active
-    if (loop && outside(video.currentTime)) seek(item.markIn || 0)
+    if (loop && outside(media().currentTime)) seek(item.markIn || 0)
     btn('ab').classList.toggle('on', loop)
   }
   function currentRange() {
@@ -272,9 +275,11 @@ export function player(actions) {
     actions.changed()
   }
   function onClock() {
-    if (!item || !video.readyState) return
-    if (loop && video.currentTime >= (item.markOut ?? item.duration)) video.currentTime = item.markIn || 0
-    item.position = video.currentTime
+    const clock = media()
+    if (!item || !clock.readyState) return
+    if (loop && clock.currentTime >= (item.markOut ?? item.duration)) clock.currentTime = item.markIn || 0
+    item.position = clock.currentTime
+    if (document.hidden) return
     line.update()
     if (proxy) {
       const tile = (item.film || item.thumbs || []).findLast((t) => t.time <= item.position)
@@ -287,7 +292,7 @@ export function player(actions) {
   }
   function animate() {
     onClock()
-    if (playing()) tick = requestAnimationFrame(animate)
+    if (playing() && media() === video) tick = requestAnimationFrame(animate)
   }
   video.onloadedmetadata = () => {
     if (!item || video.src !== source) return
@@ -306,14 +311,22 @@ export function player(actions) {
     controls()
     actions.ready(item)
   }
-  video.ontimeupdate = onClock
-  video.onpause = () => {
+  video.ontimeupdate = sound.ontimeupdate = onClock
+  for (const element of [video, sound]) {
+    element.addEventListener('queuevid-clock', () => {
+      cancelAnimationFrame(tick)
+      controls()
+      animate()
+    })
+  }
+  video.onpause = sound.onpause = (event) => {
+    if (media() !== event.target) return
     cancelAnimationFrame(tick)
     controls()
     actions.changed()
   }
-  video.onplay = () => {
-    if (!item) return
+  video.onplay = sound.onplay = (event) => {
+    if (!item || media() !== event.target) return
     if (item.status === 'Unreviewed') item.status = 'In progress'
     item.opened = Date.now()
     actions.changed()
@@ -321,15 +334,15 @@ export function player(actions) {
     cancelAnimationFrame(tick)
     animate()
   }
-  video.onplaying = () => {
-    if (!item || video.src !== source || video.paused) return
+  video.onplaying = sound.onplaying = (event) => {
+    if (!item || video.src !== source || media() !== event.target || !playing()) return
     item.watched = Date.now()
     actions.watched(item)
   }
-  video.onended = () => {
-    if (!item) return
+  video.onended = sound.onended = (event) => {
+    if (!item || media() !== event.target) return
     if (loop) {
-      video.currentTime = item.markIn || 0
+      media().currentTime = item.markIn || 0
       return play()
     }
     actions.ended()
@@ -348,7 +361,7 @@ export function player(actions) {
     job?.abort()
     const controller = new AbortController()
     job = controller
-    video.pause()
+    pause()
     const retry = () => preparePlayback(at, resume, forceWebm)
     message('Preparing '+item.title, 'FFmpeg is creating a playback copy on this device.', [
       ['Cancel', () => controller.abort()]
@@ -400,7 +413,7 @@ export function player(actions) {
   function step(direction) {
     if (!item?.file) return
     const id = generation
-    video.pause()
+    pause()
     frameRequest = frameRequest
       .then(async () => {
         if (id !== generation) return
@@ -475,6 +488,7 @@ export function player(actions) {
           if (native) {
             item.track = i
             Array.from(video.audioTracks).forEach((track, j) => (track.enabled = j === i))
+            background.source(item.playbackFile || item.file, i)
             actions.changed()
           } else run(() => swapAudio(i))
         }),
@@ -554,7 +568,7 @@ export function player(actions) {
         : null,
       [
         'panel-right',
-        $('#player').classList.contains('focus') ? 'Show queue and timeline' : 'Focus on video',
+        $('#player').classList.contains('focus') ? 'Show controls and tabs' : 'Focus on video',
         () => focus(),
       ],
       ['settings', 'Player settings', actions.settings],
@@ -580,6 +594,9 @@ export function player(actions) {
   volumeUI()
   return {
     video,
+    background,
+    media,
+    pause,
     audio,
     load,
     stop,
@@ -600,7 +617,7 @@ export function player(actions) {
     getSpeed: () => speed,
     setSpeed,
     commands: {
-      play: () => (playing() ? video.pause() : play()),
+      play: () => (playing() ? pause() : play()),
       back: () => skip(-10),
       forward: () => skip(10),
       full: fullscreen,

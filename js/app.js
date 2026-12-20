@@ -22,6 +22,7 @@ import {companionSetup as companionInfo} from './setup.js'
 import { player } from './player.js'
 import { queue } from './queue.js'
 import { library, fileDetails } from './library.js'
+import { workspace } from './workspace.js'
 import { previews } from './previews.js'
 import { indexer, sampleItems, setupSample, sampleFile } from './indexer.js'
 
@@ -48,7 +49,7 @@ async function restore(item) {
   }
 }
 let items = [],
-  page = 'player',
+  page = null,
   request = 0,
   saving,
   deferredInstall,
@@ -63,7 +64,15 @@ const state = {
   libraryView: 'cards',
   librarySize: 1,
   previewMode: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : 'all',
-  previewSeconds: 1.5,
+  previewSeconds: 3,
+  previewFade: true,
+  previewResume: 'all',
+  playerSize: 'balanced',
+  playerPercent: 43,
+  pinned: true,
+  ambient: true,
+  filmOpen: false,
+  tab: 'library',
   bars: false,
   rate: 1,
   level: 0.8,
@@ -71,21 +80,31 @@ const state = {
 }
 const active = () => deck.active()
 const thumbnails = previews(active)
+let previewPaused = false
 function applyPreviewSettings() {
-  thumbnails.configure({mode: state.previewMode, seconds: state.previewSeconds})
+  const running = state.previewMode !== 'off' && !previewPaused
+  thumbnails.configure({mode: state.previewMode, seconds: state.previewSeconds, fade: state.previewFade, paused: previewPaused})
+  const toggle = btn('posterToggle')
+  toggle.title = running ? 'Pause thumbnail previews' : 'Start thumbnail previews'
+  toggle.setAttribute('aria-label', toggle.title)
+  toggle.innerHTML = icon(running ? 'pause' : 'play')
+  $('#previewSummary').textContent = running ? state.previewSeconds + ' s' : previewPaused ? 'Paused' : 'Off'
+  $('#posterControls').classList.toggle('running', running)
+  if (running) state.previewResume = state.previewMode
 }
 const index = indexer((item, mode) => {
-  if (active() === item) deck.refresh(true)
+  if (active() === item) { deck.refresh(true); layout.surface(item) }
   if (mode === 'thumbs') list.updateItem(item)
-  if (page !== 'player') browser.update(item)
+  if (browsing()) browser.update(item)
 })
 const deck = player({
   save,
   watched(item) {
-    if (page !== 'player') browser.update(item)
+    if (browsing()) browser.update(item)
     save()
   },
   ready(item) {
+    layout.surface(item)
     index.active(item)
     list.updateItem(item)
   },
@@ -102,7 +121,11 @@ const deck = player({
   repeatLabel: () => list.repeatLabel(),
   repeat: () => list.repeat(btn('more')),
 })
+const layout = workspace(state, deck, save)
+const browsing = () => page === 'library' || page === 'review'
 const list = queue(state, {
+  openLists: () => view('lists'),
+  openQueue: () => { if (page === 'lists') view('queue') },
   thumbnails,
   items: () => items,
   current: active,
@@ -119,6 +142,11 @@ const list = queue(state, {
   },
 })
 backgroundPlayback(deck,list,{stop,enabled:()=>state.background})
+function backgroundSetting(enabled) {
+  state.background = enabled
+  document.documentElement.dataset.backgroundPlayback = String(enabled)
+  deck.background.preferenceChanged()
+}
 const browser = library({
   preferences: state,
   save,
@@ -161,29 +189,39 @@ function save() {
 }
 function changed() {
   list.render()
+  if (browsing()) browser.current()
   save()
 }
 function view(name) {
-  page = name
-  if (name !== 'player') {
+  if (name === 'player') {
     deck.focus(false)
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+    window.scrollTo(0,0)
+    return
   }
-  $('#player').hidden = name !== 'player'
-  $('#browse').hidden = name === 'player'
-  for (const button of document.querySelectorAll('nav button'))
-    button.classList.toggle('active', button.dataset.act === name)
-  if (name !== 'player') browser.show(name)
-  else {
-    list.render()
-    deck.refresh()
+  if (page === name) return
+  if (!['library','review','queue','lists'].includes(name)) name = 'library'
+  const restoreScroll = layout.select(name, page)
+  page = state.tab = name
+  if (browsing()) browser.show(name)
+  else list.show(name)
+  restoreScroll()
+  thumbnails.refresh()
+  save()
+}
+function revealCurrent() {
+  if (page !== 'queue') return
+  const current = $('.qRow.current')
+  if (!current) return
+  const pane = $('#workspace')
+  const bounds = pane.getBoundingClientRect()
+  const box = current.getBoundingClientRect()
+  if (box.top < bounds.top || box.bottom > bounds.bottom) {
+    pane.scrollTop += box.top - bounds.top - Math.max(0,(bounds.height-box.height)/2)
   }
-  window.scrollTo(0, 0)
 }
 async function load(item, start = 0, autoplay = true) {
   const seq = ++request
-  if (deck.active() !== item) deck.video.pause()
-  if (page !== 'player') view('player')
+  if (deck.active() !== item) deck.pause()
   if (item.demo != null && !item.file) {
     try {
       await sampleFile(item)
@@ -201,18 +239,17 @@ async function load(item, start = 0, autoplay = true) {
   if (seq !== request) return
   if (autoplay && item.file) item.opened = Date.now()
   deck.load(item, start, autoplay)
+  layout.surface(item)
+  if (browsing()) browser.current()
   thumbnails.refresh()
   changed()
-  const current = $('.qRow.current')
-  if (current) {
-    const rows = $('#rows')
-    const offset = current.getBoundingClientRect().top - rows.getBoundingClientRect().top
-    if (offset < 0 || offset + current.clientHeight > rows.clientHeight) rows.scrollTop += offset - 10
-  }
+  revealCurrent()
 }
 function stop() {
   request++
   deck.stop()
+  layout.surface(null)
+  if (browsing()) browser.current()
   thumbnails.refresh()
   changed()
 }
@@ -274,6 +311,7 @@ function importFolder(result) {
   state.pathFolders = [...state.pathFolders.filter(f => f.directory !== result.directory),
     {directory:result.directory, recursive:result.recursive}]
   view('library')
+  browser.render()
   changed()
   toast(added+' new files · '+result.entries.length+' found'+(result.skipped?' · '+result.skipped+' inaccessible entries':''))
 }
@@ -287,6 +325,7 @@ function ingest(entries, mode = 'open') {
   const added = valid.map(fromFile)
   if (mode === 'open') {
     list.setQueue(added.map((x) => x.id))
+    if (!$('#player').classList.contains('pinned')) window.scrollTo(0,0)
   } else if (mode === 'library') {
     view('library')
     toast(added.length + ' files added to the library')
@@ -300,7 +339,7 @@ function ingest(entries, mode = 'open') {
     else list.add(added, mode)
   }
   added.forEach((item) => index.schedule(item))
-  if (page !== 'player') browser.render()
+  if (browsing()) browser.render()
   save()
 }
 async function pick(mode = 'open', folder = false) {
@@ -432,7 +471,7 @@ function note(item, existing = null) {
     else item.notes.push({ time, text })
     item.notes.sort((a, b) => a.time - b.time)
     deck.refresh()
-    if (page !== 'player') browser.render()
+    if (browsing()) browser.render()
     save()
     toast('Note saved at ' + fmt(time))
   })
@@ -449,6 +488,7 @@ function saveRange() {
     (name) => {
       item.ranges.push({ start, end, name })
       save()
+      if (page === 'review') browser.render()
       toast('Saved to Review')
     },
     'Save range',
@@ -477,12 +517,13 @@ function clip() {
 function reviewNext(item) {
   if (!item) return
   item.status = 'Reviewed'
+  if (browsing()) browser.render()
   const following = items.slice(items.indexOf(item) + 1).find((x) => x.status !== 'Reviewed')
   const indexInQueue = item === active() ? state.index : state.queue.indexOf(item.id)
   if (indexInQueue >= 0 && indexInQueue < state.queue.length - 1) list.goto(indexInQueue + 1)
   else if (following && page === 'review') list.open(following)
   else {
-    if (page !== 'player') browser.render()
+    if (browsing()) browser.render()
     toast('Review complete for this file')
   }
   changed()
@@ -523,14 +564,14 @@ async function offline(item) {
   if (!item.offline) toast('Saving a copy on this device…')
   await store.keep(item, !item.offline)
   commit()
-  if (page !== 'player') browser.render()
+  if (browsing()) browser.render()
   toast(item.offline ? 'Available offline' : 'Offline copy removed')
 }
 function menu(e, item, extra = []) {
   const changeStatus = (status) => {
     item.status = status
     changed()
-    if (page !== 'player') browser.render()
+    if (browsing()) browser.render()
   }
   popup(e, [
     item.position > 0 && ['play', 'Resume at ' + fmt(item.position), () => list.open(item, item.position)],
@@ -574,6 +615,7 @@ function shortcuts() {
     ['↑ / ↓', 'Volume'],
     ['Z', 'Undo seek'],
     [', / .', 'Step a frame'],
+    ['[ / ]', 'Step thumbnail previews'],
     ['I / O', 'Mark In / Out'],
     ['L', 'Loop range'],
     ['B', 'Add a note'],
@@ -603,8 +645,9 @@ function previewControls() {
     <div class="item">
       <label for="preview-speed">Time per image</label>
       <output for="preview-speed" id="preview-seconds"></output>
-      <input type="range" id="preview-speed" min="0.5" max="5" step="0.5">
+      <input type="range" id="preview-speed" min="0.5" max="10" step="0.5">
     </div>
+    <label class="check"><input type="checkbox" id="preview-fade"> Fade between thumbnails</label>
   </div>`
 }
 
@@ -612,6 +655,8 @@ function bindPreviews(box) {
   const mode = box.querySelector('#preview-mode')
   const speed = box.querySelector('#preview-speed')
   const value = box.querySelector('#preview-seconds')
+  const fade = box.querySelector('#preview-fade')
+  fade.checked = state.previewFade
   mode.value = state.previewMode
   speed.value = state.previewSeconds
   function reflect() {
@@ -620,12 +665,15 @@ function bindPreviews(box) {
     speed.setAttribute('aria-valuetext', value.value)
   }
   function update() {
+    if (state.previewMode !== mode.value) previewPaused = false
+    state.previewFade = fade.checked
     state.previewMode = mode.value
     state.previewSeconds = Number(speed.value)
     reflect()
     applyPreviewSettings()
     save()
   }
+  fade.onchange = update
   mode.onchange = update
   speed.oninput = update
   reflect()
@@ -633,16 +681,35 @@ function bindPreviews(box) {
 
 function previewSettings() {
   const box = modal('Thumbnail previews', previewControls() +
+    '<p>The arrows step through saved images without moving the video. Choose Off to step manually. Reduced motion turns off fades.</p>' +
     '<div class="actions"><button class="primary" data-close>Done</button></div>')
   bindPreviews(box)
 }
 
+function showBackgroundStatus() {
+  const info = $('#backgroundStatus')
+  if (!info) return
+  const status = deck.background.status()
+  info.textContent = {
+    disabled: 'Hiding the player pauses playback.',
+    desktop: 'The app keeps playing when minimised or when the display turns off.',
+    empty: 'Open a file to check background audio.',
+    normal: 'No separate audio track is ready. Try Listen only in Playback options if sound stops.',
+    ready: 'Background audio ready for this file.',
+    waiting: 'Prepare this file before locking the screen, or let Queuevid prepare it during playback.',
+    working: 'Preparing background audio on this device…',
+  }[status]
+  $('#prepareAudio').hidden = status !== 'waiting'
+}
+deck.video.addEventListener('backgroundstatus', showBackgroundStatus)
+
 function settings() {
   const box = modal(
     'Settings',
-    '<img alt="Queuevid" src="./assets/cover.jpg" class="cover"><div class="item"><span>Player controls</span><select id="mode" aria-label="Player controls"><option value="overlay">Video overlay</option><option value="bars">Menu bars</option></select></div><label class="check"><input type="checkbox" id="remember" ' +
+    '<img alt="Queuevid" src="./assets/cover.jpg" class="cover"><button class="option" data-act="workspace">' + icon('panel-top') + 'Player layout</button><label class="check"><input type="checkbox" id="remember" ' +
       (state.restore ? 'checked' : '') +
-      '> Restore the last position on launch</label><label class="check"><input id="background" type="checkbox" '+(state.background?'checked':'')+'> Continue playing in the background</label><hr>' +
+      '> Restore the last position on launch</label><label class="check"><input id="background" type="checkbox" '+(state.background?'checked':'')+'> Continue playing in the background</label>' +
+      '<p id="backgroundStatus" role="status"></p><button class="secondary" id="prepareAudio" hidden>Prepare background audio</button><hr>' +
       previewControls() + '<hr><button class="option" id="install">' +
       icon('download') +
       'Install or download Queuevid</button><button class="option" id="keys">' +
@@ -654,12 +721,6 @@ function settings() {
       'Playback codecs &amp; companion setup</button><p id="offlineStatus">Checking offline availability…</p>',
   )
   bindPreviews(box)
-  $('#mode').value = state.bars ? 'bars' : 'overlay'
-  $('#mode').onchange = (e) => {
-    state.bars = e.target.value === 'bars'
-    deck.mode(state.bars)
-    save()
-  }
   $('#remember').onchange = (e) => {
     state.restore = e.target.checked
     save()
@@ -667,7 +728,9 @@ function settings() {
   $('#install').hidden = desktop
   $('#install').onclick = () => downloads(install)
   $('#keys').onclick = shortcuts
-  $('#background').onchange = e => {state.background=e.target.checked; save()}
+  $('#background').onchange = e => {backgroundSetting(e.target.checked); save()}
+  $('#prepareAudio').onclick = deck.background.prepare
+  showBackgroundStatus()
   $('#guide').onclick = ()=>run(()=>companionInfo())
   $('#samples').onclick = () => {
     box.close()
@@ -685,12 +748,15 @@ function settings() {
   }
   const info = $('#offlineStatus')
   const showStatus = () => {
-    info.textContent = 'Queuevid 1.3 · ' + offlineStatus
+    info.textContent = 'Queuevid 1.4 · ' + offlineStatus
     if (unavailable) info.textContent += ' · Temporary library'
   }
   showStatus()
   window.addEventListener('queuevid-cache', showStatus)
   box.addEventListener('close', () => window.removeEventListener('queuevid-cache', showStatus), {once:true})
+}
+function posterStep(direction) {
+  if (!thumbnails.step(direction)) toast('No additional thumbnails in view')
 }
 const commands = {
   ...list.commands,
@@ -698,6 +764,22 @@ const commands = {
   player: () => view('player'),
   library: () => view('library'),
   review: () => view('review'),
+  lists: () => view('lists'),
+  queue: () => view('queue'),
+  pin: layout.togglePin,
+  workspace: layout.settings,
+  filters(button) {
+    const expanded = $('#browse').classList.toggle('showFilters')
+    button.setAttribute('aria-expanded',String(expanded))
+  },
+  posterToggle() {
+    if (state.previewMode === 'off') state.previewMode = state.previewResume
+    else previewPaused = !previewPaused
+    applyPreviewSettings()
+    save()
+  },
+  posterBack: () => posterStep(-1),
+  posterNext: () => posterStep(1),
   settings,
   previews: previewSettings,
   downloads: () => downloads(install),
@@ -722,7 +804,8 @@ document.addEventListener('click', (event) => {
 document.addEventListener('keydown', (e) => {
   if (
     !ready ||
-    page !== 'player' ||
+    e.defaultPrevented ||
+    (e.key === ' ' && e.target.closest('#workspace button,.paneBar button,#posterControls button') && e.target.matches(':focus-visible')) ||
     e.ctrlKey ||
     e.metaKey ||
     e.altKey ||
@@ -740,6 +823,8 @@ document.addEventListener('keydown', (e) => {
     z: commands.undo,
     ',': commands.frameBack,
     '.': commands.frameNext,
+    '[': commands.posterBack,
+    ']': commands.posterNext,
     m: commands.mute,
     f: commands.full,
     r: () => reviewNext(active()),
@@ -796,12 +881,20 @@ async function boot() {
   if (first) {
     state.queue = items.map((item) => item.id)
     state.index = 0
-  } else Object.assign(state, stored.session)
+  } else {
+    Object.assign(state, stored.session)
+    // Double the old thumbnail interval only on the first upgrade from 1.3.
+    if (stored.session.previewFade == null && Number.isFinite(stored.session.previewSeconds)) {
+      state.previewSeconds = Math.min(10, Math.max(0.5, stored.session.previewSeconds * 2))
+    }
+  }
+  backgroundSetting(state.background)
+  layout.init()
   applyPreviewSettings()
   list.render()
   deck.volume(state.level)
   deck.setSpeed(state.rate)
-  deck.mode(state.bars)
+  view(state.tab)
   ready = true
   document.documentElement.dataset.ready = 'true'
   $('#startup').hidden = true

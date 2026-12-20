@@ -21,12 +21,8 @@
   <body>
     <header id="bar">
       <a class="brand" href="./" data-act="player"><img src="./assets/icon-96.png" alt="" />Queuevid</a>
-      <nav aria-label="Views">
-        <button data-act="player" data-icon="circle-play" class="active">Player</button>
-        <button data-act="library" data-icon="library">Library</button>
-        <button data-act="review" data-icon="list-checks">Review</button>
-      </nav>
       <div class="grow"></div>
+      <button data-act="workspace" data-icon="panel-top" title="Player layout" aria-label="Player layout"><span>Layout</span></button>
       <div class="split">
         <button data-act="open" data-icon="folder-open">Open media</button>
         <button data-act="sources" data-icon="chevron-down" title="Open folders and locations"></button>
@@ -38,6 +34,7 @@
       <section id="player">
         <div id="desk">
           <section id="stage" aria-label="Media player">
+            <div id="ambience" aria-hidden="true"></div>
             <div id="surface">
               <video playsinline preload="auto" id="video" poster="./assets/0.jpg"></video>
               <div class="audioOnly" hidden><i data-icon="audio-lines"></i><strong></strong></div>
@@ -89,14 +86,16 @@
               </div>
             </div>
           </section>
-          <section id="timeline" class="panel">
-            <div class="flex tools">
+          <section id="sharedTools" aria-label="Playback and thumbnail controls">
+            <div class="flex tools" role="group" aria-label="Video controls">
               <button
                 class="sectionTitle"
                 data-act="film"
                 data-icon="film"
-                aria-expanded="true"
-                title="Toggle filmstrip"
+                aria-expanded="false"
+                aria-controls="track"
+                aria-label="Timeline"
+                title="Show or hide timeline"
               >
                 Timeline
               </button>
@@ -104,13 +103,24 @@
               <button data-act="undo" data-icon="undo-2" title="Undo seek (Z)"></button>
               <button data-act="frameBack" data-icon="step-back" title="Previous frame (,)"></button>
               <button data-act="frameNext" data-icon="step-forward" title="Next frame (.)"></button>
-              <div class="grow"></div>
+              <time id="frameClock" title="Current position"></time>
+              <span class="sep"></span>
               <button data-act="markIn" title="Mark in (I)"><b>[</b> In</button>
               <button data-act="markOut" title="Mark out (O)">Out <b>]</b></button>
               <button data-act="ab" title="Loop selection (L)">A–B</button>
               <button data-act="clip" data-icon="scissors" class="soft">Clip</button>
             </div>
-            <div id="track" tabindex="0" role="slider" aria-label="Review timeline" aria-valuemin="0">
+            <div id="posterControls" role="group" aria-label="Thumbnail controls">
+              <button data-act="previews" title="Thumbnail preview settings" aria-label="Thumbnail preview settings">
+                <i data-icon="image"></i><span>Previews</span><strong id="previewSummary">3 s</strong><i data-icon="chevron-down"></i>
+              </button>
+              <button data-act="posterBack" data-icon="chevron-left" title="Previous thumbnail"></button>
+              <button data-act="posterToggle" title="Pause thumbnail previews" aria-label="Pause thumbnail previews"></button>
+              <button data-act="posterNext" data-icon="chevron-right" title="Next thumbnail"></button>
+            </div>
+          </section>
+          <section id="timeline" hidden>
+            <div id="track" hidden tabindex="0" role="slider" aria-label="Review timeline" aria-valuemin="0">
               <div id="ticks"></div>
               <div id="strip"></div>
               <canvas id="wave"></canvas>
@@ -120,21 +130,28 @@
             <div id="rangeInfo" class="flex" hidden></div>
           </section>
         </div>
-        <aside id="side" class="panel">
-          <div class="flex tabs">
-            <button data-act="queue" class="active">Queue <span id="count"></span></button>
-            <button data-act="lists">Playlists</button>
-            <div class="grow"></div>
+        <div class="paneBar">
+          <nav role="tablist" aria-label="Media lists">
+            <button id="libraryTab" data-act="library" data-icon="library" role="tab" aria-controls="browse" aria-selected="true" class="active">Library</button>
+            <button id="reviewTab" data-act="review" data-icon="list-checks" role="tab" aria-controls="browse" aria-selected="false" tabindex="-1">Review</button>
+            <button id="listsTab" data-act="lists" data-icon="list-music" role="tab" aria-controls="side" aria-selected="false" tabindex="-1">Playlists</button>
+            <button id="queueTab" data-act="queue" data-icon="list-video" role="tab" aria-controls="side" aria-selected="false" tabindex="-1">Queue <span id="count"></span></button>
+          </nav>
+          <div class="grow"></div>
+          <button data-act="pin" data-icon="pin" title="Pin player while browsing" aria-pressed="true"></button>
+        </div>
+        <div id="workspace">
+        <section id="side" role="tabpanel" aria-labelledby="queueTab" hidden>
+          <div class="flex queueTools">
+            <div id="sidebottom"></div>
             <button data-act="queueMenu" data-icon="ellipsis" title="Queue options"></button>
           </div>
           <div id="rows"></div>
-          <div id="sidebottom"></div>
-        </aside>
-      </section>
-      <section id="browse" hidden>
+        </section>
+        <section id="browse" role="tabpanel" aria-labelledby="libraryTab">
+        <div class="fileTools">
         <div class="flex head">
-          <h1></h1>
-          <div class="grow"></div>
+          <h1 hidden></h1>
           <button
             class="secondary"
             data-act="exportReview"
@@ -144,14 +161,14 @@
             Export notes
           </button>
           <button class="secondary" data-act="sources" data-icon="folder-plus">Locations</button>
-          <button class="secondary" data-act="previews" data-icon="film" aria-label="Thumbnail previews" title="Thumbnail previews"><span>Previews</span></button>
+          <button data-act="filters" data-icon="settings-2" title="Search, sort and filter" aria-controls="filters" aria-expanded="false"></button>
           <div class="lib-layout" role="group" aria-label="Library view">
             <button data-layout="cards" data-icon="layout-grid" title="Cards">Cards</button>
             <button data-layout="compact" data-icon="list" title="Compact">Compact</button>
             <button data-layout="detailed" data-icon="list-video" title="Detailed">Detailed</button>
           </div>
         </div>
-        <div class="flex filters">
+        <div class="flex filters" id="filters">
           <label class="search"
             ><i data-icon="search"></i
             ><input
@@ -175,8 +192,11 @@
           <div class="grow"></div>
           <button data-act="select" data-icon="square-check">Select all</button>
         </div>
+        </div>
         <div id="selection" class="flex" hidden></div>
         <div id="results"></div>
+        </section>
+        </div>
       </section>
     </main>
     <div id="popup" popover></div>

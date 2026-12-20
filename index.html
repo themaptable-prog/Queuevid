@@ -2928,17 +2928,352 @@ dialog.qv-export {
     gap: 0;
   }
 }
+
+/* The player and shared controls stay in place while the active tab scrolls. */
+#bar {
+  height: 58px;
+  gap: 12px;
+  flex-wrap: nowrap;
+  padding-block: 0;
+}
+#bar .brand { font-size: 22px }
+#bar .brand img { width: 38px; height: 38px }
+#bar [data-act="workspace"] { color: #d7d9e0 }
+#bar .split button { min-height: 34px; font-size: 13px }
+main {
+  padding-top: 12px;
+  padding-bottom: 0;
+}
+#player:not(.focus) {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+#player.pinned:not(.focus) { height: var(--room, calc(100dvh - 70px)); min-height: 0 }
+#player #desk {
+  gap: 0;
+  flex: none;
+  background: #17191e;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px #ffffff0e;
+}
+#player:not(.focus) #stage:not(:fullscreen) {
+  aspect-ratio: auto;
+  height: var(--stage-height, min(43dvh,56.25vw));
+  border-radius: 12px 12px 0 0;
+}
+#stage.bars #surface { flex: 1 1 0; aspect-ratio: auto }
+#stage.bars :is(#topOverlay,#bottomOverlay) { flex: none; padding-block: 6px }
+#stage.bars:has(#blank:not([hidden])) :is(#topOverlay,#bottomOverlay) { display: none }
+#player.focus :is(.paneBar,#workspace,#sharedTools) { display:none }
+#player.focus #desk { border-radius: 0 }
+#ambience {
+  position: absolute;
+  inset: -60px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(48px) brightness(.34) saturate(.85);
+  opacity: .8;
+  pointer-events: none;
+  display: none;
+}
+#player:not(.focus) #stage.ambient:not(:fullscreen) #ambience { display: block }
+#stage:not(.bars):not(:fullscreen) #topOverlay { padding-top: 16px }
+#stage:not(.bars):not(:fullscreen) #bottomOverlay { padding-bottom: 14px }
+#stage:not(.bars):not(:fullscreen) #scrub { margin-bottom: 2px }
+#workspace {
+  min-width: 0;
+  padding: 0 0 calc(15px + env(safe-area-inset-bottom));
+}
+#player.pinned #workspace {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #42454e transparent;
+  overscroll-behavior-y: contain;
+  scroll-padding-block: 12px;
+}
+#sharedTools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 5px 12px;
+}
+#sharedTools .tools { margin: 0; gap: 3px }
+#sharedTools .tools button { min-height: 34px; padding: 6px 9px }
+#sharedTools .sectionTitle:not(.on) { color: #d7dae2 }
+#sharedTools .sectionTitle { font-size: 13px; gap: 7px }
+#sharedTools .on svg { color: var(--bright) }
+#frameClock {
+  font-size: 12px;
+  letter-spacing: .01em;
+  color: #e1e3e9;
+  min-width: 85px;
+  text-align: center;
+}
+#posterControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  color: #d3d5df;
+  margin-left: auto;
+}
+#posterControls button {
+  min-height: 32px;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+#posterControls .ico { width: 17px; height: 17px }
+#posterControls [data-act=previews] {
+  border-radius: 8px;
+  background: #262932;
+  margin-right: 5px;
+  padding-inline: 11px 8px;
+  gap: 8px;
+}
+#posterControls [data-act=previews] i { display: flex }
+#posterControls [data-act=previews] i:last-of-type .ico { width: 14px }
+#posterControls [data-act=previews]:hover { background: #30333c }
+#posterControls [data-act=posterToggle] .ico { fill: currentColor; width: 15px }
+#previewSummary { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums }
+#posterControls.running #previewSummary { color: var(--bright) }
+#timeline { padding: 4px 18px 8px }
+#timeline #strip { height: clamp(31px,5.5dvh,64px) }
+#timeline #wave { height: clamp(21px,3.7dvh,40px); margin-top: 3px }
+#rangeInfo { margin-top: 1px }
+.paneBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.paneBar nav {
+  width: auto;
+  height: 100%;
+  gap: clamp(16px,2.6vw,48px);
+  margin: 0;
+  order: 0;
+}
+.paneBar nav button { font-size: 14px; padding: 0 5px; gap: 8px }
+.paneBar nav .ico { width: 18px; height: 18px }
+.paneBar #count { background: #292b32; color: #caced7 }
+.paneBar .active #count { color: var(--bright); background: #ff624c22 }
+.paneBar [data-act=pin] {
+  padding: 6px;
+  min-height: 32px;
+  color: var(--muted);
+  background: transparent;
+}
+.paneBar [data-act=pin].on { color: var(--bright) }
+.paneBar [data-act=pin] .ico { width: 17px; transform: rotate(30deg) }
+.paneBar [data-act=pin].on .ico { transform: none }
+#browse .fileTools {
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+  align-items: center;
+}
+#browse .head, #browse .filters { margin: 0; min-width: 0; gap: 7px }
+#browse .head { order: 2 }
+#browse .filters { flex: 1; flex-wrap: nowrap }
+#browse .filters .search { min-width: 100px; max-width: 390px }
+#browse .filters select { max-width: 160px }
+#browse [data-act=filters] { display: none }
+#browse .lib-layout button { padding: 6px 10px; min-height: 30px; gap: 6px }
+#browse .filters select, #browse .head .secondary { height: 36px; font-size: 12px }
+#browse .filters [data-act=select] { font-size: 12px; padding-inline: 5px }
+#browse .filters .search input { height: 34px }
+#browse .filters .search .ico { width: 17px }
+#browse #selection { top: 0 }
+#workspace #side {
+  position: static;
+  display: block;
+  overflow: visible;
+  min-height: 0;
+}
+#side .queueTools {
+  border-bottom: 1px solid var(--line);
+  min-height: 56px;
+  padding-block: 8px;
+}
+#side #sidebottom {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  padding: 0;
+  border: none;
+}
+#side #sidebottom .add {
+  display: inline-flex;
+  width: auto;
+  min-height: 34px;
+  background: #24262d;
+  border: 1px solid #373940;
+  padding: 7px 12px;
+  margin: 0;
+}
+#side #sidebottom .add:hover { background: #30323a }
+#side #sidebottom .flex { flex: 1 }
+#side #rows {
+  contain: none;
+  max-height: none;
+  height: auto;
+  padding: 7px 0;
+  overflow: visible;
+}
+#side .qRow { padding: 7px 10px; gap: 12px }
+#side .poster { width: 86px; aspect-ratio: 16/9 }
+#side .qRow .info > .grow {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(150px,26%);
+  align-items:center;
+  gap: 14px;
+}
+#side .qMeta { margin: 0 }
+#side .qRow .grip { display: flex }
+#side .qRow + .qRow { margin-top: 2px }
+#side .listName { margin-top: 3px; background: var(--panel) }
+#side .listName:hover { background: #23252c }
+#modal .layoutOptions { margin: 12px 0 }
+#modal .layoutOptions .item { margin: 5px 0 }
+#modal .layoutOptions select { min-width: 145px }
+#modal #customHeight { padding: 8px 0 }
+#modal #customHeight output { float: right; color: var(--bright) }
+#modal #pictureHeight { width: 100%; margin: 10px 0 }
+@media(max-width: 1220px) {
+  #browse .lib-layout button, #browse .head [data-act=sources] {
+    font-size: 0;
+    gap: 0;
+    padding-inline: 8px;
+  }
+  #browse .lib-layout .ico { width: 18px }
+  #browse .filters { gap: 4px }
+  #browse .filters select { width: 118px }
+}
+@media(max-width: 1000px) {
+  #frameClock { display:none }
+  #sharedTools .tools { gap: 1px }
+  #sharedTools .tools button { padding-inline: 6px }
+  #sharedTools .tools .sep { margin-inline: 3px }
+  #browse .filters [data-act=select] { font-size: 0; gap: 0 }
+  #browse .filters select { width: 98px }
+  #browse .fileTools { gap: 5px }
+}
+@media(max-width: 850px) {
+  #sharedTools { padding: 4px 6px }
+  #sharedTools .tools .sep { display:none }
+  #sharedTools .sectionTitle { font-size: 0; gap: 0 }
+  #posterControls button { padding: 6px }
+  #posterControls [data-act=previews] { gap: 6px; padding-inline: 8px; margin: 0 }
+  #browse .fileTools { flex-wrap: wrap; padding-block: 9px }
+  #browse .head { width: 100%; order: 0; flex-wrap: nowrap; gap: 6px }
+  #browse .lib-layout { order: -1; width: auto; margin: 0 auto 0 0; flex: 1; max-width: 335px }
+  #browse .lib-layout button { font-size: 12px; gap: 6px; flex: 1; padding-inline: 4px }
+  #browse [data-act=filters] { display: inline-flex; color: #d1d3db }
+  #browse [data-act=filters][aria-expanded=true] { color: var(--bright); background: #ff614c1c }
+  #browse:not(.showFilters) .filters { display: none }
+  #browse .filters { flex-wrap: wrap; gap: 5px }
+  #browse .filters select { flex: 1; width: auto }
+  #browse .filters [data-act=select] { font-size:12px; gap:6px }
+  #browse .filters .search { flex: 1 1 100%; max-width: none }
+  #browse .head [data-act=sources] { margin-left: auto; font-size: 12px; gap: 5px }
+}
+@media(max-width: 740px) {
+  #bar { height: 50px; gap: 5px }
+  #bar .brand { font-size: 20px; gap: 5px }
+  #bar .brand img { height: 33px; width: 33px }
+  #bar [data-act="workspace"] span { display: none }
+  #bar [data-act="workspace"] { padding-inline: 6px }
+  #bar .split button { padding-inline: 8px }
+  main { padding-top: 6px }
+  #player:not(.focus) #stage:not(:fullscreen) { border-radius: 9px 9px 0 0 }
+  #stage:not(.bars):not(:fullscreen) #topOverlay { padding-top: 9px }
+  #stage:not(.bars):not(:fullscreen) #bottomOverlay { padding-bottom: 7px }
+  #stage.bars :is(#topOverlay,#bottomOverlay) { padding-block: 4px }
+  .paneBar { height: 45px; gap: 4px }
+  .paneBar nav { gap: 10px }
+  .paneBar nav button { padding: 0 3px; font-size: 13px; gap: 6px }
+  #sharedTools .tools button { padding-inline: 5px }
+  #posterControls [data-act=previews] span { display: none }
+  #side .qRow .info > .grow { display: block }
+  #side .qMeta { margin-top: 4px }
+  #side .qRow { padding-inline: 3px; gap: 5px }
+  #side #sidebottom { gap: 7px }
+  #side #sidebottom .flex { font-size: 11px }
+}
+@media(max-width: 640px) {
+  #sharedTools { flex-wrap: wrap; padding-block: 3px }
+  #sharedTools .tools { flex: 1 1 100%; justify-content: space-between }
+  #sharedTools .tools button { padding-inline: 6px; font-size: 12px; min-height: 32px }
+  #sharedTools .tools .sectionTitle { font-size: 0; gap: 0; display: flex }
+  #posterControls {
+    border-top: 1px solid #ffffff10;
+    padding-top: 3px;
+    width: 100%;
+    gap: 5px;
+  }
+  #posterControls [data-act=previews] { background: transparent; padding: 6px; margin-right: auto }
+  #posterControls [data-act=previews] span { display: inline }
+  #posterControls button { min-width: 34px }
+  #browse .filters { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto }
+  #browse .filters select { max-width: 100%; width: 100% }
+  #browse .filters [data-act=density] { justify-self: end }
+  #browse .filters [data-act=select] { grid-column: 1/3 }
+  #browse .head [data-act=sources] { padding-inline: 8px; font-size: 0; gap: 0 }
+  #side [data-act=queueMenu] { padding-inline: 4px }
+  #side #sidebottom .flex { justify-content: flex-end }
+  #side #sidebottom .grow { display: none }
+  #side #sidebottom .add, #side #sidebottom button { font-size: 12px; padding-inline: 7px }
+  #side .qTitle { font-size: 13px }
+  #side .qMeta { font-size: 11px }
+  #side .poster { width: 71px }
+  #timeline { padding-inline: 10px }
+}
+@media(max-width: 520px) {
+  .paneBar nav { flex: 1; justify-content: space-between; gap: 4px }
+  .paneBar nav .ico, .paneBar .grow { display: none }
+  .paneBar nav button { font-size: 13px; gap: 4px }
+  #browse .lib-layout .ico { display:none }
+  #browse .head [data-act=exportReview] { font-size: 12px; gap: 6px }
+}
+@media(max-width: 410px) {
+  #bar { gap: 2px }
+  #bar .brand { font-size: 18px }
+  #bar [data-act=workspace] { padding-inline: 4px }
+  #bar .split button { font-size: 12px }
+  #sharedTools .tools button { padding-inline: 4px }
+  #sharedTools .tools button.soft { font-size:0; gap:0; padding:4px 8px }
+  #browse .head { gap: 3px }
+  #browse .lib-layout button { font-size: 11px; padding-inline: 2px }
+  #browse .head [data-act=filters] { padding: 6px }
+  #browse .head [data-act=sources] { padding-inline: 6px }
+  #browse .lib-layout button[data-layout=detailed] { flex: 1.18 }
+  #browse .lib-layout button[data-layout=compact] { flex: 1.2 }
+  #side #sidebottom { gap: 2px }
+  #side #sidebottom .add, #side #sidebottom button { padding-inline: 5px; font-size: 11px; gap: 4px }
+  #side .queueTools { gap: 2px }
+}
+@media(max-width: 360px) {
+  .paneBar nav button { font-size: 12px }
+  .paneBar #count { display:none }
+  #bar .brand { font-size: 17px }
+  #bar .brand img { width: 29px; height: 29px }
+  #bar [data-act=settings] { padding-inline: 5px }
+  #side #sidebottom .add .ico { display:none }
+  #side #sidebottom button { padding-inline:4px }
+}
 </style>
   </head>
   <body>
     <header id="bar">
       <a class="brand" href="./" data-act="player"><img src="./assets/icon-96.png" alt="" />Queuevid</a>
-      <nav aria-label="Views">
-        <button data-act="player" data-icon="circle-play" class="active">Player</button>
-        <button data-act="library" data-icon="library">Library</button>
-        <button data-act="review" data-icon="list-checks">Review</button>
-      </nav>
       <div class="grow"></div>
+      <button data-act="workspace" data-icon="panel-top" title="Player layout" aria-label="Player layout"><span>Layout</span></button>
       <div class="split">
         <button data-act="open" data-icon="folder-open">Open media</button>
         <button data-act="sources" data-icon="chevron-down" title="Open folders and locations"></button>
@@ -2950,6 +3285,7 @@ dialog.qv-export {
       <section id="player">
         <div id="desk">
           <section id="stage" aria-label="Media player">
+            <div id="ambience" aria-hidden="true"></div>
             <div id="surface">
               <video playsinline preload="auto" id="video" poster="./assets/0.jpg"></video>
               <div class="audioOnly" hidden><i data-icon="audio-lines"></i><strong></strong></div>
@@ -3001,14 +3337,16 @@ dialog.qv-export {
               </div>
             </div>
           </section>
-          <section id="timeline" class="panel">
-            <div class="flex tools">
+          <section id="sharedTools" aria-label="Playback and thumbnail controls">
+            <div class="flex tools" role="group" aria-label="Video controls">
               <button
                 class="sectionTitle"
                 data-act="film"
                 data-icon="film"
-                aria-expanded="true"
-                title="Toggle filmstrip"
+                aria-expanded="false"
+                aria-controls="track"
+                aria-label="Timeline"
+                title="Show or hide timeline"
               >
                 Timeline
               </button>
@@ -3016,13 +3354,24 @@ dialog.qv-export {
               <button data-act="undo" data-icon="undo-2" title="Undo seek (Z)"></button>
               <button data-act="frameBack" data-icon="step-back" title="Previous frame (,)"></button>
               <button data-act="frameNext" data-icon="step-forward" title="Next frame (.)"></button>
-              <div class="grow"></div>
+              <time id="frameClock" title="Current position"></time>
+              <span class="sep"></span>
               <button data-act="markIn" title="Mark in (I)"><b>[</b> In</button>
               <button data-act="markOut" title="Mark out (O)">Out <b>]</b></button>
               <button data-act="ab" title="Loop selection (L)">A–B</button>
               <button data-act="clip" data-icon="scissors" class="soft">Clip</button>
             </div>
-            <div id="track" tabindex="0" role="slider" aria-label="Review timeline" aria-valuemin="0">
+            <div id="posterControls" role="group" aria-label="Thumbnail controls">
+              <button data-act="previews" title="Thumbnail preview settings" aria-label="Thumbnail preview settings">
+                <i data-icon="image"></i><span>Previews</span><strong id="previewSummary">3 s</strong><i data-icon="chevron-down"></i>
+              </button>
+              <button data-act="posterBack" data-icon="chevron-left" title="Previous thumbnail"></button>
+              <button data-act="posterToggle" title="Pause thumbnail previews" aria-label="Pause thumbnail previews"></button>
+              <button data-act="posterNext" data-icon="chevron-right" title="Next thumbnail"></button>
+            </div>
+          </section>
+          <section id="timeline" hidden>
+            <div id="track" hidden tabindex="0" role="slider" aria-label="Review timeline" aria-valuemin="0">
               <div id="ticks"></div>
               <div id="strip"></div>
               <canvas id="wave"></canvas>
@@ -3032,21 +3381,28 @@ dialog.qv-export {
             <div id="rangeInfo" class="flex" hidden></div>
           </section>
         </div>
-        <aside id="side" class="panel">
-          <div class="flex tabs">
-            <button data-act="queue" class="active">Queue <span id="count"></span></button>
-            <button data-act="lists">Playlists</button>
-            <div class="grow"></div>
+        <div class="paneBar">
+          <nav role="tablist" aria-label="Media lists">
+            <button id="libraryTab" data-act="library" data-icon="library" role="tab" aria-controls="browse" aria-selected="true" class="active">Library</button>
+            <button id="reviewTab" data-act="review" data-icon="list-checks" role="tab" aria-controls="browse" aria-selected="false" tabindex="-1">Review</button>
+            <button id="listsTab" data-act="lists" data-icon="list-music" role="tab" aria-controls="side" aria-selected="false" tabindex="-1">Playlists</button>
+            <button id="queueTab" data-act="queue" data-icon="list-video" role="tab" aria-controls="side" aria-selected="false" tabindex="-1">Queue <span id="count"></span></button>
+          </nav>
+          <div class="grow"></div>
+          <button data-act="pin" data-icon="pin" title="Pin player while browsing" aria-pressed="true"></button>
+        </div>
+        <div id="workspace">
+        <section id="side" role="tabpanel" aria-labelledby="queueTab" hidden>
+          <div class="flex queueTools">
+            <div id="sidebottom"></div>
             <button data-act="queueMenu" data-icon="ellipsis" title="Queue options"></button>
           </div>
           <div id="rows"></div>
-          <div id="sidebottom"></div>
-        </aside>
-      </section>
-      <section id="browse" hidden>
+        </section>
+        <section id="browse" role="tabpanel" aria-labelledby="libraryTab">
+        <div class="fileTools">
         <div class="flex head">
-          <h1></h1>
-          <div class="grow"></div>
+          <h1 hidden></h1>
           <button
             class="secondary"
             data-act="exportReview"
@@ -3056,14 +3412,14 @@ dialog.qv-export {
             Export notes
           </button>
           <button class="secondary" data-act="sources" data-icon="folder-plus">Locations</button>
-          <button class="secondary" data-act="previews" data-icon="film" aria-label="Thumbnail previews" title="Thumbnail previews"><span>Previews</span></button>
+          <button data-act="filters" data-icon="settings-2" title="Search, sort and filter" aria-controls="filters" aria-expanded="false"></button>
           <div class="lib-layout" role="group" aria-label="Library view">
             <button data-layout="cards" data-icon="layout-grid" title="Cards">Cards</button>
             <button data-layout="compact" data-icon="list" title="Compact">Compact</button>
             <button data-layout="detailed" data-icon="list-video" title="Detailed">Detailed</button>
           </div>
         </div>
-        <div class="flex filters">
+        <div class="flex filters" id="filters">
           <label class="search"
             ><i data-icon="search"></i
             ><input
@@ -3087,8 +3443,11 @@ dialog.qv-export {
           <div class="grow"></div>
           <button data-act="select" data-icon="square-check">Select all</button>
         </div>
+        </div>
         <div id="selection" class="flex" hidden></div>
         <div id="results"></div>
+        </section>
+        </div>
       </section>
     </main>
     <div id="popup" popover></div>
@@ -24740,7 +25099,7 @@ async function openExport({ item, ranges, video, audio, toast: toast2 }) {
 }
 
 // js/downloads.js
-var version = "1.3.0";
+var version = "1.4.0";
 var release = "https://github.com/themaptable-prog/Queuevid/releases/download/v" + version;
 function downloads(install2) {
   const showDownloads = location.hostname !== "127.0.0.1";
@@ -24772,13 +25131,404 @@ function downloads(install2) {
   });
 }
 
+// js/listen.js
+var MAX_BYTES = 192 * 1024 * 1024;
+var CHUNK_SIZE = 512 * 1024;
+async function tracks(item) {
+  if (!item?.file) return [];
+  const { Input, BlobSource, ALL_FORMATS } = await Promise.resolve().then(() => (init_mediabunny(), mediabunny_exports));
+  const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(item.file) });
+  try {
+    const audio = await input.getAudioTracks();
+    return await Promise.all(
+      audio.map(async (track, index2) => {
+        const [name, lang, codec, channels2] = await Promise.all([
+          track.getName(),
+          track.getLanguageCode(),
+          track.getCodec(),
+          track.getNumberOfChannels()
+        ]);
+        const label = ["Track " + (index2 + 1)];
+        if (name && name !== "SoundHandler") label.push(name.trim().slice(0, 60));
+        if (lang && lang !== "und") label.push(lang.toUpperCase());
+        if (codec) label.push(codec.toUpperCase());
+        if (channels2) label.push(channels2 + " ch");
+        return { index: index2, name: label.join(" \xB7 ") };
+      })
+    );
+  } catch {
+    return [];
+  } finally {
+    input.dispose();
+  }
+}
+function proxyTarget(media, signal) {
+  let parts = [];
+  let size = 0;
+  const writable = new WritableStream({
+    write({ position, data }) {
+      signal?.throwIfAborted();
+      const end = position + data.length;
+      if (end > MAX_BYTES) throw new RangeError("Audio preview exceeds the 192 MiB limit.");
+      const chunk = new Blob([data]);
+      if (position < size) {
+        const current = new Blob(parts);
+        parts = [current.slice(0, position), chunk, current.slice(end)];
+      } else {
+        if (position > size) parts.push(new Blob([new Uint8Array(position - size)]));
+        parts.push(chunk);
+      }
+      size = Math.max(size, end);
+    }
+  });
+  return {
+    target: new media.StreamTarget(writable, { chunked: true, chunkSize: CHUNK_SIZE }),
+    file(format) {
+      const extension = format.fileExtension === ".mp4" ? ".m4a" : format.fileExtension;
+      const type = format.mimeType.replace("video/", "audio/");
+      return new File(parts, "Queuevid-audio" + extension, { type });
+    }
+  };
+}
+function copyFormat(media, codec) {
+  if (["aac", "ac3", "eac3", "dts", "truehd"].includes(codec))
+    return new media.Mp4OutputFormat({ fastStart: false });
+  if (codec === "opus" || codec === "vorbis") return new media.WebMOutputFormat();
+  if (codec === "mp3") return new media.Mp3OutputFormat();
+  if (codec === "flac") return new media.FlacOutputFormat();
+  if (codec?.startsWith("pcm-") || codec === "alaw" || codec === "ulaw") return new media.WavOutputFormat();
+}
+function padStart(media) {
+  let first = true;
+  return (sample) => {
+    if (!first) return sample;
+    first = false;
+    const { sampleRate, numberOfChannels, timestamp } = sample;
+    const frames = Math.round(timestamp * sampleRate);
+    if (frames <= 0) return sample;
+    if (timestamp > 86400) throw Error("Invalid audio start time.");
+    const second = new media.AudioSample({
+      format: "f32-planar",
+      sampleRate,
+      numberOfChannels,
+      timestamp: 0,
+      data: new Float32Array(sampleRate * numberOfChannels)
+    });
+    const prefix = [];
+    for (let offset = 0; offset < frames; offset += sampleRate) {
+      const remaining = frames - offset;
+      const silent = remaining < sampleRate ? second.trim(0, remaining) : second.clone();
+      silent.setTimestamp(offset / sampleRate);
+      prefix.push(silent);
+    }
+    second.close();
+    return [...prefix, sample];
+  };
+}
+function playable(file, signal) {
+  signal?.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const audio = document.createElement("audio");
+    const url = URL.createObjectURL(file);
+    const timeout = setTimeout(() => done(false), 8e3);
+    const abort = () => done(false, signal.reason);
+    function done(ok, error) {
+      clearTimeout(timeout);
+      signal?.removeEventListener("abort", abort);
+      audio.onloadeddata = audio.onerror = null;
+      audio.removeAttribute("src");
+      audio.load();
+      URL.revokeObjectURL(url);
+      if (error) reject(error);
+      else resolve(ok);
+    }
+    signal?.addEventListener("abort", abort, { once: true });
+    audio.onloadeddata = () => done(Number.isFinite(audio.duration) && audio.duration > 0);
+    audio.onerror = () => done(false);
+    audio.preload = "auto";
+    audio.src = url;
+  });
+}
+async function makeProxy(media, input, track, format, encode, signal) {
+  const proxy = proxyTarget(media, signal);
+  const output = new media.Output({ format, target: proxy.target });
+  const conversion = await media.Conversion.init({
+    input,
+    output,
+    trim: { start: 0 },
+    tags: {},
+    showWarnings: false,
+    copy: encode ? false : {
+      mode: "forced",
+      boundaryPolicy: "shrink",
+      shiftTolerance: format.fileExtension === ".mp3" ? 0.05 : 0
+    },
+    video: { discard: true },
+    audio: (stream) => stream.id === track.id ? encode || {} : { discard: true }
+  });
+  if (!conversion.isValid || signal?.aborted) {
+    await conversion.cancel();
+    signal?.throwIfAborted();
+    return;
+  }
+  const abort = () => conversion.cancel().catch(() => {
+  });
+  signal?.addEventListener("abort", abort, { once: true });
+  try {
+    await conversion.execute();
+    signal?.throwIfAborted();
+    const file = proxy.file(format);
+    if (file.size && await playable(file, signal)) return file;
+  } finally {
+    signal?.removeEventListener("abort", abort);
+  }
+}
+async function listen(item, signal, { copyOnly = false } = {}) {
+  signal?.throwIfAborted();
+  if (!item?.file) throw Error("Reconnect the source before listening.");
+  const index2 = Number(item.track ?? 0);
+  const media = await Promise.resolve().then(() => (init_mediabunny(), mediabunny_exports));
+  const input = new media.Input({ formats: media.ALL_FORMATS, source: new media.BlobSource(item.file) });
+  try {
+    const audio = await input.getAudioTracks();
+    signal?.throwIfAborted();
+    if (!audio.length) throw Error("This file has no readable audio track.");
+    const track = audio[index2];
+    if (!track) throw Error("Choose an available audio track.");
+    if (audio.length === 1 && item.file.type.startsWith("audio/") && !(await input.getVideoTracks()).length && await playable(item.file, signal))
+      return item.file;
+    const [codec, start] = await Promise.all([track.getCodec(), track.getFirstTimestamp()]);
+    const delayed = start > 0.025;
+    const direct = [delayed ? null : copyFormat(media, codec), null];
+    const choices = copyOnly ? [direct] : [
+      direct,
+      [new media.WebMOutputFormat(), { codec: "opus", sampleRate: 48e3, quality: media.QUALITY_HIGH }],
+      [new media.Mp4OutputFormat({ fastStart: false }), { codec: "aac", quality: media.QUALITY_HIGH }]
+    ];
+    let limitError;
+    for (const [format, encode] of choices) {
+      signal?.throwIfAborted();
+      if (!format) continue;
+      try {
+        if (delayed) encode.process = padStart(media);
+        const file = await makeProxy(media, input, track, format, encode, signal);
+        if (file) return file;
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (error instanceof RangeError) {
+          limitError = error;
+          if (encode) break;
+        }
+      }
+    }
+    throw limitError || Error("This browser could not prepare that audio track.");
+  } finally {
+    input.dispose();
+  }
+}
+
 // js/background.js
+function audioHandoff(video, mixer) {
+  const sound = document.createElement("audio");
+  sound.id = "background-audio";
+  sound.preload = "auto";
+  sound.hidden = true;
+  document.body.append(sound);
+  let enabled = () => false;
+  let current = video;
+  let file, track, job, delay, url, destination, start = 0;
+  let unavailable2 = false;
+  let pending = false;
+  const portable = location.protocol !== "queuevid:";
+  const useAudio = () => portable && enabled() && document.hidden && document.pictureInPictureElement !== video;
+  const media = () => current;
+  function status() {
+    if (!enabled()) return "disabled";
+    if (!portable) return "desktop";
+    if (!file) return "empty";
+    if (unavailable2) return "normal";
+    if (url && sound.readyState && !sound.error) return "ready";
+    return job ? "working" : "waiting";
+  }
+  function announce() {
+    video.dispatchEvent(new Event("backgroundstatus"));
+  }
+  function cancelSwitch() {
+    pending = false;
+    if (destination) destination.element.pause();
+    destination = null;
+  }
+  function pause() {
+    cancelSwitch();
+    current.pause();
+  }
+  function clearTrack() {
+    clearTimeout(delay);
+    job?.abort();
+    job = null;
+    cancelSwitch();
+    unavailable2 = false;
+    if (sound.hasAttribute("src")) {
+      sound.removeAttribute("src");
+      sound.load();
+    }
+    if (url) URL.revokeObjectURL(url);
+    url = null;
+  }
+  function reset() {
+    pause();
+    current = video;
+    file = null;
+    clearTrack();
+    announce();
+  }
+  function source(next, selected = 0, initialTime = 0) {
+    if (file) clearTrack();
+    file = next;
+    track = selected;
+    start = initialTime;
+    announce();
+    if (!video.paused) warm();
+  }
+  function copySettings() {
+    sound.volume = video.volume;
+    sound.muted = video.muted;
+    sound.playbackRate = video.playbackRate;
+    sound.preservesPitch = video.preservesPitch;
+  }
+  function position(target, from) {
+    const time = from === video && !from.readyState ? start : from.currentTime;
+    if (Number.isFinite(time) && Math.abs(target.currentTime - time) > 0.025)
+      target.currentTime = time;
+  }
+  function move(target, resume) {
+    cancelSwitch();
+    if (target === current) return;
+    copySettings();
+    position(target, current);
+    if (!resume) {
+      current.pause();
+      current = target;
+      target.dispatchEvent(new Event("queuevid-clock"));
+      return;
+    }
+    const attempt = { element: target };
+    destination = attempt;
+    mixer.activate(target);
+    target.play().then(() => {
+      if (destination !== attempt) return;
+      destination = null;
+      if (target.paused) return;
+      const previous = current;
+      if (Math.abs(previous.currentTime - target.currentTime) > 0.12) position(target, previous);
+      current = target;
+      previous.pause();
+      target.dispatchEvent(new Event("queuevid-clock"));
+    }, () => {
+      if (destination === attempt) destination = null;
+    });
+  }
+  function prepare() {
+    if (!portable || !enabled() || !file || job) return;
+    clearTimeout(delay);
+    const controller = new AbortController();
+    job = controller;
+    announce();
+    const onlyAudio = file.type.startsWith("audio/") || video.readyState && !video.videoWidth;
+    const ready2 = onlyAudio ? Promise.resolve(file) : listen({ file, track }, controller.signal, { copyOnly: true });
+    ready2.then((result) => {
+      if (controller.signal.aborted) return;
+      url = URL.createObjectURL(result);
+      sound.src = url;
+    }).catch(() => {
+      if (!controller.signal.aborted) {
+        unavailable2 = true;
+        pending = false;
+        announce();
+      }
+    });
+  }
+  sound.addEventListener("loadedmetadata", () => {
+    if (!url || sound.src !== url) return;
+    if (!Number.isFinite(sound.duration) || Number.isFinite(video.duration) && Math.abs(video.duration - sound.duration) > 0.5) {
+      unavailable2 = true;
+      pending = false;
+      announce();
+      return;
+    }
+    announce();
+    if (pending && useAudio()) move(sound, true);
+  });
+  sound.addEventListener("error", () => {
+    if (!url || sound.src !== url) return;
+    unavailable2 = true;
+    pending = false;
+    announce();
+    if (current === sound) move(video, false);
+  });
+  video.addEventListener("volumechange", copySettings);
+  video.addEventListener("ratechange", copySettings);
+  function visibility() {
+    const wanted = pending || !!destination || !current.paused;
+    cancelSwitch();
+    if (document.hidden && !enabled()) return pause();
+    if (!useAudio()) {
+      if (current === sound) move(video, wanted);
+      else if (wanted && !video.paused) mixer.activate();
+      return;
+    }
+    if (!wanted || current === sound || !file || unavailable2 || current.ended) return;
+    if (sound.readyState && !sound.error) {
+      move(sound, true);
+    } else {
+      pending = true;
+      prepare();
+    }
+  }
+  function warm() {
+    if (!portable || !enabled() || job || current !== video || video.paused) return;
+    clearTimeout(delay);
+    if (useAudio()) visibility();
+    else if (file?.size < 512 * 1024 * 1024) delay = setTimeout(prepare, 500);
+  }
+  video.addEventListener("playing", warm);
+  video.addEventListener("enterpictureinpicture", visibility);
+  video.addEventListener("leavepictureinpicture", visibility);
+  function play() {
+    if (document.hidden && !enabled()) return;
+    mixer.activate(current);
+    const started = current.play();
+    if (useAudio() && current === video) visibility();
+    return started;
+  }
+  return {
+    sound,
+    media,
+    source,
+    reset,
+    pause,
+    play,
+    visibility,
+    status,
+    prepare,
+    preferenceChanged() {
+      if (!enabled() && current === video && !destination) clearTrack();
+      else if (enabled()) warm();
+      announce();
+    },
+    configure(enabledCallback) {
+      enabled = enabledCallback;
+    }
+  };
+}
 function backgroundPlayback(deck2, queue2, settings2) {
-  const media = deck2.video;
   const session = navigator.mediaSession;
+  const handoff = deck2.background;
+  handoff.configure(settings2.enabled);
   let lastTitle, lastFile;
   function sync() {
     if (!session) return;
+    const media = deck2.media();
     const item = deck2.active();
     if (item !== lastFile || item?.title !== lastTitle) {
       lastFile = item;
@@ -24804,7 +25554,7 @@ function backgroundPlayback(deck2, queue2, settings2) {
   if (session) {
     const handlers = {
       play: () => deck2.play(),
-      pause: () => media.pause(),
+      pause: () => deck2.pause(),
       stop: () => settings2.stop(),
       nexttrack: () => queue2.move(1),
       previoustrack: () => queue2.move(-1),
@@ -24818,12 +25568,17 @@ function backgroundPlayback(deck2, queue2, settings2) {
       } catch {
       }
     }
-    for (const event of ["loadedmetadata", "timeupdate", "play", "pause", "ratechange", "emptied", "seeked", "ended"]) {
-      media.addEventListener(event, sync);
+    for (const el2 of [deck2.video, handoff.sound]) {
+      for (const event of ["loadedmetadata", "timeupdate", "play", "pause", "ratechange", "emptied", "seeked", "ended", "queuevid-clock"])
+        el2.addEventListener(event, sync);
     }
   }
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = "playback";
+  } catch {
+  }
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && !settings2.enabled()) media.pause();
+    handoff.visibility();
     sync();
   });
 }
@@ -25325,6 +26080,7 @@ function createAudio(video) {
   const key = "Queuevid:" + new URL(".", location.href).pathname + ":audio-v1";
   const state2 = { ...routing(), preamp: 0, eq: [...curves.Flat], bypass: false, pin: false };
   let context, input, bus, capture, graph, dialog, meterFrame, responseTimer;
+  const sources3 = /* @__PURE__ */ new WeakMap();
   let routeName = "Default";
   try {
     const saved = JSON.parse(localStorage.getItem(key));
@@ -25348,13 +26104,20 @@ function createAudio(video) {
     old?.disconnect();
     graph = next;
   }
+  function attach(element2) {
+    if (sources3.has(element2)) return;
+    const node = context.createMediaElementSource(element2);
+    node.connect(input);
+    sources3.set(element2, node);
+  }
   function start() {
     if (graph) return;
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) throw Error("This browser does not support Web Audio.");
     context ??= new Audio({ latencyHint: "interactive" });
     if (input) input.disconnect();
-    else input = context.createMediaElementSource(video);
+    else input = context.createGain();
+    attach(video);
     bus ??= context.createGain();
     if (context.state !== "running") context.resume().catch(() => announce("Tap play to activate audio."));
     try {
@@ -25366,9 +26129,10 @@ function createAudio(video) {
     }
     bus.connect(context.destination);
   }
-  async function activate() {
+  async function activate(element2 = video) {
     try {
       if (!state2.bypass && (state2.preamp || state2.eq.some(Boolean))) start();
+      if (context && input && element2 instanceof HTMLMediaElement) attach(element2);
       if (context && context.state !== "running") await context.resume();
     } catch (error) {
       announce(error.message);
@@ -26117,7 +26881,7 @@ async function analyze(item, { signal, onUpdate, mode = "thumbs" } = {}) {
 // js/timeline.js
 function timeline(video, actions) {
   const track = $("#track"), scrub = $("#scrub"), strip = $("#strip"), wave = $("#wave");
-  let item = null, pointer = null, hover = null, expanded = true;
+  let item = null, pointer = null, hover = null, expanded = false;
   let fineJob, fineTimer, lastPaint = -1, bars = [], stripKey = "", waveSource;
   const duration = () => item?.duration || 0;
   const pct = (t) => clamp(t / (duration() || 1), 0, 1) * 100 + "%";
@@ -26163,6 +26927,7 @@ function timeline(video, actions) {
     const position = hover ?? (video.readyState ? video.currentTime : item?.position || 0);
     $("#player").style.setProperty("--progress", pct(position));
     $("#elapsed").textContent = fmt(position);
+    if (!document.hidden) $("#frameClock").textContent = fmt(position, true);
     for (const slider of [track, scrub]) slider.setAttribute("aria-valuenow", position.toFixed(2));
     draw(position);
   }
@@ -26189,6 +26954,8 @@ function timeline(video, actions) {
     btn("markOut").classList.toggle("on", hasOut);
     const info = $("#rangeInfo");
     info.hidden = !hasIn && !hasOut;
+    track.hidden = !expanded || !item;
+    $("#timeline").hidden = !item || !expanded && info.hidden;
     info.innerHTML = '<span class="grow ts">' + fmt(start || 0, true) + " \u2013 " + fmt(end ?? duration(), true) + '</span><button data-act="saveRange">' + icon("bookmark-plus") + 'Save range</button><button data-act="clearRange" title="Clear range">' + icon("x") + "</button>";
     $("#dots").innerHTML = dots;
     $("#marks").innerHTML = marks2;
@@ -26200,7 +26967,9 @@ function timeline(video, actions) {
       showPreview(null);
       measure();
     }
-    $("#timeline").hidden = !item;
+    track.hidden = !expanded || !item;
+    $("#timeline").hidden = !item || !expanded;
+    $("#sharedTools .tools").hidden = !item;
     const total = duration();
     const tiles2 = item?.film || item?.thumbs || [];
     const key = String(!!item?.film) + "-" + tiles2.length + "-" + Math.floor(track.clientWidth / 85) + "-" + total;
@@ -26232,6 +27001,8 @@ function timeline(video, actions) {
   function toggleFilm(force = !expanded) {
     expanded = force;
     btn("film").setAttribute("aria-expanded", expanded);
+    btn("film").classList.toggle("on", expanded);
+    btn("film").dispatchEvent(new Event("timelinechange"));
     stripKey = "";
     render2();
     if (!item?.thumbs?.length && item?.file) actions.index(item);
@@ -26331,205 +27102,12 @@ function timeline(video, actions) {
   return { render: render2, update, marks, toggleFilm, showPreview };
 }
 
-// js/listen.js
-var MAX_BYTES = 192 * 1024 * 1024;
-var CHUNK_SIZE = 512 * 1024;
-async function tracks(item) {
-  if (!item?.file) return [];
-  const { Input, BlobSource, ALL_FORMATS } = await Promise.resolve().then(() => (init_mediabunny(), mediabunny_exports));
-  const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(item.file) });
-  try {
-    const audio = await input.getAudioTracks();
-    return await Promise.all(
-      audio.map(async (track, index2) => {
-        const [name, lang, codec, channels2] = await Promise.all([
-          track.getName(),
-          track.getLanguageCode(),
-          track.getCodec(),
-          track.getNumberOfChannels()
-        ]);
-        const label = ["Track " + (index2 + 1)];
-        if (name && name !== "SoundHandler") label.push(name.trim().slice(0, 60));
-        if (lang && lang !== "und") label.push(lang.toUpperCase());
-        if (codec) label.push(codec.toUpperCase());
-        if (channels2) label.push(channels2 + " ch");
-        return { index: index2, name: label.join(" \xB7 ") };
-      })
-    );
-  } catch {
-    return [];
-  } finally {
-    input.dispose();
-  }
-}
-function proxyTarget(media, signal) {
-  let parts = [];
-  let size = 0;
-  const writable = new WritableStream({
-    write({ position, data }) {
-      signal?.throwIfAborted();
-      const end = position + data.length;
-      if (end > MAX_BYTES) throw new RangeError("Audio preview exceeds the 192 MiB limit.");
-      const chunk = new Blob([data]);
-      if (position < size) {
-        const current = new Blob(parts);
-        parts = [current.slice(0, position), chunk, current.slice(end)];
-      } else {
-        if (position > size) parts.push(new Blob([new Uint8Array(position - size)]));
-        parts.push(chunk);
-      }
-      size = Math.max(size, end);
-    }
-  });
-  return {
-    target: new media.StreamTarget(writable, { chunked: true, chunkSize: CHUNK_SIZE }),
-    file(format) {
-      const extension = format.fileExtension === ".mp4" ? ".m4a" : format.fileExtension;
-      const type = format.mimeType.replace("video/", "audio/");
-      return new File(parts, "Queuevid-audio" + extension, { type });
-    }
-  };
-}
-function copyFormat(media, codec) {
-  if (["aac", "ac3", "eac3", "dts", "truehd"].includes(codec))
-    return new media.Mp4OutputFormat({ fastStart: false });
-  if (codec === "opus" || codec === "vorbis") return new media.WebMOutputFormat();
-  if (codec === "mp3") return new media.Mp3OutputFormat();
-  if (codec === "flac") return new media.FlacOutputFormat();
-  if (codec?.startsWith("pcm-") || codec === "alaw" || codec === "ulaw") return new media.WavOutputFormat();
-}
-function padStart(media) {
-  let first = true;
-  return (sample) => {
-    if (!first) return sample;
-    first = false;
-    const { sampleRate, numberOfChannels, timestamp } = sample;
-    const frames = Math.round(timestamp * sampleRate);
-    if (frames <= 0) return sample;
-    if (timestamp > 86400) throw Error("Invalid audio start time.");
-    const second = new media.AudioSample({
-      format: "f32-planar",
-      sampleRate,
-      numberOfChannels,
-      timestamp: 0,
-      data: new Float32Array(sampleRate * numberOfChannels)
-    });
-    const prefix = [];
-    for (let offset = 0; offset < frames; offset += sampleRate) {
-      const remaining = frames - offset;
-      const silent = remaining < sampleRate ? second.trim(0, remaining) : second.clone();
-      silent.setTimestamp(offset / sampleRate);
-      prefix.push(silent);
-    }
-    second.close();
-    return [...prefix, sample];
-  };
-}
-function playable(file, signal) {
-  signal?.throwIfAborted();
-  return new Promise((resolve, reject) => {
-    const audio = document.createElement("audio");
-    const url = URL.createObjectURL(file);
-    const timeout = setTimeout(() => done(false), 8e3);
-    const abort = () => done(false, signal.reason);
-    function done(ok, error) {
-      clearTimeout(timeout);
-      signal?.removeEventListener("abort", abort);
-      audio.onloadeddata = audio.onerror = null;
-      audio.removeAttribute("src");
-      audio.load();
-      URL.revokeObjectURL(url);
-      if (error) reject(error);
-      else resolve(ok);
-    }
-    signal?.addEventListener("abort", abort, { once: true });
-    audio.onloadeddata = () => done(Number.isFinite(audio.duration) && audio.duration > 0);
-    audio.onerror = () => done(false);
-    audio.preload = "auto";
-    audio.src = url;
-  });
-}
-async function makeProxy(media, input, track, format, encode, signal) {
-  const proxy = proxyTarget(media, signal);
-  const output = new media.Output({ format, target: proxy.target });
-  const conversion = await media.Conversion.init({
-    input,
-    output,
-    trim: { start: 0 },
-    tags: {},
-    showWarnings: false,
-    copy: encode ? false : {
-      mode: "forced",
-      boundaryPolicy: "shrink",
-      shiftTolerance: format.fileExtension === ".mp3" ? 0.05 : 0
-    },
-    video: { discard: true },
-    audio: (stream) => stream.id === track.id ? encode || {} : { discard: true }
-  });
-  if (!conversion.isValid || signal?.aborted) {
-    await conversion.cancel();
-    signal?.throwIfAborted();
-    return;
-  }
-  const abort = () => conversion.cancel().catch(() => {
-  });
-  signal?.addEventListener("abort", abort, { once: true });
-  try {
-    await conversion.execute();
-    signal?.throwIfAborted();
-    const file = proxy.file(format);
-    if (file.size && await playable(file, signal)) return file;
-  } finally {
-    signal?.removeEventListener("abort", abort);
-  }
-}
-async function listen(item, signal) {
-  signal?.throwIfAborted();
-  if (!item?.file) throw Error("Reconnect the source before listening.");
-  const index2 = Number(item.track ?? 0);
-  const media = await Promise.resolve().then(() => (init_mediabunny(), mediabunny_exports));
-  const input = new media.Input({ formats: media.ALL_FORMATS, source: new media.BlobSource(item.file) });
-  try {
-    const audio = await input.getAudioTracks();
-    signal?.throwIfAborted();
-    if (!audio.length) throw Error("This file has no readable audio track.");
-    const track = audio[index2];
-    if (!track) throw Error("Choose an available audio track.");
-    if (audio.length === 1 && item.file.type.startsWith("audio/") && !(await input.getVideoTracks()).length && await playable(item.file, signal))
-      return item.file;
-    const [codec, start] = await Promise.all([track.getCodec(), track.getFirstTimestamp()]);
-    const delayed = start > 0.025;
-    const choices = [
-      [delayed ? null : copyFormat(media, codec), null],
-      [new media.WebMOutputFormat(), { codec: "opus", sampleRate: 48e3, quality: media.QUALITY_HIGH }],
-      [new media.Mp4OutputFormat({ fastStart: false }), { codec: "aac", quality: media.QUALITY_HIGH }]
-    ];
-    let limitError;
-    for (const [format, encode] of choices) {
-      signal?.throwIfAborted();
-      if (!format) continue;
-      try {
-        if (delayed) encode.process = padStart(media);
-        const file = await makeProxy(media, input, track, format, encode, signal);
-        if (file) return file;
-      } catch (error) {
-        signal?.throwIfAborted();
-        if (error instanceof RangeError) {
-          limitError = error;
-          if (encode) break;
-        }
-      }
-    }
-    throw limitError || Error("This browser could not prepare that audio track.");
-  } finally {
-    input.dispose();
-  }
-}
-
 // js/player.js
 function player(actions) {
   const stage = $("#stage"), video = $("#video"), jumps = $("#jumps"), blank = $("#blank");
   const audio = createAudio(video);
+  const background = audioHandoff(video, audio);
+  const { media, pause, sound } = background;
   const line = timeline(video, { wake, seek: seek2, index: actions.index });
   const touch = gestures($("#surface"), video, {
     volume,
@@ -26543,7 +27121,7 @@ function player(actions) {
   let item = null, source = "", generation = 0, position = 0, history = [], loop = false, speed = 1, proxy = false;
   let resumeOnReady = false;
   let sleeping, feedbackTimer, tick, job, tapTimer, frameRequest = Promise.resolve();
-  const playing = () => !video.paused;
+  const playing = () => !media().paused;
   function hint(text) {
     $("#feedback").textContent = text;
     $("#feedback").hidden = false;
@@ -26578,7 +27156,7 @@ function player(actions) {
     btn("ab").classList.toggle("on", loop);
     btn("speed").textContent = speed + "\xD7";
     btn("layout").innerHTML = icon($("#player").classList.contains("focus") ? "shrink" : "panel-right");
-    btn("layout").title = $("#player").classList.contains("focus") ? "Show queue and timeline" : "Focus on video";
+    btn("layout").title = $("#player").classList.contains("focus") ? "Show controls and tabs" : "Focus on video";
     btn("full").innerHTML = icon(document.fullscreenElement ? "minimize" : "maximize");
     const meta = [];
     if (item) {
@@ -26627,7 +27205,7 @@ function player(actions) {
     generation++;
     job?.abort();
     cancelAnimationFrame(tick);
-    video.pause();
+    background.reset();
     video.removeAttribute("src");
     video.removeAttribute("poster");
     video.load();
@@ -26697,6 +27275,7 @@ function player(actions) {
     }
     source = URL.createObjectURL(file);
     video.src = source;
+    background.source(file, proxy || item.playbackFile ? 0 : item.track || 0, start);
     video.playbackRate = speed;
     if (!proxy && item.track > 0 && !video.audioTracks?.length) {
       run(() => swapAudio(item.track, autoplay, start));
@@ -26706,22 +27285,21 @@ function player(actions) {
     if (!item) return actions.restart();
     if (!source && item.file) return;
     if (!source) return actions.connect(item);
-    audio.activate();
-    if (loop && outside(video.currentTime)) video.currentTime = item.markIn || 0;
-    video.play().catch((error) => {
+    if (loop && outside(media().currentTime)) media().currentTime = item.markIn || 0;
+    background.play()?.catch((error) => {
       if (error.name === "NotAllowedError") toast("Tap Play to resume.");
     });
   }
-  function seek2(time, remember2 = true, previous = video.currentTime) {
+  function seek2(time, remember2 = true, previous = media().currentTime) {
     if (!item || !source || !Number.isFinite(time)) return;
-    time = clamp(time, 0, item.duration || video.duration || 0);
+    time = clamp(time, 0, item.duration || media().duration || 0);
     if (remember2 && Math.abs(time - previous) > 0.04) {
       history.push(previous);
       if (history.length > 50) history.shift();
     }
     if (loop && outside(time)) setLoop(false);
     prioritizePlayback();
-    video.currentTime = time;
+    media().currentTime = time;
     item.position = time;
     actions.save();
     btn("undo").disabled = !history.length;
@@ -26733,7 +27311,7 @@ function player(actions) {
     else toast("No earlier seek");
   }
   function skip(seconds) {
-    seek2(video.currentTime + seconds);
+    seek2(media().currentTime + seconds);
     hint((seconds > 0 ? "+" : "") + seconds + " s");
   }
   function outside(t) {
@@ -26742,7 +27320,7 @@ function player(actions) {
   function setLoop(active2) {
     if (active2 && item?.markIn == null && item?.markOut == null) return toast("Set an In or Out point first.");
     loop = !!active2;
-    if (loop && outside(video.currentTime)) seek2(item.markIn || 0);
+    if (loop && outside(media().currentTime)) seek2(item.markIn || 0);
     btn("ab").classList.toggle("on", loop);
   }
   function currentRange() {
@@ -26757,9 +27335,11 @@ function player(actions) {
     actions.changed();
   }
   function onClock() {
-    if (!item || !video.readyState) return;
-    if (loop && video.currentTime >= (item.markOut ?? item.duration)) video.currentTime = item.markIn || 0;
-    item.position = video.currentTime;
+    const clock = media();
+    if (!item || !clock.readyState) return;
+    if (loop && clock.currentTime >= (item.markOut ?? item.duration)) clock.currentTime = item.markIn || 0;
+    item.position = clock.currentTime;
+    if (document.hidden) return;
     line.update();
     if (proxy) {
       const tile = (item.film || item.thumbs || []).findLast((t) => t.time <= item.position);
@@ -26772,7 +27352,7 @@ function player(actions) {
   }
   function animate() {
     onClock();
-    if (playing()) tick = requestAnimationFrame(animate);
+    if (playing() && media() === video) tick = requestAnimationFrame(animate);
   }
   video.onloadedmetadata = () => {
     if (!item || video.src !== source) return;
@@ -26791,14 +27371,22 @@ function player(actions) {
     controls2();
     actions.ready(item);
   };
-  video.ontimeupdate = onClock;
-  video.onpause = () => {
+  video.ontimeupdate = sound.ontimeupdate = onClock;
+  for (const element2 of [video, sound]) {
+    element2.addEventListener("queuevid-clock", () => {
+      cancelAnimationFrame(tick);
+      controls2();
+      animate();
+    });
+  }
+  video.onpause = sound.onpause = (event) => {
+    if (media() !== event.target) return;
     cancelAnimationFrame(tick);
     controls2();
     actions.changed();
   };
-  video.onplay = () => {
-    if (!item) return;
+  video.onplay = sound.onplay = (event) => {
+    if (!item || media() !== event.target) return;
     if (item.status === "Unreviewed") item.status = "In progress";
     item.opened = Date.now();
     actions.changed();
@@ -26806,15 +27394,15 @@ function player(actions) {
     cancelAnimationFrame(tick);
     animate();
   };
-  video.onplaying = () => {
-    if (!item || video.src !== source || video.paused) return;
+  video.onplaying = sound.onplaying = (event) => {
+    if (!item || video.src !== source || media() !== event.target || !playing()) return;
     item.watched = Date.now();
     actions.watched(item);
   };
-  video.onended = () => {
-    if (!item) return;
+  video.onended = sound.onended = (event) => {
+    if (!item || media() !== event.target) return;
     if (loop) {
-      video.currentTime = item.markIn || 0;
+      media().currentTime = item.markIn || 0;
       return play();
     }
     actions.ended();
@@ -26835,7 +27423,7 @@ function player(actions) {
     job?.abort();
     const controller = new AbortController();
     job = controller;
-    video.pause();
+    pause();
     const retry = () => preparePlayback(at2, resume, forceWebm);
     message("Preparing " + item.title, "FFmpeg is creating a playback copy on this device.", [
       ["Cancel", () => controller.abort()]
@@ -26886,7 +27474,7 @@ function player(actions) {
   function step(direction) {
     if (!item?.file) return;
     const id2 = generation;
-    video.pause();
+    pause();
     frameRequest = frameRequest.then(async () => {
       if (id2 !== generation) return;
       const time = await frameAt2(video.currentTime, direction);
@@ -26944,6 +27532,7 @@ function player(actions) {
         if (native) {
           item.track = i17;
           Array.from(video.audioTracks).forEach((track, j2) => track.enabled = j2 === i17);
+          background.source(item.playbackFile || item.file, i17);
           actions.changed();
         } else run(() => swapAudio(i17));
       }
@@ -27016,7 +27605,7 @@ function player(actions) {
       ] : null,
       [
         "panel-right",
-        $("#player").classList.contains("focus") ? "Show queue and timeline" : "Focus on video",
+        $("#player").classList.contains("focus") ? "Show controls and tabs" : "Focus on video",
         () => focus()
       ],
       ["settings", "Player settings", actions.settings]
@@ -27042,6 +27631,9 @@ function player(actions) {
   volumeUI();
   return {
     video,
+    background,
+    media,
+    pause,
     audio,
     load: load3,
     stop: stop2,
@@ -27062,7 +27654,7 @@ function player(actions) {
     getSpeed: () => speed,
     setSpeed,
     commands: {
-      play: () => playing() ? video.pause() : play(),
+      play: () => playing() ? pause() : play(),
       back: () => skip(-10),
       forward: () => skip(10),
       full: fullscreen,
@@ -27109,8 +27701,6 @@ function queue(state2, actions) {
   function open(target, time = 0) {
     let index2 = state2.queue.indexOf(target.id);
     if (index2 === -1) index2 = state2.queue.push(target.id) - 1;
-    tab = "queue";
-    selected = null;
     return goto(index2, true, time);
   }
   function move(step, ended = false) {
@@ -27134,8 +27724,6 @@ function queue(state2, actions) {
     const ids = items2.map((x) => x.id);
     const index2 = where === "next" ? state2.index + 1 : state2.queue.length;
     state2.queue.splice(index2, 0, ...ids);
-    tab = "queue";
-    selected = null;
     toast(ids.length + " added to queue");
     persist();
   }
@@ -27143,6 +27731,7 @@ function queue(state2, actions) {
     ask("Save playlist", "Playlist name", "", (name) => {
       const list2 = { name, ids: [...ids] };
       state2.playlists.push(list2);
+      actions.openLists();
       selectList(list2);
       toast("Playlist saved");
       actions.save();
@@ -27184,8 +27773,7 @@ function queue(state2, actions) {
   }
   function setQueue(ids, index2 = 0, play = true) {
     state2.queue = [...ids];
-    selected = null;
-    tab = "queue";
+    actions.openQueue();
     state2.index = ids.length ? index2 : -1;
     if (ids.length) goto(index2, play);
     else actions.stop();
@@ -27273,8 +27861,9 @@ function queue(state2, actions) {
     return '<article draggable="true" class="qRow ' + (current ? "current" : "") + '" data-pos="' + i17 + '"><span class="grip">' + icon("grip-vertical") + '</span><button class="info" title="' + esc(media.name) + '"><span class="poster">' + (poster2 ? '<img alt="" draggable="false" src="' + esc(poster2) + '">' : icon("audio-lines")) + (current && tab === "queue" ? "<em><b></b><b></b><b></b></em>" : "") + (media.duration ? "<time>" + fmt(media.duration) + "</time>" : "") + '</span><span class="grow"><span class="qTitle ellipsis">' + esc(media.title) + '</span><span class="qMeta ellipsis">' + esc(type) + " &nbsp;\xB7&nbsp; " + esc(status) + '</span></span></button><button data-act="rowMenu" aria-label="Options for ' + esc(media.title) + '">' + icon("ellipsis-vertical") + "</button></article>";
   }
   function render2() {
-    btn("queue").classList.toggle("active", tab === "queue");
-    btn("lists").classList.toggle("active", tab === "lists");
+    btn("queueMenu").hidden = tab === "lists" && !selected;
+    btn("queueMenu").title = tab === "lists" ? "Playlist options" : "Queue options";
+    btn("queueMenu").setAttribute("aria-label", btn("queueMenu").title);
     $("#count").textContent = state2.queue.length;
     const ids = entries();
     if (!ids) {
@@ -27292,7 +27881,7 @@ function queue(state2, actions) {
       total += media.duration || 0;
       return row(media, i17);
     }).join("");
-    const title = selected ? '<button data-act="lists" class="listName">' + icon("chevron-left") + '<span class="ellipsis">' + esc(selected.name) + "</span></button>" : "";
+    const title = selected ? '<button data-act="backToLists" class="listName">' + icon("chevron-left") + '<span class="ellipsis">' + esc(selected.name) + "</span></button>" : "";
     rows.innerHTML = title + (html || '<div class="empty">' + icon("list-video") + "Choose media from your library or open new files.</div>");
     for (const image of rows.querySelectorAll(".poster img")) {
       const pos = Number(image.closest("[data-pos]").dataset.pos);
@@ -27397,6 +27986,10 @@ function queue(state2, actions) {
   }
   return {
     render: render2,
+    show(name) {
+      if (name === "lists") selectList();
+      else selectQueue();
+    },
     updateItem,
     setQueue,
     move,
@@ -27406,8 +27999,7 @@ function queue(state2, actions) {
     repeat,
     repeatLabel: () => names2[state2.repeat],
     commands: {
-      queue: selectQueue,
-      lists: () => selectList(),
+      backToLists: () => selectList(),
       newList: () => newList(),
       shuffle,
       repeat,
@@ -27415,7 +28007,7 @@ function queue(state2, actions) {
       playList: () => setQueue(selected.ids, anchor),
       appendList: () => {
         add(selected.ids.map(item), "last");
-        selectQueue();
+        actions.openQueue();
       },
       prev: () => move(-1),
       next: () => move(1)
@@ -27575,7 +28167,7 @@ function library(actions) {
   const search = find("input[type=search]");
   const filter = find("#filter");
   const sort = find("#sort");
-  const layout = find(".lib-layout");
+  const layout2 = find(".lib-layout");
   const preferences = actions.preferences;
   const direction = find("[data-act=order]");
   const density = find("[data-act=density]");
@@ -27696,7 +28288,6 @@ function library(actions) {
   function expand(item) {
     if (expanded === item) return collapse();
     const row = rows.get(item.id);
-    const top = row.getBoundingClientRect().top;
     collapse();
     expanded = item;
     markExpanded(row, true);
@@ -27705,10 +28296,17 @@ function library(actions) {
     drawer.innerHTML = sheet(item);
     updateSheet(drawer, item);
     positionDrawer();
+    const pane = root2.parentElement;
+    const pinned = pane.closest(".pinned");
+    const bounds = pinned ? pane.getBoundingClientRect() : { top: 0, bottom: innerHeight };
     const rect = row.getBoundingClientRect();
-    const space = Math.max(0, innerHeight - rect.height - Math.min(220, drawer.offsetHeight + 32));
-    if (rect.top < 0 || rect.top > space) {
-      window.scrollBy({ top: rect.top - Math.min(space, Math.max(0, top)), behavior: "instant" });
+    const bottom = Math.min(drawer.getBoundingClientRect().bottom + 8, rect.bottom + 210);
+    const needed = bottom - bounds.bottom;
+    const room = rect.top - bounds.top - 6;
+    if (room < 0 || needed > 0) {
+      const offset = room < 0 ? room : Math.min(needed, room);
+      if (pinned) pane.scrollTop += offset;
+      else window.scrollBy({ top: offset, behavior: "instant" });
     }
     if (!item.thumbs?.length) actions.index(item);
   }
@@ -27727,9 +28325,9 @@ function library(actions) {
     const mode = review ? "review" : modes2.includes(preferences.libraryView) ? preferences.libraryView : "cards";
     root2.dataset.mode = mode;
     find("h1").textContent = review ? "Review inbox" : "Library";
-    layout.hidden = review;
+    layout2.hidden = review;
     density.hidden = mode !== "cards";
-    for (const control of layout.querySelectorAll("button")) {
+    for (const control of layout2.querySelectorAll("button")) {
       control.setAttribute("aria-pressed", String(control.dataset.layout === mode));
     }
     direction.innerHTML = icon(descending ? "arrow-down-wide-narrow" : "arrow-up-narrow-wide");
@@ -27824,7 +28422,7 @@ function library(actions) {
     render2();
   };
   search.oninput = filter.onchange = render2;
-  layout.onclick = (event) => {
+  layout2.onclick = (event) => {
     const mode = event.target.closest("button")?.dataset.layout;
     if (!modes2.includes(mode) || mode === preferences.libraryView) return;
     preferences.libraryView = mode;
@@ -27991,7 +28589,188 @@ function library(actions) {
       }
     }
   };
-  return { show, render: render2, update, selected, locate: locate3 };
+  function current() {
+    const item = actions.current();
+    const previous = results.querySelector("article.lib-current");
+    const row = rows.get(item?.id);
+    if (previous !== row) {
+      previous?.classList.remove("lib-current");
+      row?.classList.add("lib-current");
+    }
+    if (!row) return;
+    const status = (expanded === item ? drawer : row).querySelector(".lib-status");
+    if (status && status.value !== item.status) {
+      status.value = item.status;
+      status.dataset.status = status.selectedIndex;
+    }
+    update(item);
+  }
+  return { show, render: render2, update, selected, locate: locate3, current };
+}
+
+// js/workspace.js
+function workspace(state2, deck2, save3) {
+  const player2 = $("#player");
+  const workspace2 = $("#workspace");
+  const stage = $("#stage");
+  const pin = btn("pin");
+  const tabs = Array.from(document.querySelectorAll('.paneBar [role="tab"]'));
+  const sizes2 = { compact: 28, balanced: 43, large: 62 };
+  const offsets = /* @__PURE__ */ new Map();
+  function resize() {
+    if (player2.classList.contains("focus") || document.fullscreenElement) return;
+    const available2 = window.innerHeight - player2.getBoundingClientRect().top - window.scrollY;
+    const tools = $("#sharedTools").offsetHeight + $("#timeline").offsetHeight + $(".paneBar").offsetHeight;
+    const barSpace = state2.bars ? $("#topOverlay").offsetHeight + $("#bottomOverlay").offsetHeight : 0;
+    const minimum = Math.max(150, barSpace + 108, !$("#blank").hidden ? 238 : 0);
+    const fullWidth = Math.round(player2.clientWidth * 9 / 16);
+    const wanted = (state2.playerSize === "custom" ? state2.playerPercent : sizes2[state2.playerSize]) || 43;
+    let picture = Math.round(innerHeight * wanted / 100);
+    if (state2.playerSize === "balanced") picture = Math.min(fullWidth, picture);
+    if (state2.playerSize === "compact") picture = Math.min(Math.round(fullWidth * 0.74), picture);
+    const limit = Math.floor(available2 - tools - 184);
+    const canPin = limit >= minimum;
+    const pinned = state2.pinned && canPin;
+    player2.classList.toggle("pinned", pinned);
+    pin.classList.toggle("on", pinned);
+    pin.setAttribute("aria-pressed", String(pinned));
+    pin.disabled = !canPin;
+    pin.title = !canPin ? "More height is needed to pin the player" : pinned ? "Unpin player while browsing" : "Pin player while browsing";
+    pin.setAttribute("aria-label", pin.title);
+    const height = Math.max(minimum, Math.min(picture + barSpace, pinned ? limit : Infinity));
+    player2.style.setProperty("--stage-height", height + "px");
+    player2.style.setProperty("--room", Math.ceil(available2) + "px");
+  }
+  let pending;
+  function schedule() {
+    cancelAnimationFrame(pending);
+    pending = requestAnimationFrame(resize);
+  }
+  const observer = new ResizeObserver(schedule);
+  for (const el2 of [$("#bar"), $("#sharedTools"), $("#timeline"), $("#topOverlay"), $("#bottomOverlay"), $(".paneBar")]) observer.observe(el2);
+  new MutationObserver(schedule).observe(player2, { attributes: true, attributeFilter: ["class"] });
+  new MutationObserver(schedule).observe($("#blank"), { attributes: true, attributeFilter: ["hidden"] });
+  window.addEventListener("resize", schedule);
+  document.addEventListener("fullscreenchange", schedule);
+  function paint() {
+    stage.classList.toggle("ambient", state2.ambient);
+    deck2.mode(state2.bars);
+    resize();
+  }
+  function surface(item) {
+    const layer = $("#ambience");
+    const url = item?.thumbs?.[0]?.url || item?.poster || "";
+    if (layer.dataset.image === url) return;
+    layer.dataset.image = url;
+    layer.style.backgroundImage = url ? "url(" + JSON.stringify(url) + ")" : "";
+  }
+  function select(name, previous) {
+    if (previous) offsets.set(previous, workspace2.scrollTop);
+    const files = name === "library" || name === "review";
+    $("#browse").hidden = !files;
+    $("#side").hidden = files;
+    for (const tab of tabs) {
+      const on2 = tab.dataset.act === name;
+      tab.classList.toggle("active", on2);
+      tab.setAttribute("aria-selected", String(on2));
+      tab.tabIndex = on2 ? 0 : -1;
+      if (on2) $(files ? "#browse" : "#side").setAttribute("aria-labelledby", tab.id);
+    }
+    return () => {
+      workspace2.scrollTop = offsets.get(name) || 0;
+    };
+  }
+  $(".paneBar nav").onkeydown = (event) => {
+    const index2 = tabs.indexOf(event.target);
+    const next = { ArrowLeft: index2 - 1, ArrowRight: index2 + 1, Home: 0, End: tabs.length - 1 }[event.key];
+    if (index2 < 0 || next == null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const tab = tabs[(next + tabs.length) % tabs.length];
+    tab.focus({ preventScroll: true });
+    tab.click();
+  };
+  function components() {
+    return `<div class="layoutOptions">
+      <div class="item"><label for="sizing">Player size</label>
+        <select id="sizing"><option value="compact">Compact</option><option value="balanced">Balanced</option><option value="large">Large</option><option value="custom">Custom</option></select>
+      </div>
+      <div id="customHeight">
+        <label for="pictureHeight">Picture height</label><output for="pictureHeight"></output>
+        <input id="pictureHeight" type="range" min="20" max="85" step="1">
+      </div>
+      <div class="item"><label for="mode">Player controls</label><select id="mode"><option value="overlay">Video overlay</option><option value="bars">Menu bars</option></select></div>
+      <label class="check"><input id="pinned" type="checkbox"> Pin player while browsing</label>
+      <label class="check"><input id="ambient" type="checkbox"> Soft background beside video</label>
+      <label class="check"><input id="filmOpen" type="checkbox"> Show timeline and waveform</label>
+      <p>On short screens, Queuevid lets the player scroll so the lists stay accessible.</p>
+    </div>`;
+  }
+  function bind() {
+    const field = $("#sizing");
+    const height = $("#pictureHeight");
+    function sync() {
+      field.value = state2.playerSize;
+      $("#customHeight").hidden = state2.playerSize !== "custom";
+      height.value = state2.playerPercent;
+      $("#customHeight output").value = state2.playerPercent + "%";
+      $("#mode").value = state2.bars ? "bars" : "overlay";
+      $("#pinned").checked = state2.pinned;
+      $("#ambient").checked = state2.ambient;
+      $("#filmOpen").checked = state2.filmOpen;
+    }
+    sync();
+    field.onchange = () => {
+      state2.playerSize = field.value;
+      sync();
+      resize();
+      save3();
+    };
+    height.oninput = () => {
+      state2.playerPercent = clamp(+height.value, 20, 85);
+      sync();
+      resize();
+      save3();
+    };
+    $("#mode").onchange = (e) => {
+      state2.bars = e.target.value === "bars";
+      paint();
+      save3();
+    };
+    $("#pinned").onchange = (e) => {
+      state2.pinned = e.target.checked;
+      resize();
+      save3();
+    };
+    $("#ambient").onchange = (e) => {
+      state2.ambient = e.target.checked;
+      paint();
+      save3();
+    };
+    $("#filmOpen").onchange = (e) => {
+      if (e.target.checked !== state2.filmOpen) deck2.commands.film();
+    };
+  }
+  function settings2() {
+    modal("Player layout", components() + '<div class="actions"><button data-act="layout" data-close>' + icon("expand") + 'Focus on video</button><button class="primary" data-close>Done</button></div>');
+    bind();
+  }
+  function togglePin() {
+    state2.pinned = !state2.pinned;
+    if (state2.pinned) window.scrollTo(0, 0);
+    resize();
+    save3();
+    toast(state2.pinned ? "Player pinned" : "Player scrolls with the list");
+  }
+  btn("film").addEventListener("timelinechange", () => {
+    state2.filmOpen = btn("film").getAttribute("aria-expanded") === "true";
+    save3();
+  });
+  function init() {
+    paint();
+    if (state2.filmOpen) deck2.commands.film();
+  }
+  return { init, select, togglePin, settings: settings2, components, bind, surface };
 }
 
 // js/previews.js
@@ -27999,24 +28778,81 @@ function previews(getActive) {
   let watched = /* @__PURE__ */ new WeakMap();
   const visible = /* @__PURE__ */ new Set();
   const events = new AbortController();
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let mode = "all";
-  let interval = 1500;
+  let paused = false;
+  let interval = 3e3;
+  let fade = true;
   let timer;
   let pointed = null;
   let focused = null;
   let rotating = null;
+  const hidden = () => document.hidden || document.documentElement.dataset.nativeHidden === "true";
   function frames(item) {
     const thumbs = item.thumbs || [];
     return item.demo != null && item.film?.length > thumbs.length ? item.film : thumbs;
   }
-  function show(entry, index2) {
-    const url = index2 === 0 && entry.original ? entry.original : frames(entry.item)[index2]?.url;
-    if (url && entry.image.getAttribute("src") !== url) entry.image.src = url;
-    entry.frame = index2;
+  function source(entry, index2) {
+    return index2 === 0 && entry.original ? entry.original : frames(entry.item)[index2]?.url;
+  }
+  function prepare(entry, index2) {
+    const url = source(entry, index2);
+    if (!url) return null;
+    if (entry.next?.url === url) return entry.next;
+    const image = new Image();
+    image.decoding = "async";
+    image.src = url;
+    return { image, url, ready: image.decode().then(() => true, () => false) };
+  }
+  function endFade(entry) {
+    if (!entry.overlay) return;
+    entry.overlay.remove();
+    entry.overlay = null;
+    entry.animation.onfinish = null;
+    entry.animation.cancel();
+    entry.animation = null;
+  }
+  function reveal(entry, url) {
+    endFade(entry);
+    const { image } = entry;
+    if (image.getAttribute("src") === url) return;
+    if (fade && !reduced.matches && image.naturalWidth && image.animate && image.parentElement?.matches(".poster")) {
+      const layer = document.createElement("span");
+      layer.setAttribute("aria-hidden", "true");
+      layer.style.cssText = "position:absolute;inset:0;pointer-events:none;background:center/cover no-repeat";
+      layer.style.backgroundImage = "url(" + JSON.stringify(image.src) + ")";
+      image.after(layer);
+      entry.overlay = layer;
+      entry.animation = layer.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: Math.min(180, interval * 0.3),
+        easing: "ease-in-out",
+        fill: "forwards"
+      });
+      entry.animation.onfinish = () => endFade(entry);
+    }
+    image.src = url;
+  }
+  function advance(entry, count, direction = 1) {
+    entry.frame = (entry.frame + direction + count) % count;
+    const next = prepare(entry, entry.frame);
+    entry.next = null;
+    entry.pending = next;
+    next?.ready.then((ready2) => {
+      if (entry.pending !== next) return;
+      entry.pending = null;
+      if (ready2 && !hidden() && entry.image.isConnected) reveal(entry, next.url);
+    });
+  }
+  function cancel(entry) {
+    endFade(entry);
+    entry.pending = entry.next = null;
+    entry.due = 0;
   }
   function rewind(entry) {
-    entry.due = 0;
-    show(entry, 0);
+    cancel(entry);
+    entry.frame = 0;
+    const url = source(entry, 0);
+    if (url && entry.image.getAttribute("src") !== url) entry.image.src = url;
   }
   function rotation(now) {
     const clips = [...visible].filter((entry) => frames(entry.item).length > 1);
@@ -28051,26 +28887,47 @@ function previews(getActive) {
   }
   function refresh() {
     clearTimeout(timer);
-    if (document.hidden) return;
+    if (paused || hidden()) return;
     const now = performance.now();
     const chosen = chosenRow(now);
     let next = Infinity;
     for (const entry of visible) {
       const count = frames(entry.item).length;
+      if (mode === "off") {
+        if (entry.frame >= count && entry.frame) rewind(entry);
+        continue;
+      }
       if (count < 2 || mode !== "all" && chosen !== entry.row) {
         rewind(entry);
         continue;
       }
       if (!entry.due || entry.frame >= count) {
-        show(entry, 0);
+        rewind(entry);
         entry.due = now + interval;
       } else if (now >= entry.due) {
-        show(entry, (entry.frame + 1) % count);
+        advance(entry, count);
         entry.due = now + interval;
       }
+      entry.next = prepare(entry, (entry.frame + 1) % count);
       next = Math.min(next, entry.due);
     }
     if (Number.isFinite(next)) timer = setTimeout(refresh, Math.ceil(next - now));
+  }
+  function step(direction = 1) {
+    if (hidden()) return 0;
+    const now = performance.now();
+    const chosen = chosenRow(now);
+    let changed2 = 0;
+    for (const entry of visible) {
+      if (mode !== "off" && mode !== "all" && chosen !== entry.row) continue;
+      const count = frames(entry.item).length;
+      if (count < 2 || !entry.image.isConnected) continue;
+      advance(entry, count, direction < 0 ? -1 : 1);
+      entry.due = mode === "off" ? 0 : now + interval;
+      changed2++;
+    }
+    refresh();
+    return changed2;
   }
   const observer = new IntersectionObserver((changes) => {
     for (const { target, isIntersecting } of changes) {
@@ -28087,9 +28944,10 @@ function previews(getActive) {
     const previous = watched.get(image);
     if (previous) {
       if (previous.item !== item) {
+        cancel(previous);
+        previous.frame = 0;
         previous.item = item;
         previous.original = image.getAttribute("src");
-        previous.due = 0;
       }
       previous.row = row;
       if (visible.has(previous)) refresh();
@@ -28101,6 +28959,7 @@ function previews(getActive) {
   function unwatch(image) {
     const entry = watched.get(image);
     if (!entry || image.isConnected) return;
+    cancel(entry);
     observer.unobserve(image);
     watched.delete(image);
     visible.delete(entry);
@@ -28146,11 +29005,27 @@ function previews(getActive) {
     focused = null;
     if (mode === "hover") refresh();
   });
-  listen2("visibilitychange", () => {
-    for (const entry of visible) entry.due = 0;
+  function visibilityChanged() {
+    for (const entry of visible) cancel(entry);
     refresh();
-  });
+  }
+  listen2("visibilitychange", visibilityChanged);
+  listen2("queuevid-visibilitychange", visibilityChanged);
+  reduced.addEventListener("change", () => {
+    if (reduced.matches) for (const entry of visible) endFade(entry);
+  }, { signal: events.signal });
   function configure(options3 = {}) {
+    if (typeof options3.paused === "boolean" && options3.paused !== paused) {
+      paused = options3.paused;
+      for (const entry of visible) {
+        if (paused) cancel(entry);
+        else entry.due = performance.now() + interval;
+      }
+    }
+    if (typeof options3.fade === "boolean") {
+      fade = options3.fade;
+      if (!fade) for (const entry of visible) endFade(entry);
+    }
     if (["all", "one", "hover", "active", "off"].includes(options3.mode) && options3.mode !== mode) {
       mode = options3.mode;
       rotating = null;
@@ -28158,7 +29033,7 @@ function previews(getActive) {
     }
     const seconds = Number(options3.seconds);
     if (Number.isFinite(seconds) && seconds > 0) {
-      const value = Math.max(500, Math.min(5e3, Math.round(seconds * 1e3)));
+      const value = Math.max(500, Math.min(1e4, Math.round(seconds * 1e3)));
       if (value !== interval) {
         interval = value;
         for (const entry of visible) if (entry.due) entry.due = performance.now() + interval;
@@ -28179,7 +29054,7 @@ function previews(getActive) {
     removals.disconnect();
     events.abort();
   }
-  return { watch, refresh, configure, reset, destroy };
+  return { watch, refresh, step, configure, reset, destroy };
 }
 
 // js/samples.js
@@ -29686,7 +30561,7 @@ async function restore(item) {
   }
 }
 var items = [];
-var page = "player";
+var page = null;
 var request = 0;
 var saving;
 var deferredInstall;
@@ -29701,7 +30576,15 @@ var state = {
   libraryView: "cards",
   librarySize: 1,
   previewMode: matchMedia("(prefers-reduced-motion: reduce)").matches ? "off" : "all",
-  previewSeconds: 1.5,
+  previewSeconds: 3,
+  previewFade: true,
+  previewResume: "all",
+  playerSize: "balanced",
+  playerPercent: 43,
+  pinned: true,
+  ambient: true,
+  filmOpen: false,
+  tab: "library",
   bars: false,
   rate: 1,
   level: 0.8,
@@ -29709,21 +30592,34 @@ var state = {
 };
 var active = () => deck.active();
 var thumbnails = previews(active);
+var previewPaused = false;
 function applyPreviewSettings() {
-  thumbnails.configure({ mode: state.previewMode, seconds: state.previewSeconds });
+  const running = state.previewMode !== "off" && !previewPaused;
+  thumbnails.configure({ mode: state.previewMode, seconds: state.previewSeconds, fade: state.previewFade, paused: previewPaused });
+  const toggle = btn("posterToggle");
+  toggle.title = running ? "Pause thumbnail previews" : "Start thumbnail previews";
+  toggle.setAttribute("aria-label", toggle.title);
+  toggle.innerHTML = icon(running ? "pause" : "play");
+  $("#previewSummary").textContent = running ? state.previewSeconds + " s" : previewPaused ? "Paused" : "Off";
+  $("#posterControls").classList.toggle("running", running);
+  if (running) state.previewResume = state.previewMode;
 }
 var index = indexer((item, mode) => {
-  if (active() === item) deck.refresh(true);
+  if (active() === item) {
+    deck.refresh(true);
+    layout.surface(item);
+  }
   if (mode === "thumbs") list.updateItem(item);
-  if (page !== "player") browser.update(item);
+  if (browsing()) browser.update(item);
 });
 var deck = player({
   save: save2,
   watched(item) {
-    if (page !== "player") browser.update(item);
+    if (browsing()) browser.update(item);
     save2();
   },
   ready(item) {
+    layout.surface(item);
     index.active(item);
     list.updateItem(item);
   },
@@ -29740,7 +30636,13 @@ var deck = player({
   repeatLabel: () => list.repeatLabel(),
   repeat: () => list.repeat(btn("more"))
 });
+var layout = workspace(state, deck, save2);
+var browsing = () => page === "library" || page === "review";
 var list = queue(state, {
+  openLists: () => view("lists"),
+  openQueue: () => {
+    if (page === "lists") view("queue");
+  },
   thumbnails,
   items: () => items,
   current: active,
@@ -29757,6 +30659,11 @@ var list = queue(state, {
   }
 });
 backgroundPlayback(deck, list, { stop, enabled: () => state.background });
+function backgroundSetting(enabled) {
+  state.background = enabled;
+  document.documentElement.dataset.backgroundPlayback = String(enabled);
+  deck.background.preferenceChanged();
+}
 var browser = library({
   preferences: state,
   save: save2,
@@ -29799,30 +30706,39 @@ function save2() {
 }
 function changed() {
   list.render();
+  if (browsing()) browser.current();
   save2();
 }
 function view(name) {
-  page = name;
-  if (name !== "player") {
+  if (name === "player") {
     deck.focus(false);
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {
-    });
+    window.scrollTo(0, 0);
+    return;
   }
-  $("#player").hidden = name !== "player";
-  $("#browse").hidden = name === "player";
-  for (const button2 of document.querySelectorAll("nav button"))
-    button2.classList.toggle("active", button2.dataset.act === name);
-  if (name !== "player") browser.show(name);
-  else {
-    list.render();
-    deck.refresh();
+  if (page === name) return;
+  if (!["library", "review", "queue", "lists"].includes(name)) name = "library";
+  const restoreScroll = layout.select(name, page);
+  page = state.tab = name;
+  if (browsing()) browser.show(name);
+  else list.show(name);
+  restoreScroll();
+  thumbnails.refresh();
+  save2();
+}
+function revealCurrent() {
+  if (page !== "queue") return;
+  const current = $(".qRow.current");
+  if (!current) return;
+  const pane = $("#workspace");
+  const bounds = pane.getBoundingClientRect();
+  const box = current.getBoundingClientRect();
+  if (box.top < bounds.top || box.bottom > bounds.bottom) {
+    pane.scrollTop += box.top - bounds.top - Math.max(0, (bounds.height - box.height) / 2);
   }
-  window.scrollTo(0, 0);
 }
 async function load2(item, start = 0, autoplay = true) {
   const seq = ++request;
-  if (deck.active() !== item) deck.video.pause();
-  if (page !== "player") view("player");
+  if (deck.active() !== item) deck.pause();
   if (item.demo != null && !item.file) {
     try {
       await sampleFile(item);
@@ -29840,18 +30756,17 @@ async function load2(item, start = 0, autoplay = true) {
   if (seq !== request) return;
   if (autoplay && item.file) item.opened = Date.now();
   deck.load(item, start, autoplay);
+  layout.surface(item);
+  if (browsing()) browser.current();
   thumbnails.refresh();
   changed();
-  const current = $(".qRow.current");
-  if (current) {
-    const rows = $("#rows");
-    const offset = current.getBoundingClientRect().top - rows.getBoundingClientRect().top;
-    if (offset < 0 || offset + current.clientHeight > rows.clientHeight) rows.scrollTop += offset - 10;
-  }
+  revealCurrent();
 }
 function stop() {
   request++;
   deck.stop();
+  layout.surface(null);
+  if (browsing()) browser.current();
   thumbnails.refresh();
   changed();
 }
@@ -29929,6 +30844,7 @@ function importFolder(result) {
     { directory: result.directory, recursive: result.recursive }
   ];
   view("library");
+  browser.render();
   changed();
   toast(added + " new files \xB7 " + result.entries.length + " found" + (result.skipped ? " \xB7 " + result.skipped + " inaccessible entries" : ""));
 }
@@ -29941,6 +30857,7 @@ function ingest(entries, mode = "open") {
   const added = valid.map(fromFile);
   if (mode === "open") {
     list.setQueue(added.map((x) => x.id));
+    if (!$("#player").classList.contains("pinned")) window.scrollTo(0, 0);
   } else if (mode === "library") {
     view("library");
     toast(added.length + " files added to the library");
@@ -29954,7 +30871,7 @@ function ingest(entries, mode = "open") {
     else list.add(added, mode);
   }
   added.forEach((item) => index.schedule(item));
-  if (page !== "player") browser.render();
+  if (browsing()) browser.render();
   save2();
 }
 async function pick(mode = "open", folder = false) {
@@ -30065,7 +30982,7 @@ function note(item, existing = null) {
     else item.notes.push({ time, text });
     item.notes.sort((a, b2) => a.time - b2.time);
     deck.refresh();
-    if (page !== "player") browser.render();
+    if (browsing()) browser.render();
     save2();
     toast("Note saved at " + fmt(time));
   });
@@ -30082,6 +30999,7 @@ function saveRange() {
     (name) => {
       item.ranges.push({ start, end, name });
       save2();
+      if (page === "review") browser.render();
       toast("Saved to Review");
     },
     "Save range",
@@ -30110,12 +31028,13 @@ function clip() {
 function reviewNext(item) {
   if (!item) return;
   item.status = "Reviewed";
+  if (browsing()) browser.render();
   const following = items.slice(items.indexOf(item) + 1).find((x) => x.status !== "Reviewed");
   const indexInQueue = item === active() ? state.index : state.queue.indexOf(item.id);
   if (indexInQueue >= 0 && indexInQueue < state.queue.length - 1) list.goto(indexInQueue + 1);
   else if (following && page === "review") list.open(following);
   else {
-    if (page !== "player") browser.render();
+    if (browsing()) browser.render();
     toast("Review complete for this file");
   }
   changed();
@@ -30154,14 +31073,14 @@ async function offline(item) {
   if (!item.offline) toast("Saving a copy on this device\u2026");
   await keep(item, !item.offline);
   commit();
-  if (page !== "player") browser.render();
+  if (browsing()) browser.render();
   toast(item.offline ? "Available offline" : "Offline copy removed");
 }
 function menu(e, item, extra = []) {
   const changeStatus = (status) => {
     item.status = status;
     changed();
-    if (page !== "player") browser.render();
+    if (browsing()) browser.render();
   };
   popup(e, [
     item.position > 0 && ["play", "Resume at " + fmt(item.position), () => list.open(item, item.position)],
@@ -30205,6 +31124,7 @@ function shortcuts() {
     ["\u2191 / \u2193", "Volume"],
     ["Z", "Undo seek"],
     [", / .", "Step a frame"],
+    ["[ / ]", "Step thumbnail previews"],
     ["I / O", "Mark In / Out"],
     ["L", "Loop range"],
     ["B", "Add a note"],
@@ -30232,14 +31152,17 @@ function previewControls() {
     <div class="item">
       <label for="preview-speed">Time per image</label>
       <output for="preview-speed" id="preview-seconds"></output>
-      <input type="range" id="preview-speed" min="0.5" max="5" step="0.5">
+      <input type="range" id="preview-speed" min="0.5" max="10" step="0.5">
     </div>
+    <label class="check"><input type="checkbox" id="preview-fade"> Fade between thumbnails</label>
   </div>`;
 }
 function bindPreviews(box) {
   const mode = box.querySelector("#preview-mode");
   const speed = box.querySelector("#preview-speed");
   const value = box.querySelector("#preview-seconds");
+  const fade = box.querySelector("#preview-fade");
+  fade.checked = state.previewFade;
   mode.value = state.previewMode;
   speed.value = state.previewSeconds;
   function reflect() {
@@ -30248,32 +31171,45 @@ function bindPreviews(box) {
     speed.setAttribute("aria-valuetext", value.value);
   }
   function update() {
+    if (state.previewMode !== mode.value) previewPaused = false;
+    state.previewFade = fade.checked;
     state.previewMode = mode.value;
     state.previewSeconds = Number(speed.value);
     reflect();
     applyPreviewSettings();
     save2();
   }
+  fade.onchange = update;
   mode.onchange = update;
   speed.oninput = update;
   reflect();
 }
 function previewSettings() {
-  const box = modal("Thumbnail previews", previewControls() + '<div class="actions"><button class="primary" data-close>Done</button></div>');
+  const box = modal("Thumbnail previews", previewControls() + '<p>The arrows step through saved images without moving the video. Choose Off to step manually. Reduced motion turns off fades.</p><div class="actions"><button class="primary" data-close>Done</button></div>');
   bindPreviews(box);
 }
+function showBackgroundStatus() {
+  const info = $("#backgroundStatus");
+  if (!info) return;
+  const status = deck.background.status();
+  info.textContent = {
+    disabled: "Hiding the player pauses playback.",
+    desktop: "The app keeps playing when minimised or when the display turns off.",
+    empty: "Open a file to check background audio.",
+    normal: "No separate audio track is ready. Try Listen only in Playback options if sound stops.",
+    ready: "Background audio ready for this file.",
+    waiting: "Prepare this file before locking the screen, or let Queuevid prepare it during playback.",
+    working: "Preparing background audio on this device\u2026"
+  }[status];
+  $("#prepareAudio").hidden = status !== "waiting";
+}
+deck.video.addEventListener("backgroundstatus", showBackgroundStatus);
 function settings() {
   const box = modal(
     "Settings",
-    '<img alt="Queuevid" src="./assets/cover.jpg" class="cover"><div class="item"><span>Player controls</span><select id="mode" aria-label="Player controls"><option value="overlay">Video overlay</option><option value="bars">Menu bars</option></select></div><label class="check"><input type="checkbox" id="remember" ' + (state.restore ? "checked" : "") + '> Restore the last position on launch</label><label class="check"><input id="background" type="checkbox" ' + (state.background ? "checked" : "") + "> Continue playing in the background</label><hr>" + previewControls() + '<hr><button class="option" id="install">' + icon("download") + 'Install or download Queuevid</button><button class="option" id="keys">' + icon("keyboard") + 'Keyboard shortcuts</button><button class="option" id="samples">' + icon("film") + 'Load sample queue</button><button class="option" id="guide">' + icon("server") + 'Playback codecs &amp; companion setup</button><p id="offlineStatus">Checking offline availability\u2026</p>'
+    '<img alt="Queuevid" src="./assets/cover.jpg" class="cover"><button class="option" data-act="workspace">' + icon("panel-top") + 'Player layout</button><label class="check"><input type="checkbox" id="remember" ' + (state.restore ? "checked" : "") + '> Restore the last position on launch</label><label class="check"><input id="background" type="checkbox" ' + (state.background ? "checked" : "") + '> Continue playing in the background</label><p id="backgroundStatus" role="status"></p><button class="secondary" id="prepareAudio" hidden>Prepare background audio</button><hr>' + previewControls() + '<hr><button class="option" id="install">' + icon("download") + 'Install or download Queuevid</button><button class="option" id="keys">' + icon("keyboard") + 'Keyboard shortcuts</button><button class="option" id="samples">' + icon("film") + 'Load sample queue</button><button class="option" id="guide">' + icon("server") + 'Playback codecs &amp; companion setup</button><p id="offlineStatus">Checking offline availability\u2026</p>'
   );
   bindPreviews(box);
-  $("#mode").value = state.bars ? "bars" : "overlay";
-  $("#mode").onchange = (e) => {
-    state.bars = e.target.value === "bars";
-    deck.mode(state.bars);
-    save2();
-  };
   $("#remember").onchange = (e) => {
     state.restore = e.target.checked;
     save2();
@@ -30282,9 +31218,11 @@ function settings() {
   $("#install").onclick = () => downloads(install);
   $("#keys").onclick = shortcuts;
   $("#background").onchange = (e) => {
-    state.background = e.target.checked;
+    backgroundSetting(e.target.checked);
     save2();
   };
+  $("#prepareAudio").onclick = deck.background.prepare;
+  showBackgroundStatus();
   $("#guide").onclick = () => run(() => companionSetup());
   $("#samples").onclick = () => {
     box.close();
@@ -30302,12 +31240,15 @@ function settings() {
   };
   const info = $("#offlineStatus");
   const showStatus = () => {
-    info.textContent = "Queuevid 1.3 \xB7 " + offlineStatus;
+    info.textContent = "Queuevid 1.4 \xB7 " + offlineStatus;
     if (unavailable) info.textContent += " \xB7 Temporary library";
   };
   showStatus();
   window.addEventListener("queuevid-cache", showStatus);
   box.addEventListener("close", () => window.removeEventListener("queuevid-cache", showStatus), { once: true });
+}
+function posterStep(direction) {
+  if (!thumbnails.step(direction)) toast("No additional thumbnails in view");
 }
 var commands = {
   ...list.commands,
@@ -30315,6 +31256,22 @@ var commands = {
   player: () => view("player"),
   library: () => view("library"),
   review: () => view("review"),
+  lists: () => view("lists"),
+  queue: () => view("queue"),
+  pin: layout.togglePin,
+  workspace: layout.settings,
+  filters(button2) {
+    const expanded = $("#browse").classList.toggle("showFilters");
+    button2.setAttribute("aria-expanded", String(expanded));
+  },
+  posterToggle() {
+    if (state.previewMode === "off") state.previewMode = state.previewResume;
+    else previewPaused = !previewPaused;
+    applyPreviewSettings();
+    save2();
+  },
+  posterBack: () => posterStep(-1),
+  posterNext: () => posterStep(1),
   settings,
   previews: previewSettings,
   downloads: () => downloads(install),
@@ -30337,7 +31294,7 @@ document.addEventListener("click", (event) => {
   run(() => commands[button2.dataset.act](button2));
 });
 document.addEventListener("keydown", (e) => {
-  if (!ready || page !== "player" || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input,select,textarea,dialog") || document.querySelector("dialog[open],:popover-open"))
+  if (!ready || e.defaultPrevented || e.key === " " && e.target.closest("#workspace button,.paneBar button,#posterControls button") && e.target.matches(":focus-visible") || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input,select,textarea,dialog") || document.querySelector("dialog[open],:popover-open"))
     return;
   const keys = {
     " ": commands.play,
@@ -30349,6 +31306,8 @@ document.addEventListener("keydown", (e) => {
     z: commands.undo,
     ",": commands.frameBack,
     ".": commands.frameNext,
+    "[": commands.posterBack,
+    "]": commands.posterNext,
     m: commands.mute,
     f: commands.full,
     r: () => reviewNext(active()),
@@ -30402,12 +31361,19 @@ async function boot() {
   if (first) {
     state.queue = items.map((item) => item.id);
     state.index = 0;
-  } else Object.assign(state, stored.session);
+  } else {
+    Object.assign(state, stored.session);
+    if (stored.session.previewFade == null && Number.isFinite(stored.session.previewSeconds)) {
+      state.previewSeconds = Math.min(10, Math.max(0.5, stored.session.previewSeconds * 2));
+    }
+  }
+  backgroundSetting(state.background);
+  layout.init();
   applyPreviewSettings();
   list.render();
   deck.volume(state.level);
   deck.setSpeed(state.rate);
-  deck.mode(state.bars);
+  view(state.tab);
   ready = true;
   document.documentElement.dataset.ready = "true";
   $("#startup").hidden = true;

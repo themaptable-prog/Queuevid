@@ -9,7 +9,7 @@ export function timeline(video, actions) {
   let item = null,
     pointer = null,
     hover = null,
-    expanded = true
+    expanded = false
   let fineJob,
     fineTimer,
     lastPaint = -1,
@@ -60,6 +60,7 @@ export function timeline(video, actions) {
     const position = hover ?? (video.readyState ? video.currentTime : item?.position || 0)
     $('#player').style.setProperty('--progress', pct(position))
     $('#elapsed').textContent = fmt(position)
+    if (!document.hidden) $('#frameClock').textContent = fmt(position, true)
     for (const slider of [track, scrub]) slider.setAttribute('aria-valuenow', position.toFixed(2))
     draw(position)
   }
@@ -105,6 +106,8 @@ export function timeline(video, actions) {
     btn('markOut').classList.toggle('on', hasOut)
     const info = $('#rangeInfo')
     info.hidden = !hasIn && !hasOut
+    track.hidden = !expanded || !item
+    $('#timeline').hidden = !item || (!expanded && info.hidden)
     info.innerHTML =
       '<span class="grow ts">' +
       fmt(start || 0, true) +
@@ -125,7 +128,9 @@ export function timeline(video, actions) {
       showPreview(null)
       measure()
     }
-    $('#timeline').hidden = !item
+    track.hidden = !expanded || !item
+    $('#timeline').hidden = !item || !expanded
+    $('#sharedTools .tools').hidden = !item
     const total = duration()
     const tiles = item?.film || item?.thumbs || []
     const key =
@@ -158,6 +163,8 @@ export function timeline(video, actions) {
   function toggleFilm(force = !expanded) {
     expanded = force
     btn('film').setAttribute('aria-expanded', expanded)
+    btn('film').classList.toggle('on', expanded)
+    btn('film').dispatchEvent(new Event('timelinechange'))
     stripKey = ''
     render()
     if (!item?.thumbs?.length && item?.file) actions.index(item)
