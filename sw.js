@@ -1,10 +1,10 @@
-const version = '270319253826'
+const version = '26e301a15170'
 const manifest = {
-  "./index.html": "gzEwTXCD9NKZnev4c89Ugitp4jfY5pJfYSrvzbTYoDA=",
+  "./index.html": "isGYXRTUIf6wpFzC+zVLhnxVUBAlv84eoXMVriF2Chg=",
   "./favicon.ico": "ZEzkw4JGxHyXg7lX09dQmWK1hNPSy1XY7jhffiehG1o=",
   "./app.webmanifest": "JLNOl8OyE/M5CiFnNMAw1ItwdqlCpAvhEJIQVBO0gcc=",
   "./js/scene-worker.js": "LNDurFrD9s5OmIv2TzMx9phWo28uNHyXOUSqoeCd4Ns=",
-  "./js/stream-worker.js": "ZKng/Qh6j+XC887Etl1RNPFsL6t1dlHXtkcvdKFS5bk=",
+  "./js/stream-worker.js": "rOaPsupJHtmQa3GP8WLfzKOoKJq60gROxmYSkLTz6NI=",
   "./js/mediabunny.mjs": "43kr21j26o3j10ows4AFdmGnYhRHpU3yEJCgs8jajYs=",
   "./js/MediaBunny-LICENSE.txt": "xzCLhgdwNZVk5D/Pe5Dbx9qFk3NTC4DgCaH0QBLdxTc=",
   "./codecs/ffmpeg-core-0.12.10.js": "smarW5UlVYgd1jEGY5hplKGCrLK3/yXPEKJfejesKyE=",
@@ -22,7 +22,7 @@ const manifest = {
   "./assets/7.jpg": "lkcnj1KkGvF8xOarVulwtT753Uk6/v5OKJyxoreAFdY=",
   "./assets/8.jpg": "bPwIQH26EcnRCpj7E0CPN9rseK1//pwSActMYc2MH0A=",
   "./assets/9.jpg": "HpMb+LjQ1FmdRY4cMepnfQzTD+aDoggdEntHFIcG0Uw=",
-  "./assets/Companion-Setup.txt": "fk/w5OFH2nq5v7yATEoptxYEhaRRXV5l8ZKP8apocwY=",
+  "./assets/Companion-Setup.txt": "8DrBvFyF46nEYngQCM6208U9NU8BcW/vN5Dz1joulaM=",
   "./assets/cover.jpg": "6imzsChsrg3SmCSlRIHPfROGUGlABxVjCcDU7W0mwOc=",
   "./assets/icon-180.png": "WZYtKOwY2UpOmQzJfKolgU/xSyxXUzow97XyVVRqGGE=",
   "./assets/icon-192.png": "vjgg5VTGACsBdQ6mtnBfWfnlmjphlif5/4mUDpl2ezA=",
@@ -42,7 +42,7 @@ const manifest = {
   "./assets/sample-4.mp3": "NYInRCdGudnHgYDHh4m3p3IzBR/ylPtrogl5cMu26EI=",
   "./assets/sample-4.webm": "scQPZg9xPfmTvLifZRYtTOXMYzFgz2aJZthZMT+4rI4="
 }
-const release = "2026.21.12.1"
+const release = "2026.21.12.2"
 const prefix = 'queuevid:' + self.registration.scope + ':'
 const cacheName = prefix + version
 // Reuse verified offline assets on upgrades, especially the built-in decoder.

@@ -23,6 +23,7 @@
       <a class="brand" href="./" data-act="player"><img src="./assets/icon-96.png" alt="" />Queuevid</a>
       <div class="grow"></div>
       <button data-act="workspace" data-icon="panel-top" title="Player layout" aria-label="Player layout"><span>Layout</span></button>
+      <button data-act="appFull" data-icon="maximize" title="Hide browser bars" hidden></button>
       <div class="split">
         <button data-act="open" data-icon="folder-open">Open media</button>
         <button data-act="sources" data-icon="chevron-down" title="Open folders and locations"></button>
@@ -31,7 +32,7 @@
       <button data-act="settings" data-icon="settings" title="Settings"></button>
     </header>
     <main>
-      <section id="player">
+      <section id="player" class="focus">
         <div id="desk">
           <section id="stage" aria-label="Media player">
             <div id="ambience" aria-hidden="true"></div>
@@ -39,7 +40,12 @@
               <video playsinline preload="auto" id="video" poster="./assets/0.jpg"></video>
               <canvas id="softwareVideo" hidden aria-label="Software video output"></canvas>
               <div class="audioOnly" hidden><i data-icon="audio-lines"></i><strong></strong></div>
-              <div id="blank" hidden></div>
+              <div id="blank" hidden data-controls></div>
+              <div id="idleTools" data-controls>
+                <button data-act="appFull" data-icon="maximize" title="Hide browser bars" hidden></button>
+                <button data-act="settings" data-icon="settings" title="Settings"></button>
+                <button data-act="layout" data-icon="panel-right" title="Show controls and tabs"></button>
+              </div>
               <div id="jumps" hidden data-controls></div>
               <div id="feedback" hidden></div>
             </div>
@@ -49,6 +55,7 @@
                 <h1 id="title">Beyond the Ridge</h1>
                 <div id="spec"></div>
               </div>
+              <button class="focusOnly" data-act="sources" data-icon="folder-open" title="Open files and folders"></button>
               <button data-act="bookmark" data-icon="bookmark" title="Add timecoded note (B)"></button>
               <button data-act="more" data-icon="ellipsis" title="Playback options"></button>
             </div>
@@ -134,23 +141,23 @@
         </div>
         <div class="paneBar">
           <nav role="tablist" aria-label="Media lists">
-            <button id="libraryTab" data-act="library" data-icon="library" role="tab" aria-controls="browse" aria-selected="true" class="active">Library</button>
-            <button id="reviewTab" data-act="review" data-icon="list-checks" role="tab" aria-controls="browse" aria-selected="false" tabindex="-1">Review</button>
+            <button id="queueTab" data-act="queue" data-icon="list-video" role="tab" aria-controls="side" aria-selected="true" class="active">Queue <span id="count"></span></button>
             <button id="listsTab" data-act="lists" data-icon="list-music" role="tab" aria-controls="side" aria-selected="false" tabindex="-1">Playlists</button>
-            <button id="queueTab" data-act="queue" data-icon="list-video" role="tab" aria-controls="side" aria-selected="false" tabindex="-1">Queue <span id="count"></span></button>
+            <button id="libraryTab" data-act="library" data-icon="library" role="tab" aria-controls="browse" aria-selected="false" tabindex="-1">Library</button>
+            <button id="reviewTab" data-act="review" data-icon="list-checks" role="tab" aria-controls="browse" aria-selected="false" tabindex="-1">Review</button>
           </nav>
           <div class="grow"></div>
           <button data-act="pin" data-icon="pin" title="Pin player while browsing" aria-pressed="true"></button>
         </div>
         <div id="workspace">
-        <section id="side" role="tabpanel" aria-labelledby="queueTab" hidden>
+        <section id="side" role="tabpanel" aria-labelledby="queueTab">
           <div class="flex queueTools">
             <div id="sidebottom"></div>
             <button data-act="queueMenu" data-icon="ellipsis" title="Queue options"></button>
           </div>
           <div id="rows"></div>
         </section>
-        <section id="browse" role="tabpanel" aria-labelledby="libraryTab">
+        <section id="browse" role="tabpanel" aria-labelledby="libraryTab" hidden>
         <div class="fileTools">
         <div class="flex head">
           <h1 hidden></h1>
@@ -162,7 +169,7 @@
           >
             Export notes
           </button>
-          <button class="secondary" data-act="sources" data-icon="folder-plus">Locations</button>
+          <button class="secondary" data-act="manageList" data-icon="folder-plus" title="Add files or manage folders">Manage</button>
           <button data-act="filters" data-icon="settings-2" title="Search, sort and filter" aria-controls="filters" aria-expanded="false"></button>
           <div class="lib-layout" role="group" aria-label="Library view">
             <button data-layout="cards" data-icon="layout-grid" title="Cards">Cards</button>

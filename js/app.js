@@ -21,7 +21,11 @@ import { downloads } from './downloads.js'
 import {backgroundPlayback} from './background.js'
 import {companionSetup as companionInfo} from './setup.js'
 import { player } from './player.js'
-import { queue } from './queue.js'
+import { configureTabs } from './tabs.js'
+import { tapSettings } from './touch-controls.js'
+import { screenMode } from './screen.js'
+import { sessions } from './session.js'
+import { queue, chooseFolderRemoval } from './queue.js'
 import { library, fileDetails } from './library.js'
 import { workspace } from './workspace.js'
 import { previews } from './previews.js'
@@ -29,7 +33,7 @@ import { indexer, sampleItems, setupSample, sampleFile } from './indexer.js'
 
 const desktop = location.protocol === 'queuevid:'
 const temporary = new URLSearchParams(location.search).has('temporary')
-btn('downloads').hidden = desktop || location.hostname === '127.0.0.1'
+btn('downloads').hidden = desktop || bridge.isLocal()
 decorate()
 
 async function within(operation, milliseconds, fallback) {
@@ -74,12 +78,16 @@ const state = {
   software: false,
   ambient: true,
   filmOpen: false,
-  tab: 'library',
+  tab: 'queue',
+  hideBrowser: true,
+  rememberSession: true,
   bars: false,
   rate: 1,
   level: 0.8,
   restore: true,
 }
+const session = sessions(state)
+const screen = screenMode(state)
 const active = () => deck.active()
 const thumbnails = previews(active)
 let previewPaused = false
@@ -100,7 +108,8 @@ const index = indexer((item, mode) => {
   if (browsing()) browser.update(item)
 })
 const deck = player({
-  save,
+  save, screen, sources, resumeCount:session.count, resumeSession,
+  queued: () => state.queue.length,
   software: () => !!state.software,
   background: () => state.background,
   watched(item) {
@@ -128,6 +137,7 @@ const deck = player({
 const layout = workspace(state, deck, save)
 const browsing = () => page === 'library' || page === 'review'
 const list = queue(state, {
+  resumeCount: session.count, resumeSession, endSession, pick: () => pick(),
   openLists: () => view('lists'),
   openQueue: () => { if (page === 'lists') view('queue') },
   thumbnails,
@@ -151,13 +161,14 @@ function backgroundSetting(enabled) {
   document.documentElement.dataset.backgroundPlayback = String(enabled)
   deck.background.preferenceChanged()
 }
+const collection = () => items.filter(item => page === 'review' ? item.inReview : item.inLibrary)
 const browser = library({
   preferences: state,
   save,
   thumbnails,
-  items: () => items,
+  items: collection,
   current: active,
-  menu,
+  menu, share,
   change: changed,
   reviewNext,
   exportRanges,
@@ -182,7 +193,14 @@ function commit() {
   state.rate = deck.getSpeed()
   state.level = deck.video.volume
   state.stopped = !active()
-  return store.save(items, state).catch(() => {
+  const saved = session.snapshot(items)
+  // Release files removed from all lists, but retain every live queue entry
+  // in memory even when remembering sessions is disabled.
+  if (saved.items.length !== items.length) {
+    const keep = new Set([...state.queue, ...saved.items.map(item => item.id)])
+    items = items.filter(item => keep.has(item.id) || item === active())
+  }
+  return store.save(saved.items, saved.session).catch(() => {
     unavailable = true
     toast('Session storage is unavailable. Changes will last for this tab.')
   })
@@ -203,7 +221,7 @@ function view(name) {
     return
   }
   if (page === name) return
-  if (!['library','review','queue','lists'].includes(name)) name = 'library'
+  if (!['library','review','queue','lists'].includes(name)) name = 'queue'
   const restoreScroll = layout.select(name, page)
   page = state.tab = name
   if (browsing()) browser.show(name)
@@ -211,6 +229,20 @@ function view(name) {
   restoreScroll()
   thumbnails.refresh()
   save()
+}
+function resumeSession() {
+  if (!session.resume()) return
+  const current = items.find(item => item.id === state.queue[state.index])
+  if (current) run(() => load(current, state.restore ? current.position : 0, true))
+  changed()
+}
+function endSession() {
+  confirmAction('End session?', 'Clear the queue and its saved session. Your library, reviews, playlists and original files stay in place.', 'End session', () => {
+    session.reset()
+    stop()
+    view('queue')
+    commit()
+  })
 }
 function revealCurrent() {
   if (page !== 'queue') return
@@ -225,6 +257,7 @@ function revealCurrent() {
 }
 async function load(item, start = 0, autoplay = true) {
   const seq = ++request
+  if (state.queue.length) session.forget()
   if (deck.active() !== item) deck.pause()
   if (item.demo != null && !item.file && location.protocol !== 'file:') {
     try {
@@ -275,6 +308,7 @@ function fromFile(entry) {
   const item = {
     id,
     name: file.name,
+    inLibrary:false, inReview:false,
     title: file.name.replace(/\.[^.]+$/, '') || file.name,
     folder,
     size: file.size,
@@ -294,30 +328,38 @@ function fromFile(entry) {
   items.push(item)
   return item
 }
-function importFolder(result) {
+function importFolder(result, target = 'library') {
+  if (!result.entries.length) return toast('No supported media found in this folder.')
   const known = new Map(items.map(item => [item.id, item]))
-  let added = 0
+  const matched = []
   for (const entry of result.entries) {
     const id = fileIdentity({name:entry.name, size:entry.size, lastModified:entry.modified}, entry.folder)
-    const prior = known.get(id)
-    if (prior) {
-      prior.linkedPath = true
-      prior.sourcePath = entry.path
-      continue
+    let item = known.get(id)
+    if (!item) {
+      item = {id, inLibrary:false, inReview:false, name:entry.name, title:entry.name.replace(/\.[^.]+$/, '') || entry.name,
+        folder:entry.folder, size:entry.size, type:entry.type, modified:entry.modified, created:entry.created,
+        opened:0, position:0, notes:[], ranges:[], status:'Unreviewed'}
+      items.push(item)
+      known.set(id,item)
     }
-    const item = {id, name:entry.name, title:entry.name.replace(/\.[^.]+$/, '') || entry.name,
-      folder:entry.folder, size:entry.size, type:entry.type, modified:entry.modified, created:entry.created,
-      sourcePath:entry.path, linkedPath:true, opened:0, position:0, notes:[], ranges:[], status:'Unreviewed'}
-    items.push(item)
-    known.set(id,item)
-    added++
+    item.sourcePath = entry.path
+    item.linkedPath = true
+    matched.push(item)
   }
-  state.pathFolders = [...state.pathFolders.filter(f => f.directory !== result.directory),
-    {directory:result.directory, recursive:result.recursive}]
-  view('library')
-  browser.render()
+  if (target === 'queue') {
+    list.setQueue(matched.map(item => item.id))
+    if (!$('#player').classList.contains('focus')) view('queue')
+  } else {
+    if (target === 'library') {
+      state.pathFolders = [...state.pathFolders.filter(f => f.directory !== result.directory),
+        {directory:result.directory, recursive:result.recursive}]
+    }
+    share(matched,target)
+    deck.focus(false)
+    view(target)
+  }
+  if (result.skipped) toast(matched.length+' files · '+result.skipped+' inaccessible entries')
   changed()
-  toast(added+' new files · '+result.entries.length+' found'+(result.skipped?' · '+result.skipped+' inaccessible entries':''))
 }
 
 function ingest(entries, mode = 'open') {
@@ -330,9 +372,10 @@ function ingest(entries, mode = 'open') {
   if (mode === 'open') {
     list.setQueue(added.map((x) => x.id))
     if (!$('#player').classList.contains('pinned')) window.scrollTo(0,0)
-  } else if (mode === 'library') {
-    view('library')
-    toast(added.length + ' files added to the library')
+  } else if (mode === 'library' || mode === 'review') {
+    share(added, mode)
+    deck.focus(false)
+    view(mode)
   } else {
     if (!state.queue.length)
       list.setQueue(
@@ -347,7 +390,7 @@ function ingest(entries, mode = 'open') {
   save()
 }
 async function pick(mode = 'open', folder = false) {
-  const entries = await (folder ? store.pickFolder() : store.pickFiles())
+  const entries = await (folder ? store.pickFolder(mode === 'library' && !temporary) : store.pickFiles())
   ingest(entries, mode)
 }
 async function connect(item) {
@@ -368,7 +411,7 @@ async function connect(item) {
 }
 function exportReview() {
   const picked = browser.selected()
-  const entries = picked.length ? picked : items.filter((entry) => entry.notes.length || entry.ranges.length)
+  const entries = picked.length ? picked : collection().filter((entry) => entry.notes.length || entry.ranges.length)
   if (!entries.length) return toast('Select files or add notes and ranges first.')
   const records = entries.map((item) => ({
     file: item.name,
@@ -392,7 +435,8 @@ async function sources() {
   const choices = [
     ['files', 'Open files', () => pick()],
     ['folder-open', 'Open folder', () => pick('open', true)],
-    ['folder-plus', 'Add folder to library', () => pick('library', true)],
+    ['folder-plus', 'Add folder to Library', () => pick('library', true)],
+    ['library', 'Add files to Library', () => pick('library')],
     [
       'hard-drive',
       'Browse by full path',
@@ -411,14 +455,14 @@ async function sources() {
       '">' +
       icon(glyph) +
       esc(label) +
-      (i >= 3 && !local ? '<small style="color:var(--muted)">Local companion</small>' : '') +
+      (i >= 4 && !local ? '<small style="color:var(--muted)">Local companion</small>' : '') +
       '</button>',
   )
   const paths = local ? state.pathFolders : []
-  if (paths.length) parts.push('<hr><p>Saved full-path folders · tap to rescan</p>')
+  if (paths.length) parts.push('<hr><p>Saved full-path folders · tap to add to Library</p>')
   paths.forEach((folder,i)=>parts.push('<div class="item"><button class="option" style="width:auto" data-path="'+i+'">'+
     icon('folder')+esc(folder.directory)+(folder.recursive?' (subfolders)':'')+'</button><button title="Forget folder" data-forget-path="'+i+'">'+icon('x')+'</button></div>'))
-  if (folders.length) parts.push('<hr><p>Saved folders</p>')
+  if (folders.length) parts.push('<hr><p>Saved folders · tap to add to Library</p>')
   folders.forEach((handle, i) =>
     parts.push(
       '<div class="item"><button class="option" style="width:auto" data-folder="' +
@@ -473,6 +517,7 @@ function note(item, existing = null) {
   ask(existing ? 'Edit note' : 'Add note', 'Note at ' + fmt(time, true), existing?.text || '', (text) => {
     if (existing) existing.text = text
     else item.notes.push({ time, text })
+    item.inReview = true
     item.notes.sort((a, b) => a.time - b.time)
     deck.refresh()
     if (browsing()) browser.render()
@@ -490,6 +535,7 @@ function saveRange() {
     'Range name',
     'Clip ' + (item.ranges.length + 1),
     (name) => {
+      item.inReview = true
       item.ranges.push({ start, end, name })
       save()
       if (page === 'review') browser.render()
@@ -522,7 +568,7 @@ function reviewNext(item) {
   if (!item) return
   item.status = 'Reviewed'
   if (browsing()) browser.render()
-  const following = items.slice(items.indexOf(item) + 1).find((x) => x.status !== 'Reviewed')
+  const following = items.slice(items.indexOf(item) + 1).find((x) => x.inReview && x.status !== 'Reviewed')
   const indexInQueue = item === active() ? state.index : state.queue.indexOf(item.id)
   if (indexInQueue >= 0 && indexInQueue < state.queue.length - 1) list.goto(indexInQueue + 1)
   else if (following && page === 'review') list.open(following)
@@ -532,32 +578,67 @@ function reviewNext(item) {
   }
   changed()
 }
+const collectionName = (dest = page) => dest === 'review' ? 'Review' : 'Library'
+function share(targets, dest) {
+  if (!targets.length) return
+  for (const item of targets) item[dest === 'review' ? 'inReview' : 'inLibrary'] = true
+  if (browsing()) browser.render()
+  save()
+  toast(targets.length + ' added to ' + collectionName(dest))
+}
+function removeFolder(initial) {
+  chooseFolderRemoval(collection(), collectionName(), remove, initial)
+}
+function manageList(button) {
+  popup(button, [
+    ['files','Add files to ' + collectionName(), () => pick(page)],
+    ['folder-plus','Add folder to ' + collectionName(), () => pick(page,true)],
+    state.queue.length && ['list-video','Add current queue to ' + collectionName(), () => {
+      const ids = new Set(state.queue)
+      share(items.filter(item => ids.has(item.id)),page)
+    }],
+    collection().some(item => item.folder) && ['folder','Remove folder from ' + collectionName(), () => removeFolder()],
+    ['server','Locations and saved folders', sources],
+  ])
+}
 function remove(targets) {
   if (!targets.length) return
-  confirmAction(
-    'Remove from library?',
-    'Remove ' +
-      targets.length +
-      ' item(s), their notes, playlist entries and offline copies from Queuevid. Original files stay on disk.',
-    'Remove',
-    () => {
-      const ids = new Set(targets.map((target) => target.id))
-      const keep = (id) => !ids.has(id)
-      const before = state.queue.slice(0, state.index).filter(keep).length
-      state.queue = state.queue.filter(keep)
-      items = items.filter((item) => keep(item.id))
-      for (const saved of state.playlists) saved.ids = saved.ids.filter(keep)
-      state.index = Math.min(before, state.queue.length - 1)
-      if (ids.has(active()?.id)) stop()
-      changed()
-      browser.render()
-      commit()
-    },
-  )
+  const ids = new Set(targets.map(item => item.id))
+  const library = page === 'library'
+  const choices = []
+  if (library) {
+    if (state.queue.some(id => ids.has(id)))
+      choices.push(['Queue', () => list.removeIds(ids)])
+    if (session.count() && session.includes(ids))
+      choices.push(['Saved session', () => session.exclude(ids)])
+    if (targets.some(item => item.inReview))
+      choices.push(['Review', () => { for (const item of targets) item.inReview = false }])
+    for (const saved of state.playlists) if (saved.ids.some(id => ids.has(id))) {
+      choices.push(['Playlist · ' + saved.name, () => {saved.ids = saved.ids.filter(id => !ids.has(id))}])
+    }
+  }
+  const box = modal('Remove from ' + collectionName() + '?',
+    '<p>' + (targets.length === 1 ? esc(targets[0].name) : targets.length + ' files') +
+    ' will leave ' + collectionName() + '. Original files stay on disk.</p>' +
+    (choices.length ? '<p>Also remove from</p>' + choices.map(([name],i) =>
+      '<label class="check"><input type="checkbox" value="' + i + '"> ' + esc(name) + '</label>').join('') : '') +
+    '<p>Notes and offline copies stay while a list or saved session still uses the file.</p>' +
+    '<div class="actions"><button data-close>Cancel</button><button class="primary">Remove</button></div>')
+  box.querySelector('.primary').onclick = () => {
+    box.close()
+    for (const item of targets) item[library ? 'inLibrary' : 'inReview'] = false
+    for (const check of box.querySelectorAll('input:checked')) choices[+check.value][1]()
+    if (!active() && !state.queue.length) deck.stop()
+    changed()
+    browser.render()
+    commit()
+    toast('Removed from ' + collectionName())
+  }
 }
 async function locate(item) {
   if (item.sourcePath && (await bridge.locate(item))) return
-  view('library')
+  if (!item.inLibrary && !item.inReview) return fileDetails(item)
+  view(item.inLibrary ? 'library' : 'review')
   browser.locate(item)
 }
 async function offline(item) {
@@ -567,6 +648,7 @@ async function offline(item) {
   if (!item.file) return connect(item)
   if (!item.offline) toast('Saving a copy on this device…')
   await store.keep(item, !item.offline)
+  if (item.offline && !item.inReview && !state.playlists.some(list => list.ids.includes(item.id))) item.inLibrary = true
   commit()
   if (browsing()) browser.render()
   toast(item.offline ? 'Available offline' : 'Offline copy removed')
@@ -574,6 +656,7 @@ async function offline(item) {
 function menu(e, item, extra = []) {
   const changeStatus = (status) => {
     item.status = status
+    if (status === 'Flagged') item.inReview = true
     changed()
     if (browsing()) browser.render()
   }
@@ -584,11 +667,15 @@ function menu(e, item, extra = []) {
     ['list-end', 'Add to end of queue', () => list.add([item], 'last')],
     ['list-plus', 'Add to playlist', () => list.add([item], 'playlist')],
     '-',
+    !item.inLibrary && ['library','Add to Library', () => share([item],'library')],
+    !item.inReview && ['list-checks','Add to Review', () => share([item],'review')],
+    browsing() && ['x','Remove from ' + collectionName(), () => remove([item])],
+    browsing() && item.folder && ['folder','Remove folder from ' + collectionName(), () => removeFolder(item)],
     ['folder-search', 'Locate file', () => locate(item)],
     ['info', 'File details', () => fileDetails(item)],
     item.demo == null && [
       item.offline ? 'cloud-download' : 'download',
-      item.offline ? 'Remove offline copy' : item.file || item.linkedPath ? 'Keep offline' : 'Reconnect file',
+      item.offline ? 'Remove offline copy' : item.file || item.linkedPath ? (item.inLibrary || item.inReview || state.playlists.some(list => list.ids.includes(item.id)) ? 'Keep offline' : 'Keep offline in Library') : 'Reconnect file',
       () => offline(item),
     ],
     [
@@ -716,9 +803,14 @@ deck.video.addEventListener('backgroundstatus', showBackgroundStatus)
 function settings() {
   const box = modal(
     'Settings',
-    updatePanel() + '<button class="option" data-act="workspace">' + icon('panel-top') + 'Player layout</button><label class="check"><input type="checkbox" id="remember" ' +
+    updatePanel() + screen.preferences() + '<button class="option" data-act="workspace">' + icon('panel-top') + 'Player layout</button>' +
+      '<button class="option" data-act="tapSettings">' + icon('settings-2') + 'Tap controls</button><hr>' +
+      '<label class="check"><input id="rememberSession" type="checkbox" '+(state.rememberSession?'checked':'')+'> Remember current session</label>' +
+      '<p>Offer to resume this queue next time. Turning this off clears the saved session.</p>' +
+      (state.queue.length || session.count() ? '<button class="secondary" id="finishSession">End session</button>' : '') +
+      '<label class="check"><input type="checkbox" id="remember" ' +
       (state.restore ? 'checked' : '') +
-      '> Restore the last position on launch</label><label class="check"><input id="background" type="checkbox" '+(state.background?'checked':'')+'> Continue playing in the background</label>' +
+      '> Restore the last position when resuming</label><label class="check"><input id="background" type="checkbox" '+(state.background?'checked':'')+'> Continue playing in the background</label>' +
       '<p id="backgroundStatus" role="status"></p><button class="secondary" id="prepareAudio" hidden>Prepare background audio</button><hr>' +
       '<label class="check"><input id="softwarePlayback" type="checkbox" '+(state.software?'checked':'')+'> Software playback</label>' +
       '<p>If even the samples fail, try this on your device. It plays audio and draws video up to 480 × 270 at 12 fps.</p><hr>' +
@@ -733,6 +825,20 @@ function settings() {
       'Playback and Debian tools</button>',
   )
   bindPreviews(box)
+  screen.bind(save)
+  if ($('#finishSession')) $('#finishSession').onclick = endSession
+  $('#rememberSession').onchange = e => {
+    state.rememberSession = e.target.checked
+    if (!state.rememberSession) {
+      session.forget()
+      if (!state.queue.length && !active()) {
+        deck.stop()
+        list.render()
+        if ($('#finishSession')) $('#finishSession').hidden = true
+      }
+    }
+    commit()
+  }
   $('#remember').onchange = (e) => {
     state.restore = e.target.checked
     save()
@@ -786,6 +892,10 @@ const commands = {
   lists: () => view('lists'),
   queue: () => view('queue'),
   pin: layout.togglePin,
+  tapSettings, manageList,
+  collectionFiles: () => pick(page),
+  collectionFolder: () => pick(page,true),
+  appFull: () => screen.toggle(),
   workspace: layout.settings,
   filters(button) {
     const expanded = $('#browse').classList.toggle('showFilters')
@@ -901,14 +1011,17 @@ async function boot() {
     state.queue = items.map((item) => item.id)
     state.index = 0
   } else {
-    Object.assign(state, stored.session)
+    session.restore(items,stored.session)
     // Double the old thumbnail interval only on the first upgrade from 1.3.
     if (stored.session.previewFade == null && Number.isFinite(stored.session.previewSeconds)) {
       state.previewSeconds = Math.min(10, Math.max(0.5, stored.session.previewSeconds * 2))
     }
   }
   backgroundSetting(state.background)
+  state.filmOpen = false
+  if (!Object.hasOwn(stored.session, 'savedSession')) state.tab = 'queue'
   layout.init()
+  configureTabs({state,save,deck})
   applyPreviewSettings()
   list.render()
   deck.volume(state.level)
@@ -920,9 +1033,12 @@ async function boot() {
   const current = items.find((item) => item.id === state.queue[state.index])
   if (current && !state.stopped) await load(current, state.restore ? current.position : 0, false)
   else stop()
-  // Reconnect saved handles after the player is interactive, with bounded concurrency.
-  for (let offset = 0; offset < items.length; offset += 8) {
-    await Promise.all(items.slice(offset, offset + 8).map(async item => {
+  // A pending resume offer should not open queue-only files in the background.
+  const visibleIDs = new Set(state.queue)
+  for (const list of state.playlists) for (const id of list.ids) visibleIDs.add(id)
+  const visible = items.filter(item => item.inReview || item.inLibrary || visibleIDs.has(item.id))
+  for (let offset = 0; offset < visible.length; offset += 8) {
+    await Promise.all(visible.slice(offset, offset + 8).map(async item => {
       if (item.linkedPath || item.demo != null) return
       if (item.handle && !item.offline && !item.file) {
         await restore(item)

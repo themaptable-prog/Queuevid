@@ -3,7 +3,7 @@ import {checkWebUpdate,applyWebUpdate} from './web-update.js'
 
 const desktop = location.protocol === 'queuevid:'
 const folder = location.protocol === 'file:'
-const local = ['127.0.0.1','localhost','[::1]'].includes(location.hostname)
+const local = /^127(?:\.\d{1,3}){3}$/.test(location.hostname) || ['localhost','[::1]'].includes(location.hostname)
 const view = new EventTarget()
 let pending, busy = false, status = '', phase = 'check'
 const changed = () => view.dispatchEvent(new Event('change'))

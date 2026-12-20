@@ -171,6 +171,12 @@ export function gestures(surface, video, actions) {
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     surface.addEventListener(event, finish)
   }
+  // A touch that reveals the overlay can generate a second, synthetic click
+  // on the button that just appeared under the finger. Actual controls still
+  // receive their normal click when the touch started on a button.
+  surface.addEventListener('touchend', (event) => {
+    if (event.cancelable && !event.target.closest(controls)) event.preventDefault()
+  }, { passive: false })
   surface.addEventListener(
     'wheel',
     (event) => {

@@ -1,0 +1,97 @@
+/* Size the hit areas against the player, including when it floats above the tabs. */
+#stage #surface #jumps {
+  inset: var(--jump-y) 0 auto;
+  height: calc(var(--jump-size) * 1.35);
+  transform: translateY(-50%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(var(--jump-size) * 1.35) minmax(0, 1fr);
+  grid-template-rows: 100%;
+  justify-items: center;
+  gap: var(--jump-gap);
+  padding-inline: var(--jump-gap);
+}
+#jumps > .bank {
+  grid-template-columns: repeat(var(--jump-cols), var(--jump-size));
+  gap: var(--jump-gap);
+  pointer-events: none;
+}
+#jumps > .bank:empty { width: 0 }
+#jumps > .bank:has(> button:only-child) { grid-template-columns: var(--jump-size) }
+#jumps button {
+  width: var(--jump-size);
+  height: var(--jump-size);
+  font-size: clamp(10px, calc(var(--jump-size) * .31), 48px);
+  border: 1px solid #ffffff35;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  font-variant-numeric: tabular-nums;
+}
+#jumps [data-act='play'] {
+  width: calc(var(--jump-size) * 1.35);
+  height: calc(var(--jump-size) * 1.35);
+  margin: 0;
+}
+#jumps .ico { width: 45%; height: 45% }
+#jumps button:is(:hover, :focus-visible) { background: #252834d9 }
+#jumps button:active { background: #833e33ed }
+#stage:has(#jumps[data-compact]:not([hidden])) #topOverlay { opacity: 0 }
+#stage:has(#jumps[data-compact]:not([hidden])) #topOverlay * { pointer-events: none }
+
+#modal .tap-options > label[for] {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 620;
+}
+.tap-options output {
+  color: var(--bright);
+  font-variant-numeric: tabular-nums;
+}
+#tap-result { display: block; margin: -4px 0 12px; font-size: 13px; font-weight: 620 }
+.tap-options input[type=range] { width: 100%; margin: 0; height: 36px }
+#modal .tap-options p { margin-top: 2px }
+#modal .tap-options .check { margin-bottom: 0 }
+.tap-row {
+  display: grid;
+  grid-template-columns: 1.65fr repeat(4, 1fr);
+  align-items: center;
+  font-size: 13px;
+  gap: 6px;
+  margin: 7px 0;
+}
+.tap-row label { position: relative; cursor: pointer }
+.tap-row input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer }
+.tap-row label span {
+  display: grid;
+  place-items: center;
+  border: 1px solid #ffffff24;
+  border-radius: 8px;
+  height: 42px;
+  background: #111319;
+}
+.tap-row input:checked + span {
+  background: #ff705821;
+  border-color: var(--coral);
+  color: var(--bright);
+  font-weight: 650;
+}
+.tap-row input:focus-visible + span { outline: 2px solid white }
+.tap-options .actions #tap-reset { margin-right: auto }
+
+#stage #preview { font-size: 15px }
+#stage #preview > img {
+  width: min(240px, var(--preview-width));
+  height: min(135px, var(--preview-height));
+  max-height: none;
+}
+#stage #preview .adjacent { max-width: var(--preview-width) }
+#stage #preview .adjacent img {
+  min-width: 0;
+  width: min(156px, calc(var(--preview-width) * .195));
+  height: min(89px, calc(var(--preview-width) * .11), var(--preview-height));
+}
+#stage #preview[data-small] > img {
+  width: min(158px, var(--preview-width));
+  height: min(83px, var(--preview-height));
+}

@@ -264,7 +264,8 @@ export function library(actions) {
       ${button('next', 'list-start', 'Play next', 'Play next')}${button('last', 'list-end', 'Add to end', 'Add to end')}
       ${button('playlist', 'list-plus', 'Add to playlist', 'Add to playlist')}
       <select aria-label="Mark selected files"><option value="" disabled selected>Mark as…</option>${options(statuses)}</select>
-      ${button('remove', 'trash-2', 'Remove from library')}<div class="grow"></div>${button('cancel', 'x', 'Clear selection')}`
+      ${button('share', review ? 'library' : 'list-checks', review ? 'Add to Library' : 'Add to Review', review ? 'Add to Library' : 'Add to Review')}
+      ${button('remove', 'trash-2', review ? 'Remove from Review' : 'Remove from Library')}<div class="grow"></div>${button('cancel', 'x', 'Clear selection')}`
       : ''
   }
 
@@ -388,8 +389,8 @@ export function library(actions) {
     if (previous && mode === 'cards' && rows.has(previous.id)) expand(previous)
     if (!visible.length) {
       const empty = !actions.items().length
-      results.innerHTML = `<div class="empty">${icon(empty ? 'folder-open' : 'search')}${empty ? 'Open a video or audio file to begin.' : 'No files match these filters.'}<br>
-        ${empty ? '<button class="secondary" data-act="sources">Open locations</button>' : '<button class="secondary" data-lib="clear">Clear filters</button>'}</div>`
+      results.innerHTML = `<div class="empty">${icon(empty ? 'folder-open' : 'search')}${empty ? (review ? 'Add files here or save a review note or range.' : 'Choose which files to keep in your library.') : 'No files match these filters.'}<br>
+        ${empty ? '<div class="collect"><button class="secondary" data-act="collectionFiles">Add files</button> <button class="secondary" data-act="collectionFolder">Add folder</button></div>' : '<button class="secondary" data-lib="clear">Clear filters</button>'}</div>`
     }
     syncSelection()
   }
@@ -429,7 +430,6 @@ export function library(actions) {
 
   function locate(item) {
     clearFilters()
-    review = false
     folder = item.folder || ''
     highlighted = item.id
     render()
@@ -499,6 +499,7 @@ export function library(actions) {
     const key = event.target.closest('[data-lib]')?.dataset.lib
     if (!key) return
     if (key === 'remove') return actions.remove(selected())
+    if (key === 'share') return actions.share(selected(),review ? 'library' : 'review')
     if (key !== 'cancel') actions.add(selected(), key)
     picked.clear()
     syncSelection()

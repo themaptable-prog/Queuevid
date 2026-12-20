@@ -1,4 +1,66 @@
-import { $, btn, esc, fmt, icon, toast, popup, modal, ask, confirmAction } from './ui.js'
+import { $, btn, esc, fmt, icon, toast, run, popup, modal, ask, confirmAction } from './ui.js'
+
+// Keep the host or drive as the root. Comparing complete path components
+// avoids treating e.g. "Clips 2" as part of "Clips".
+function folderPaths(folder) {
+  const path = /^(?:[A-Za-z]:|\\\\)/.test(folder) ? folder.replace(/\\/g, '/') : folder
+  const root = path.match(/^(?:sftp:\/\/[^/]+|\/\/[^/]+\/[^/]+|[A-Za-z]:|\/)/)?.[0] || ''
+  const paths = root ? [root] : []
+  let parent = root
+  for (const part of path.slice(root.length).split('/')) {
+    if (!part) continue
+    parent += (parent && parent !== '/' ? '/' : '') + part
+    paths.push(parent)
+  }
+  return paths
+}
+
+// The caller owns the membership change. In particular, removing from
+// Library may require another prompt about the other collections.
+export function chooseFolderRemoval(files, scope, remove, initialMedia) {
+  const folders = new Map()
+  const choices = new Set()
+  for (const file of files) {
+    if (!file?.folder || folders.has(file.id)) continue
+    const paths = folderPaths(file.folder)
+    folders.set(file.id, paths)
+    for (const path of paths) choices.add(path)
+  }
+  if (!choices.size) return toast('No folder information available')
+  const paths = [...choices].sort((a, b) => a.localeCompare(b))
+  const box = modal(
+    'Remove folder from ' + scope,
+    '<div class="item"><label for="removeFolder">Folder</label>' +
+      '<select id="removeFolder" style="max-width:100%">' +
+      paths.map((path, i) => '<option value="' + i + '">' + esc(path) + '</option>').join('') +
+      '</select></div><label class="check"><input type="checkbox" checked>Include subfolders</label>' +
+      '<p aria-live="polite"></p><p>Original files stay on disk.</p>' +
+      '<div class="actions"><button data-close>Cancel</button><button class="primary">Remove</button></div>',
+  )
+  const picker = box.querySelector('select')
+  const recursive = box.querySelector('input')
+  const button = box.querySelector('.primary')
+  const initial = folders.get(initialMedia?.id) || folders.values().next().value
+  picker.selectedIndex = paths.indexOf(initial.at(-1))
+  let targets = []
+  function update() {
+    const path = paths[picker.selectedIndex]
+    targets = files.filter((file) => {
+      const parts = folders.get(file?.id)
+      return recursive.checked ? parts?.includes(path) : parts?.at(-1) === path
+    })
+    const count = targets.length
+    box.querySelector('p').textContent =
+      'Remove ' + count + (count === 1 ? ' entry' : ' entries') + ' under “' + path + '” from ' + scope + '?'
+    button.disabled = !count
+  }
+  picker.onchange = recursive.onchange = update
+  update()
+  button.onclick = () => {
+    box.close()
+    run(() => remove(targets))
+  }
+}
 
 export function queue(state, actions) {
   const rows = $('#rows'),
@@ -159,19 +221,48 @@ export function queue(state, actions) {
     }
     persist()
   }
-  function removeAt(index) {
-    const ids = entries()
-    ids.splice(index, 1)
-    if (tab === 'queue') {
-      if (index === state.index) {
-        if (ids.length) goto(Math.min(index, ids.length - 1), actions.playing())
-        else {
-          state.index = -1
-          actions.stop()
-        }
-      } else if (index < state.index) state.index--
-    } else anchor = Math.max(0, Math.min(anchor, ids.length - 1))
+  function removeEntries(matches, playlist = selected, advance = true) {
+    // Track positions, not file IDs. The same file may appear more than once.
+    const ids = playlist ? playlist.ids : state.queue
+    const cursor = playlist ? anchor : state.index
+    let next = cursor, removedCurrent = false
+    const kept = ids.filter((id, i) => {
+      if (!matches(id, i)) return true
+      if (i < cursor) next--
+      if (i === cursor) removedCurrent = true
+      return false
+    })
+    if (ids.length === kept.length) return
+    next = Math.min(next, kept.length - 1)
+    if (playlist) {
+      playlist.ids = kept
+      anchor = Math.max(0, next)
+    } else {
+      state.queue = kept
+      state.index = next
+      if (removedCurrent) {
+        const current = actions.current()
+        const duplicate = current && current.id === ids[cursor] ? kept.indexOf(current.id) : -1
+        if (duplicate >= 0) state.index = duplicate
+        else if (advance && kept.length && current) goto(next, actions.playing())
+        else actions.stop()
+      }
+    }
     persist()
+  }
+  function removeIds(ids) {
+    const removed = new Set(ids)
+    removeEntries((id) => removed.has(id), null, false)
+  }
+  function removeFolder(media) {
+    const ids = entries()
+    const lookup = new Map(actions.items().map((file) => [file.id, file]))
+    const scope = selected ? 'playlist “' + selected.name + '”' : 'Queue'
+    chooseFolderRemoval(ids.map((id) => lookup.get(id)), scope, (files) => {
+      if (ids !== entries()) return toast('The list changed. Choose a folder again.')
+      const removed = new Set(files.map((file) => file.id))
+      removeEntries((id) => removed.has(id))
+    }, media)
   }
   function updateItem(target) {
     const ids = entries()
@@ -229,6 +320,19 @@ export function queue(state, actions) {
       '</button></article>'
     )
   }
+  function emptyList() {
+    if (selected) {
+      return '<div class="empty">' + icon('list-music') + 'This playlist is empty. Use Add to playlist on any file.</div>'
+    }
+    const count = actions.resumeCount?.() || 0
+    const resume = count && actions.resumeSession
+      ? '<button class="secondary" data-act="resumeSession">Resume session · ' +
+        count + (count === 1 ? ' file' : ' files') + '</button>'
+      : ''
+    return '<div class="empty">' + icon('list-video') + 'Your queue is empty.' +
+      '<div class="queueActions"><button class="primary" data-act="' +
+      (actions.pick ? 'pickQueueFiles' : 'open') + '">Open files</button>' + resume + '</div></div>'
+  }
   function render() {
     btn('queueMenu').hidden = tab === 'lists' && !selected
     btn('queueMenu').title = tab === 'lists' ? 'Playlist options' : 'Queue options'
@@ -275,12 +379,7 @@ export function queue(state, actions) {
         esc(selected.name) +
         '</span></button>'
       : ''
-    rows.innerHTML =
-      title +
-      (html ||
-        '<div class="empty">' +
-          icon('list-video') +
-          'Choose media from your library or open new files.</div>')
+    rows.innerHTML = title + (html || emptyList())
     for (const image of rows.querySelectorAll('.poster img')) {
       const pos = Number(image.closest('[data-pos]').dataset.pos)
       actions.thumbnails.watch(image, lookup.get(ids[pos]))
@@ -312,7 +411,15 @@ export function queue(state, actions) {
         names[state.repeat] +
         '">' +
         icon(state.repeat === 1 || state.repeat === 3 ? 'repeat-1' : 'repeat') +
-        '</button></div>'
+        '</button>' +
+        (actions.endSession && (ids.length || actions.resumeCount?.())
+          ? '<button data-act="endSession" title="End session" aria-label="End session">' +
+            icon('circle-x') + '<span>End session</span></button>'
+          : '') +
+        '</div>'
+    if (selected && !ids.length) {
+      for (const button of bottom.querySelectorAll('button')) button.disabled = true
+    }
   }
   rows.addEventListener('click', (e) => {
     const el = e.target.closest('[data-pos]')
@@ -325,7 +432,8 @@ export function queue(state, actions) {
       actions.menu(e, media, [
         i > 0 && ['move-up', 'Move up', () => reorder(i, i - 1)],
         i < entries().length - 1 && ['move-down', 'Move down', () => reorder(i, i + 1)],
-        ['x', selected ? 'Remove from playlist' : 'Remove from queue', () => removeAt(i)],
+        ['x', selected ? 'Remove from playlist' : 'Remove from queue', () => removeEntries((_, index) => index === i)],
+        media.folder && ['folder', selected ? 'Remove folder from playlist…' : 'Remove folder from queue…', () => removeFolder(media)],
       ])
     } else if (selected) {
       anchor = i
@@ -368,11 +476,15 @@ export function queue(state, actions) {
     persist()
   }
   function queueMenu(el) {
+    const ids = new Set(entries())
+    const folderAction = actions.items().some((file) => file.folder && ids.has(file.id)) &&
+      ['folder', 'Remove a folder…', () => removeFolder()]
     popup(
       el,
       selected
         ? [
-            ['play', 'Play playlist', () => setQueue(selected.ids)],
+            selected.ids.length > 0 && ['play', 'Play playlist', () => setQueue(selected.ids)],
+            folderAction,
             [
               'pencil',
               'Rename playlist',
@@ -384,9 +496,9 @@ export function queue(state, actions) {
             ],
             [
               'trash-2',
-              'Delete playlist',
+              'Remove playlist',
               () =>
-                confirmAction('Delete playlist?', selected.name, 'Delete', () => {
+                confirmAction('Remove playlist?', 'Remove “' + selected.name + '”? Files and other lists stay unchanged.', 'Remove', () => {
                   state.playlists.splice(state.playlists.indexOf(selected), 1)
                   selectList()
                   persist()
@@ -399,11 +511,12 @@ export function queue(state, actions) {
             ['library', 'Choose from library', actions.library],
             ['circle-check', 'Mark reviewed and play next', () => actions.reviewNext(actions.current())],
             ['square', 'Stop and close file', actions.stop],
-            [
+            folderAction,
+            ids.size > 0 && [
               'trash-2',
               'Clear queue',
               () =>
-                confirmAction('Clear queue?', 'Keep all items in your library.', 'Clear queue', () =>
+                confirmAction('Clear queue?', 'Files and other lists stay unchanged.', 'Clear queue', () =>
                   setQueue([]),
                 ),
               'danger',
@@ -418,6 +531,7 @@ export function queue(state, actions) {
       else selectQueue()
     },
     updateItem,
+    removeIds,
     setQueue,
     move,
     open,
@@ -426,6 +540,9 @@ export function queue(state, actions) {
     repeat,
     repeatLabel: () => names[state.repeat],
     commands: {
+      pickQueueFiles: () => actions.pick?.(),
+      resumeSession: () => actions.resumeSession?.(),
+      endSession: () => actions.endSession?.(),
       backToLists: () => selectList(),
       newList: () => newList(),
       shuffle,

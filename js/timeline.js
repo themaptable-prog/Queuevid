@@ -169,10 +169,25 @@ export function timeline(video, actions) {
     render()
     if (!item?.thumbs?.length && item?.file) actions.index(item)
   }
+  const box = $('#preview')
+  const stage = $('#stage')
+  function placePreview() {
+    if (hover == null || box.hidden) return
+    const width = stage.clientWidth
+    const top = scrub.getBoundingClientRect().top - stage.getBoundingClientRect().top
+    // Leave room for the timestamp, border and a little space above the scrubber.
+    box.toggleAttribute('data-small', width <= 740)
+    box.style.setProperty('--preview-width', Math.max(0, width - 22) + 'px')
+    box.style.setProperty('--preview-height', Math.max(0, top - 48) + 'px')
+    box.style.bottom = (box.parentElement.clientHeight - scrub.offsetTop + 4) + 'px'
+    const margin = Math.min(width / 2, box.offsetWidth / 2 + 5)
+    const x = scrub.offsetLeft + scrub.clientWidth * hover / (duration() || 1)
+    box.style.left = clamp(x, margin, width - margin) + 'px'
+  }
+  new ResizeObserver(placePreview).observe(stage)
   function showPreview(time) {
     clearTimeout(fineTimer)
     fineJob?.abort()
-    const box = $('#preview')
     hover = time
     update()
     box.hidden = time == null
@@ -198,8 +213,7 @@ export function timeline(video, actions) {
         .join('')
     }
     image.hidden = !adjacent.hidden || !tile?.url
-    const margin = Math.min(0.5, (box.offsetWidth / 2 + 3) / Math.max(1, scrub.clientWidth))
-    box.style.left = clamp(time / (duration() || 1), margin, 1 - margin) * 100 + '%'
+    placePreview()
     if (!item?.file || !video.videoWidth || !adjacent.hidden) return
     fineTimer = setTimeout(() => {
       fineJob = new AbortController()
@@ -208,6 +222,7 @@ export function timeline(video, actions) {
           if (hover === time && url) {
             image.hidden = false
             image.src = url
+            placePreview()
           }
         })
         .catch(() => {})

@@ -1,9 +1,10 @@
-"""Local-only Queuevid web player and media services."""
+"""Queuevid web player with optional loopback-only media services."""
 import argparse
 import base64
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import importlib.util
+from ipaddress import IPv4Address
 import json
 import math
 import mimetypes
@@ -42,6 +43,53 @@ MIMES = {
 }
 ASSETS = set("html js mjs css png jpg jpeg webp avif ico svg webmanifest woff woff2 ttf otf wav mp4 webm mp3 json wasm txt bin".split())
 WORKERS = threading.BoundedSemaphore(2)
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 8765
+
+
+def host_address(value):
+    if value == "localhost":
+        return DEFAULT_HOST
+    try:
+        address = IPv4Address(value)
+    except ValueError:
+        raise ValueError("Enter a specific IPv4 address, for example 127.0.0.1.")
+    if address.is_multicast or address.is_reserved or address.packed[0] == 0:
+        raise ValueError("Use a specific IPv4 address assigned to this device.")
+    return str(address)
+
+
+def validate_host(host, web):
+    address = host_address(host)
+    if not IPv4Address(address).is_loopback and not web:
+        raise ValueError("Debian folders require a loopback address (127.x.x.x). "
+                         "For a network IP switch to web-only mode first (--web).")
+    return address
+
+
+def network_notice(host):
+    if not IPv4Address(host).is_loopback:
+        print("Network address selected. Anyone who can reach this IP can load the web player over HTTP. "
+              "Debian folders, media services and SFTP are disabled.")
+
+
+def port_number(value):
+    if not str(value).isdecimal() or not 1 <= int(value) <= 65535:
+        raise ValueError("Choose a port between 1 and 65535.")
+    return int(value)
+
+
+def authority(host, port):
+    return host if port == 80 else f"{host}:{port}"
+
+
+def web_assets():
+    # Never expose the checkout itself on a network interface. Only the files
+    # enumerated in the built player's public cache and its update pages qualify.
+    files = json.loads((SITE / "build" / "assets.json").read_text())
+    if not isinstance(files, list) or "index.html" not in files:
+        raise ValueError("Missing web player assets. Sync the complete Git checkout.")
+    return set(files) | {"sw.js", "update.html", "js/web-update.js"}
 
 
 @dataclass(frozen=True)
@@ -144,9 +192,14 @@ class Server(ThreadingHTTPServer):
     # POSIX permits a prompt restart after closed connections enter TIME_WAIT.
     allow_reuse_address = os.name == "posix"
 
-    def __init__(self, port, temporary):
-        super().__init__(("127.0.0.1", port), Handler)
-        self.host = f"127.0.0.1:{self.server_port}"
+    def __init__(self, port, temporary, host=DEFAULT_HOST, web=False):
+        address = validate_host(host, web)
+        self.public = web_assets() if web else None
+        # Static requests have no temporary files to clean up. An idle client
+        # must not hold the background server open after a stop request.
+        self.daemon_threads = web
+        super().__init__((address, port), Handler)
+        self.host = authority(address, self.server_port)
         self.origin = f"http://{self.host}"
         self.temporary = temporary
         self.sources = {}
@@ -246,8 +299,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get("Host") != self.server.host:
             return self.send_error(403)
-        location = unquote(urlsplit(self.path).path).lstrip("/") or "index.html"
         try:
+            location = unquote(urlsplit(self.path).path).lstrip("/") or "index.html"
+            if self.server.public is not None and (location not in self.server.public or location.startswith("api/")):
+                return self.send_error(404)
             # Only an authorised POST can register a local media source.
             # No path, file name or directory is accepted on the read route.
             if location.startswith("api/"):
@@ -260,6 +315,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(404, "text/plain", 0)
                 return self.send_file(source.path, source=source)
             path = (SITE / location).resolve()
+            # Web-only requests cannot follow symlinks, even inside the checkout.
+            if self.server.public is not None and path != SITE / location:
+                return self.send_error(404)
             if (path.is_relative_to(SITE) and not path.is_relative_to(Path(__file__).parent.resolve())
                     and suffix(path.name) in ASSETS and path.is_file()
                     and not any(p.startswith(".") for p in path.relative_to(SITE).parts)):
@@ -271,6 +329,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(404)
 
     def do_POST(self):
+        if self.server.public is not None:
+            return self.respond({"error": "Start Queuevid in companion mode for local folders."}, 404)
         if (self.headers.get("Host") != self.server.host
                 or self.headers.get("Origin") != self.server.origin
                 or self.headers.get("X-Queuevid-Request") != "1"
@@ -402,13 +462,20 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description="Queuevid local player")
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--host", type=host_address, default=DEFAULT_HOST)
+    parser.add_argument("--port", type=port_number, default=DEFAULT_PORT)
+    parser.add_argument("--web", action="store_true", help="serve only the built player, without media services")
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
+    try:
+        validate_host(args.host, args.web)
+        network_notice(args.host)
+    except ValueError as error:
+        parser.error(str(error))
     if not (SITE / "index.html").is_file():
         sys.exit("Place companion beside the queuevid folder containing index.html.")
     with tempfile.TemporaryDirectory(prefix="queuevid-") as directory:
-        with Server(args.port, Path(directory)) as server:
+        with Server(args.port, Path(directory), args.host, args.web) as server:
             url = server.origin + "/"
             print(f"Queuevid   {url}\nPress Ctrl+C to stop and clear temporary media.", flush=True)
             if not args.no_browser:

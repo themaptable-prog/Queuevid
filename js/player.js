@@ -1,5 +1,6 @@
 import { $, btn, icon, esc, fmt, toast, clamp, run, popup, modal, report } from './ui.js'
 import { gestures } from './gestures.js'
+import { tapOverlay } from './touch-controls.js'
 import { createAudio } from './audio.js'
 import { audioHandoff } from './background.js'
 import { timeline } from './timeline.js'
@@ -14,6 +15,7 @@ export function player(actions) {
     video = $('#video'),
     jumps = $('#jumps'),
     blank = $('#blank')
+  const taps = tapOverlay(jumps)
   const audio = createAudio(video)
   const background = audioHandoff(video, audio)
   const { sound } = background
@@ -83,12 +85,20 @@ export function player(actions) {
         stage.classList.add('sleep')
     }, 2650)
   }
+  function hideJumps() {
+    clearTimeout(tapTimer)
+    jumps.hidden = true
+    wake()
+  }
   function tapScreen() {
     if (!item || !blank.hidden) return
+    actions.screen.onPlayerTap()
+    if (!taps.centre) playing() ? pause() : play()
+    if (!jumps.hidden) return hideJumps()
     wake()
-    jumps.hidden = !jumps.hidden
+    taps.show()
     clearTimeout(tapTimer)
-    if (!jumps.hidden) tapTimer = setTimeout(() => (jumps.hidden = true), 3500)
+    if (!jumps.hidden) tapTimer = setTimeout(hideJumps, 3500)
   }
   function controls() {
     const label = playing() ? 'Pause' : 'Play'
@@ -97,22 +107,17 @@ export function player(actions) {
     play.setAttribute('aria-label', label)
     play.classList.toggle('playing', playing())
     play.innerHTML = icon(label.toLowerCase())
-    const bank = (sign) =>
-      '<div class="bank">' +
-      [5, 10, 15, 30]
-        .map((n) => '<button data-skip="' + sign * n + '">' + (sign > 0 ? '+' : '−') + n + '</button>')
-        .join('') +
-      '</div>'
-    jumps.innerHTML =
-      bank(-1) + '<button data-act="play" title="' + label + '">' + play.innerHTML + '</button>' + bank(1)
+    taps.setPlayback(label)
     btn('undo').disabled = !history.length
     btn('ab').classList.toggle('on', loop)
     btn('speed').textContent = speed + '×'
-    btn('layout').innerHTML = icon($('#player').classList.contains('focus') ? 'shrink' : 'panel-right')
-    btn('layout').title = $('#player').classList.contains('focus')
-      ? 'Show controls and tabs'
-      : 'Focus on video'
-    btn('full').innerHTML = icon(document.fullscreenElement ? 'minimize' : 'maximize')
+    const layout = $('#transport [data-act=layout]')
+    layout.title = $('#player').classList.contains('focus') ? 'Show controls and tabs' : 'Focus on video'
+    layout.setAttribute('aria-label', layout.title)
+    const full = btn('full')
+    full.title = document.fullscreenElement ? 'Leave fullscreen (F)' : 'Fullscreen (F)'
+    full.setAttribute('aria-label',full.title)
+    full.innerHTML = icon(document.fullscreenElement ? 'minimize' : 'maximize')
     const meta = []
     if (item) {
       if (method === 'software') meta.push('Software playback')
@@ -140,7 +145,12 @@ export function player(actions) {
   $('#volume').oninput = (e) => volume(+e.target.value)
   video.onvolumechange = volumeUI
   function focus(force = !$('#player').classList.contains('focus')) {
+    if (!force && document.fullscreenElement === stage) document.exitFullscreen().catch(() => {})
     $('#player').classList.toggle('focus', force)
+    if (force) {
+      stage.classList.remove('showSeek')
+      window.scrollTo(0,0)
+    }
     controls()
   }
   function mode(bars) {
@@ -149,6 +159,7 @@ export function player(actions) {
   }
   async function fullscreen() {
     if (document.fullscreenElement) return document.exitFullscreen()
+    if ($('#player').classList.contains('focus') && actions.screen.supported()) return actions.screen.toggle()
     if (stage.requestFullscreen) {
       try {
         await stage.requestFullscreen()
@@ -181,8 +192,7 @@ export function player(actions) {
     touch.reset()
   }
   function message(title, body, buttons) {
-    focus(false)
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+    if (document.fullscreenElement === stage) document.exitFullscreen().catch(() => {})
     blank.hidden = false
     blank.innerHTML =
       '<h2>' +
@@ -206,9 +216,22 @@ export function player(actions) {
     line.render(null)
     controls()
     $('#title').textContent = ''
-    message('Playback stopped', 'Open a file or choose an item from your queue.', [
-      ['Open media', actions.open],
-    ])
+    const count = actions.resumeCount()
+    const queued = actions.queued()
+    message(queued ? 'Playback stopped' : 'Queuevid',
+      queued ? 'Choose a recording or open another file.' :
+        count ? 'Your previous queue is ready to resume.' : 'Open a file or folder to start watching.',
+      [
+        ...(count ? [['Resume session (' + count + ')', actions.resumeSession]] : []),
+        ...(queued ? [['Play queue', actions.restart]] : []),
+        ['Open media', actions.open],
+        ['Folders', actions.sources],
+      ])
+    if (!queued) {
+      const heading = blank.querySelector('h2')
+      heading.className = 'brandTitle'
+      heading.insertAdjacentHTML('afterbegin', '<img src="./assets/icon-96.png" alt="">')
+    }
   }
   function load(next, start = 0, autoplay = false, file = next.file) {
     prioritizePlayback(350)
@@ -844,20 +867,26 @@ export function player(actions) {
     else if (item.frameDuration && video.videoHeight && !$('#spec').textContent.includes('fps'))
       $('#spec').textContent += '  ·  ' + Number((1 / item.frameDuration).toFixed(2)) + ' fps'
   }
-  stage.addEventListener('pointermove', wake)
+  const showSeek = () => { stage.classList.add('showSeek'); wake() }
+  stage.addEventListener('pointerdown', showSeek)
+  stage.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) showSeek()
+    else wake()
+  })
+  stage.addEventListener('keydown', showSeek)
   document.addEventListener('fullscreenchange', controls)
   const hidden = () => {
     if (software && !actions.background() && (document.hidden || document.documentElement.dataset.nativeHidden === 'true')) pause()
   }
   document.addEventListener('visibilitychange',hidden)
   document.addEventListener('queuevid-visibilitychange',hidden)
-  $('#jumps').onclick = (e) => {
+  jumps.onclick = (e) => {
     const skipButton = e.target.closest('[data-skip]')
     if (skipButton) {
       skip(+skipButton.dataset.skip)
       clearTimeout(tapTimer)
-      tapTimer = setTimeout(() => (jumps.hidden = true), 2800)
-    } else jumps.hidden = true
+      tapTimer = setTimeout(hideJumps, 2800)
+    } else hideJumps()
   }
   volumeUI()
   return {

@@ -741,7 +741,7 @@
   }
 }
 @media (max-width: 370px) {
-  #browse .head [data-act='sources'] {
+  #browse .head [data-act='manageList'] {
     font-size: 0;
     gap: 0;
   }

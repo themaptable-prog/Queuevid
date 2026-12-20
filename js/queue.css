@@ -1,0 +1,22 @@
+#side .queueTools { container-type: inline-size }
+#side .queueActions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#side [data-act="endSession"] {
+  margin-left: 4px;
+  color: var(--muted);
+}
+#side [data-act="endSession"]:hover { color: var(--bright) }
+@container (max-width: 560px) {
+  #side [data-act="endSession"] span,
+  #side #sidebottom .grow { display: none }
+  #side #sidebottom .flex { justify-content: flex-end }
+}
+@container (max-width: 335px) {
+  #side #sidebottom .add .ico { display: none }
+  #side #sidebottom button, #side #sidebottom .add { padding-inline: 4px }
+  #side .queueTools #sidebottom { gap: 2px }
+}

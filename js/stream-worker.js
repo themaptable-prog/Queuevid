@@ -18,7 +18,7 @@ function run(command, args) {
 // worker. Keep a few nearby ranges for seeks and never stage the full source.
 function localRanges(file) {
   const url = new URL(file.queuevidURL)
-  if (url.origin !== self.location.origin || url.hostname !== '127.0.0.1' ||
+  if (url.origin !== self.location.origin || !/^127(?:\.\d{1,3}){3}$/.test(url.hostname) ||
       !/^\/api\/local\/stream\/[\w-]{32}$/.test(url.pathname) || url.search || url.hash)
     throw Error('Reopen the selected local recording.')
   const size = file.size

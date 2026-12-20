@@ -1,15 +1,14 @@
-"""Package the synced Git tree. Supply --all to include the two external Windows assets."""
+"""Package the synced Git tree. Windows builds run separately on demand."""
 import argparse
 import json
 from pathlib import Path
-from zipfile import ZipFile, ZIP_STORED, ZIP_DEFLATED
+from zipfile import ZipFile, ZIP_DEFLATED
 import hashlib
 import base64
 import re
 
 site = Path(__file__).resolve().parents[1]
 args = argparse.ArgumentParser(description=__doc__)
-args.add_argument('--all', action='store_true', help='Pack both Windows EXEs and the source ZIP together')
 args.add_argument('--output', type=Path, default=site.parent)
 opts = args.parse_args()
 output = opts.output.resolve()
@@ -38,18 +37,3 @@ with ZipFile(archive,'w',ZIP_DEFLATED,compresslevel=6) as z:
 with ZipFile(archive) as z:
     assert z.testzip() is None
     print(archive.name,len(z.infolist()),'files',archive.stat().st_size,'bytes')
-if opts.all:
-    combined = output/f'Queuevid-v{version}-All.zip'
-    files = [archive,output/f'Queuevid-Portable-{version}-x64.exe',output/f'Queuevid-Setup-{version}-x64.exe']
-    for file in files[1:]:
-        with file.open('rb') as f:
-            assert f.read(2)==b'MZ'
-    with ZipFile(combined,'w',ZIP_STORED) as z:
-        for file in files:
-            z.write(file,file.name)
-    with ZipFile(combined) as z:
-        assert z.namelist()==[p.name for p in files]
-        for file in files:
-            with z.open(file.name) as a, file.open('rb') as b:
-                assert hashlib.file_digest(a,'sha256').digest()==hashlib.file_digest(b,'sha256').digest()
-        print(combined.name,combined.stat().st_size,'bytes, all files verified')

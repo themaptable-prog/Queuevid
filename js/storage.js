@@ -4,6 +4,8 @@ import { materialize } from './bridge.js'
 const scope = new URL('../', import.meta.url).pathname
 const fields = [
   'id',
+  'inLibrary',
+  'inReview',
   'name',
   'title',
   'folder',
@@ -287,7 +289,7 @@ export async function forgetFolder(handle) {
     })
 }
 
-export async function pickFolder() {
+export async function pickFolder(remember = false) {
   if (location.protocol === 'queuevid:' || !window.showDirectoryPicker) return inputFiles(true)
   let handle
   try {
@@ -298,6 +300,7 @@ export async function pickFolder() {
     throw error
   }
   const entries = await scanFolder(handle)
+  if (!remember) return entries
   try {
     const key = await folderKey(handle)
     await transaction(['folders'], 'readwrite', (folders) => {

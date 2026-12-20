@@ -24,7 +24,7 @@ export async function companionSetup(onReady){
         (!native.canInstall&&(!native.media||!native.sftp)?'<p>Installing optional system tools needs a Debian administrator session or desktop authorisation agent. Built-in playback works without them.</p>':'')+
         '<p role="status">'+esc(native.message)+'</p>'
       :'<p>Sync the Queuevid Git repository on Debian. Run <code>sh q</code> from its root and open the address shown in the menu.</p>'+
-       '<a class="secondary" href="http://127.0.0.1:8765/">Open local player</a>')+
+       '<a class="secondary" href="http://127.0.0.1:8765/">Open default local address</a>')+
       '<p role="status" class="progress"></p><div class="actions">'+(typeof onReady==='function'?'<button class="primary" data-retry>Play file</button>':'')+'<button data-close>Done</button></div>'
     panel.querySelector('.progress').textContent=feedback
     for(const b of panel.querySelectorAll('[data-native]')){

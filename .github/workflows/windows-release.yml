@@ -1,14 +1,18 @@
-name: Publish Queuevid for Windows
+name: Build Queuevid for Windows
 on:
   workflow_dispatch:
     inputs:
+      publish:
+        description: 'Publish a public release (official repository, default branch only)'
+        type: boolean
+        default: false
       tag:
-        description: 'New release tag matching the committed build (vYYYY.DD.MM.#)'
-        required: true
+        description: 'Only for publishing. Enter the committed version as vYYYY.DD.MM.#'
+        required: false
         type: string
 
 concurrency:
-  group: queuevid-windows-release
+  group: queuevid-windows-${{ inputs.publish && 'release' || github.run_id }}
   cancel-in-progress: false
 permissions:
   contents: read
@@ -29,13 +33,26 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Check the requested release and reproduce the Pages build
+      - name: Check the committed version and reproduce the Pages build
+        env:
+          PUBLISH: ${{ inputs.publish }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$TAG" =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[1-9][0-9]*$ ]]
-          test "$TAG" = "v$(jq -er .queuevidVersion package.json)"
-          test "$TAG" = "v$(jq -er .queuevidVersion desktop/package.json)"
+          version="v$(jq -er .queuevidVersion package.json)"
+          [[ "$version" =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[1-9][0-9]*$ ]]
+          test "$version" = "v$(jq -er .queuevidVersion desktop/package.json)"
+          if [[ "$PUBLISH" == true ]]; then
+            if [[ "$GITHUB_REPOSITORY" != 'themaptable-prog/Queuevid' || "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
+              echo '::error::Leave Publish unchecked outside the official default branch.'
+              exit 1
+            fi
+            if [[ "$TAG" != "$version" ]]; then
+              echo "::error::Publishing requires the exact tag $version."
+              exit 1
+            fi
+          fi
           npm ci
           npm test
           npm run build
@@ -72,9 +89,10 @@ jobs:
           path: ${{ runner.temp }}/queuevid/packages/*.exe
           if-no-files-found: error
           compression-level: 0
-          retention-days: 2
+          retention-days: 7
 
   publish:
+    if: inputs.publish && github.repository == 'themaptable-prog/Queuevid' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15

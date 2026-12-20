@@ -1,27 +1,35 @@
 # Queuevid for Windows
 
+For offline playback, open [Queuevid](https://themaptable-prog.github.io/Queuevid/) and choose **Settings → Install or download Queuevid → Install from Chrome or Edge**. You can also run the [source](../README.md) locally with Python. Neither option requires a Windows build.
+
+## Get a Windows build on demand
+
+The optional GitHub Actions workflow produces an unsigned installer and a portable EXE for x64 Windows 10 and 11. Executables are separate from the Pages source. The default run creates a temporary download and leaves GitHub Releases unchanged.
+
+1. Sign in to GitHub and open [Build Queuevid for Windows](https://github.com/themaptable-prog/Queuevid/actions/workflows/windows-release.yml). If a successful run for the version you want still has an artifact, skip to step 4.
+2. GitHub requires [write access to start a run](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow). Without it, [fork Queuevid](https://github.com/themaptable-prog/Queuevid/fork). In your fork, review the workflow and enable GitHub Actions in the **Actions** tab if prompted. Use **Sync fork** first if your copy is out of date.
+3. Open **Actions → Build Queuevid for Windows → Run workflow** in the repository you can write to. Select the default branch, leave **Publish** unchecked and the tag empty, then choose **Run workflow**. GitHub builds from that commit. You don't need a local compiler or a personal access token.
+4. Open the completed run and find **Artifacts** on its summary page. [Download](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts) the `queuevid-windows-…` ZIP and extract it. Downloads require a signed-in account with read access. The workflow requests seven days of retention. Anyone with the required access can download the artifact during that time.
+
+Use only a run from a repository and commit you trust. GitHub Actions availability, limits and billing depend on the account hosting the run.
+
 ## Install or update
 
-The **Setup** EXE installs Queuevid under the current user’s Programs folder and creates desktop and Start menu shortcuts. The **Portable** EXE unpacks its own runtime into a temporary folder each time it runs. Both editions include the player and decoder for offline playback.
+**Queuevid-Setup** installs for the current Windows user and adds Start menu and desktop shortcuts. **Queuevid-Portable** unpacks its runtime into a temporary folder each time it runs. Both include the player and decoder for offline playback.
 
-Install this release once, or replace the previous portable file after closing Queuevid. Earlier editions need that first manual upgrade. For subsequent releases, go to **Settings → Check for updates** while online, then choose **Update and restart** when ready. The Windows player checks published GitHub Releases for a newer date and daily build number. It verifies the matching EXE against the SHA-256 digest GitHub reports before installation.
+To update a personal build, sync the source and run the workflow again. Close Queuevid and run the new installer or replace the portable file. **Settings → Check for updates** looks for official [GitHub Releases](https://github.com/themaptable-prog/Queuevid/releases) only. A successful personal build never creates an update for other installations.
 
-Queuevid uses Windows PowerShell 5.1 to finish the update after the player closes. The installer updates the current user’s copy. Portable updates need write permission beside the original EXE and keep the previous file with a `.previous-<version>.bak` suffix. If the helper cannot run on a managed computer, close Queuevid and install the matching EXE from [Queuevid Releases](https://github.com/themaptable-prog/Queuevid/releases). The supplied packages are unsigned.
+When an official release is available, **Update and restart** verifies the matching EXE against the SHA-256 digest GitHub reports. Windows PowerShell 5.1 completes the update after the player closes. The portable edition needs write permission beside its original EXE and keeps a backup with a `.previous-<version>.bak` suffix.
 
 ## Playback while minimised or locked
 
 Turn on **Continue playing in the background** in Settings. Start playback and minimise the window or lock Windows. Both desktop editions request that the computer stays active while the display may switch off. Pausing, stopping or closing the player releases the request. Sleep and hibernation interrupt playback.
 
-## Publish from GitHub Actions
+## Optional official release
 
-1. Sync the entire Pages source, including `.github/workflows/windows-release.yml`, to the repository’s default branch. Keep the Windows executables out of the source branch. Check that the workflow and the built player are present on GitHub.
-2. For a future version, run `npm ci`, `npm run release` and `npm test` in the project root before syncing. The release command increments the public date version once. A normal `npm run build` keeps it unchanged. The supplied files already have a release number.
-3. In [Actions](https://github.com/themaptable-prog/Queuevid/actions/workflows/windows-release.yml), open **Publish Queuevid for Windows → Run workflow**. Choose the branch containing the tested build. Enter its exact public tag, for example `v2026.21.12.1`. Confirm **Run workflow**.
-4. The manual workflow compares the rebuilt site to the checked-in files, checks the Electron download, builds both Windows editions and creates a new draft release at the selected commit. It checks both uploaded asset digests before publishing. Only the publish job needs permission to write repository contents. Existing tags and releases stop the workflow. If an upload leaves a draft, inspect the draft and both attachments before publishing.
-
-## Publish the supplied executables manually
-
-As an alternative to the workflow, open [New release](https://github.com/themaptable-prog/Queuevid/releases/new) and create the matching tag on the commit containing the player. Attach both supplied files with their original names. For `v2026.21.12.1` these are `Queuevid-Setup-2026.21.12.1-x64.exe` and `Queuevid-Portable-2026.21.12.1-x64.exe`. Publish as a regular release so the desktop updater can find it. Keep existing releases available for previous web builds.
+1. Sync the full Pages source, including `.github/workflows/windows-release.yml`, to the official repository’s default branch. Keep both EXEs out of the branch. To prepare a **new** version, run `npm ci`, `npm run release` and `npm test` before syncing. A normal `npm run build` keeps the existing release number.
+2. With write access to the official repository, open **Actions → Build Queuevid for Windows → Run workflow**. Select the default branch. Only when publishing a public release, check **Publish** and enter the matching new version tag, for example `v2026.21.12.2`. Start the run.
+3. The workflow compares the rebuilt site to the committed files, checks the Electron download and builds both editions. The separate publishing job has write permission and creates a draft at that commit. It verifies GitHub’s digest for both uploaded files before making the release public. The job stops if the tag or release already exists. Inspect any draft left after a failed upload.
 
 ## Rebuild locally
 

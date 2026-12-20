@@ -1,0 +1,56 @@
+/* Keep the controls reachable when the player scrolls offscreen. */
+#player:not(.pinned):not(.focus) .paneBar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--bg);
+}
+#player:not(.pinned):not(.focus) #browse #selection { top: var(--tab-height) }
+#player.pinned .tabPlay { display: none }
+.paneBar .tabPlay {
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+  border-radius: 50%;
+}
+.paneBar .tabPlay svg { fill: currentColor; width: 17px; height: 17px }
+.paneBar .tabPlay[aria-label=Play] svg { margin-left: 2px }
+
+.paneBar nav { position: relative }
+.paneBar [role=tab] {
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.paneBar nav .dragTab {
+  z-index: 1;
+  cursor: grabbing;
+  border-radius: 8px;
+  background: #382622;
+  color: var(--bright);
+  box-shadow: 0 3px 12px #0008, inset 0 0 0 1px var(--coral);
+}
+.paneBar nav .dragTab:after { display: none }
+
+/* Size the tabs to the available pane, including compact desktop windows. */
+.paneBar { container: tabs / inline-size }
+@container tabs (max-width: 600px) {
+  .paneBar nav { gap: 6px }
+  .paneBar nav button { padding-inline: 3px; gap: 4px }
+}
+@container tabs (max-width: 505px) {
+  .paneBar nav { flex: 1; justify-content: space-between; gap: 2px }
+  .paneBar nav .ico, .paneBar .grow { display: none }
+  .paneBar nav button { font-size: 13px }
+}
+@container tabs (max-width: 380px) {
+  .paneBar #count { display: none }
+}
+@container tabs (max-width: 345px) {
+  .paneBar nav button { padding-inline: 1px; font-size: 12px }
+  .paneBar .tabPlay { width: 31px; height: 31px }
+}
+@container tabs (max-width: 292px) {
+  .paneBar nav button { font-size: 11px }
+}

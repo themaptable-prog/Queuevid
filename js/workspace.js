@@ -1,4 +1,6 @@
 import { $, btn, clamp, icon, modal, toast } from './ui.js'
+import { tapSettings } from './touch-controls.js'
+import { playerWindow } from './player-window.js'
 
 // One media surface stays mounted while the lower pane changes.
 export function workspace(state, deck, save) {
@@ -14,6 +16,9 @@ export function workspace(state, deck, save) {
   const desk = $('#desk')
   const paneBar = $('.paneBar')
   const header = $('#bar')
+  const desktop = matchMedia('(min-width: 960px) and (min-height: 480px) and (hover: hover) and (pointer: fine)')
+  const floatingPlayer = playerWindow(player, stage, paneBar, state, save, togglePin)
+  let confirmPop
   const blank = $('#blank')
   // Only the file pane scrolls in pinned mode. Prevent Chrome from restoring
   // a previous page offset on launch, including after a rotation or upgrade.
@@ -22,8 +27,15 @@ export function workspace(state, deck, save) {
   let revealTimeline = false
 
   function resize() {
-    const focused = player.classList.contains('focus') || !!document.fullscreenElement
-    const pinned = state.pinned !== false
+    // App fullscreen still includes the tabs. Only stage fullscreen and
+    // player-only mode should suspend workspace sizing.
+    const focused = player.classList.contains('focus') || document.fullscreenElement === stage
+    const floating = !focused && desktop.matches && state.desktopPlacement === 'floating'
+    const pinned = desktop.matches ? state.desktopPlacement !== 'scroll' : state.pinned !== false
+    player.classList.toggle('floating', floating)
+    player.classList.toggle('pinned', pinned)
+    if (focused || !desktop.matches) cancelConfirmation()
+    updatePin(floating, pinned)
     const viewport = window.visualViewport
     // Chrome's address bar and keyboard can resize the visible part of the
     // page independently of the layout viewport. Leave pinch zoom alone.
@@ -33,9 +45,11 @@ export function workspace(state, deck, save) {
     const budget = available - $('#sharedTools').offsetHeight - paneBar.offsetHeight
     // Separate title and transport bars can occupy the entire picture in
     // landscape. Temporarily overlay them and restore the preference on return.
-    const bars = state.bars && (focused || !pinned || budget >= 338)
+    const bars = !!state.bars && (focused || !pinned || budget >= (floating ? 400 : 338))
     if (stage.classList.contains('bars') !== bars) deck.mode(bars)
     if (focused) return
+    player.style.setProperty('--room', available + 'px')
+    if (pinned && window.scrollY && (!viewport || viewport.scale === 1)) window.scrollTo(0, 0)
     const barSpace = bars ? $('#topOverlay').offsetHeight + $('#bottomOverlay').offsetHeight : 0
     const minimum = Math.max(100, Math.min(150, budget - 96), barSpace + 80,
       blank.hidden ? 0 : Math.min(200, budget - 96))
@@ -48,22 +62,36 @@ export function workspace(state, deck, save) {
     const strip = timeline.offsetHeight
     // Keep all four tabs and the shared step buttons visible even with the
     // waveform open. Only the optional strip moves, never the media element.
-    const inList = pinned && !timeline.hidden && budget - strip < minimum + reserve
+    const inList = pinned && !timeline.hidden && budget - strip < (floating ? 280 + barSpace : minimum + reserve)
     if (inList && timeline.parentNode !== workspace) workspace.prepend(timeline)
     else if (!inList && timeline.parentNode !== desk) desk.append(timeline)
     if (inList && revealTimeline) workspace.scrollTop = 0
     revealTimeline = false
+    if (floating) {
+      player.classList.remove('short-list')
+      floatingPlayer.place(height, picture, barSpace)
+      return
+    }
     const limit = budget - (inList ? 0 : strip) - reserve
     const stageHeight = Math.max(minimum, Math.min(picture + barSpace, pinned ? limit : Infinity))
     player.style.setProperty('--stage-height', stageHeight + 'px')
-    player.style.setProperty('--room', available + 'px')
-    player.classList.toggle('pinned', pinned)
     player.classList.toggle('short-player', pinned && stageHeight < 156)
     player.classList.toggle('short-list', pinned && budget - stageHeight - (inList ? 0 : strip) < 200)
-    if (pinned && window.scrollY && (!viewport || viewport.scale === 1)) window.scrollTo(0, 0)
-    pin.classList.toggle('on', pinned)
-    pin.setAttribute('aria-pressed', String(pinned))
-    pin.title = pinned ? 'Unpin player while browsing' : 'Pin player at the top'
+  }
+
+  function updatePin(floating, pinned) {
+    const action = floating ? 'snap' : confirmPop ? 'pop' : pinned ? 'unpin' : 'pin'
+    if (pin.dataset.action === action) return
+    pin.dataset.action = action
+    pin.innerHTML = icon(floating ? 'arrow-down' : confirmPop ? 'arrow-up' : 'pin')
+    pin.classList.toggle('on', !floating && pinned)
+    pin.setAttribute('aria-pressed', String(!floating && pinned))
+    pin.title = {
+      snap: 'Snap player above tabs',
+      pop: 'Tap again to pop out the player',
+      unpin: 'Unpin player while browsing',
+      pin: 'Pin player at the top',
+    }[action]
     pin.setAttribute('aria-label', pin.title)
   }
 
@@ -74,7 +102,19 @@ export function workspace(state, deck, save) {
   }
   const observer = new ResizeObserver(schedule)
   for (const el of [$('#bar'), $('#sharedTools'), $('#timeline'), $('#topOverlay'), $('#bottomOverlay'), $('.paneBar')]) observer.observe(el)
-  new MutationObserver(schedule).observe(player, {attributes:true, attributeFilter:['class']})
+  // Apply the correct size before the first paint after leaving player-only
+  // mode. Waiting for an unrelated media event could leave a phone at 100dvh.
+  let focusMode = player.classList.contains('focus')
+  new MutationObserver(() => {
+    if (focusMode === player.classList.contains('focus')) return
+    focusMode = !focusMode
+    resize()
+  }).observe(player, {attributes:true, attributeFilter:['class']})
+  desktop.addEventListener('change', () => {
+    if ($('#placement')) syncPlacement()
+    schedule()
+  })
+  $('#modal').addEventListener('close', schedule)
   new MutationObserver(schedule).observe($('#blank'), {attributes:true, attributeFilter:['hidden']})
   window.addEventListener('resize', schedule)
   window.addEventListener('pageshow', schedule)
@@ -114,17 +154,6 @@ export function workspace(state, deck, save) {
     }
     return () => { workspace.scrollTop = offsets.get(name) || 0 }
   }
-  $('.paneBar nav').onkeydown = event => {
-    const index = tabs.indexOf(event.target)
-    const next = {ArrowLeft:index-1, ArrowRight:index+1, Home:0, End:tabs.length-1}[event.key]
-    if (index < 0 || next == null) return
-    event.preventDefault()
-    event.stopPropagation()
-    const tab = tabs[(next+tabs.length)%tabs.length]
-    tab.focus({preventScroll:true})
-    tab.click()
-  }
-
   function components() {
     return `<div class="layoutOptions">
       <div class="item"><label for="sizing">Player size</label>
@@ -135,12 +164,29 @@ export function workspace(state, deck, save) {
         <input id="pictureHeight" type="range" min="20" max="85" step="1">
       </div>
       <div class="item"><label for="mode">Player controls</label><select id="mode"><option value="overlay">Video overlay</option><option value="bars">Menu bars</option></select></div>
+      <div class="item"><label for="placement">Player position</label>
+        <select id="placement">
+          <option value="floating">Floating</option>
+          <option value="scroll">Scroll with list</option>
+          <option value="pinned">Pinned above tabs</option>
+        </select>
+      </div>
       <label class="check"><input id="pinned" type="checkbox"> Pin player at the top</label>
       <label class="check"><input id="ambient" type="checkbox"> Soft background beside video</label>
       <label class="check"><input id="filmOpen" type="checkbox"> Show timeline and waveform</label>
-      <p>On short screens the timeline can scroll with the list. Player controls may overlay the video to keep the tabs visible.</p>
+      <p id="layoutHint"></p>
+      <button type="button" id="tapSettings" class="option">${icon('sliders-vertical')}Tap controls</button>
       <button type="button" id="resetLayout" class="secondary">${icon('rotate-ccw')}Reset layout</button>
     </div>`
+  }
+  function syncPlacement() {
+    $('#placement').parentElement.hidden = !desktop.matches
+    $('#placement').value = state.desktopPlacement
+    $('#pinned').parentElement.hidden = desktop.matches
+    $('#pinned').checked = state.pinned
+    $('#layoutHint').textContent = desktop.matches
+      ? 'Drag the player by its top bar. Drag the lower right corner to resize it.'
+      : 'On short screens the timeline can scroll with the list. Controls may overlay the video to keep the tabs visible.'
   }
   function bind() {
     const field = $('#sizing')
@@ -151,7 +197,7 @@ export function workspace(state, deck, save) {
       height.value = state.playerPercent
       $('#customHeight output').value = state.playerPercent + '%'
       $('#mode').value = state.bars ? 'bars' : 'overlay'
-      $('#pinned').checked = state.pinned
+      syncPlacement()
       $('#ambient').checked = state.ambient
       $('#filmOpen').checked = state.filmOpen
     }
@@ -159,6 +205,9 @@ export function workspace(state, deck, save) {
     $('#resetLayout').onclick = () => {
       if (state.filmOpen) deck.commands.film()
       Object.assign(state, {playerSize:'balanced', playerPercent:43, bars:false, pinned:true, ambient:true})
+      cancelConfirmation()
+      state.desktopPlacement = 'floating'
+      state.floatingWindow = null
       offsets.clear()
       workspace.scrollTop = 0
       window.scrollTo(0, 0)
@@ -166,21 +215,31 @@ export function workspace(state, deck, save) {
       paint()
       save()
       $('#modal').close()
-      toast('Layout reset · Player pinned at the top')
+      toast('Layout reset')
     }
     field.onchange = () => {
       state.playerSize = field.value
+      state.floatingWindow = null
       sync()
       resize()
       save()
     }
     height.oninput = () => {
       state.playerPercent = clamp(+height.value, 20, 85)
+      state.floatingWindow = null
       sync()
       resize()
       save()
     }
     $('#mode').onchange = e => { state.bars = e.target.value === 'bars'; paint(); save() }
+    $('#tapSettings').onclick = () => tapSettings()
+    $('#placement').onchange = event => {
+      cancelConfirmation()
+      state.desktopPlacement = event.target.value
+      window.scrollTo(0, 0)
+      resize()
+      save()
+    }
     $('#pinned').onchange = e => { state.pinned = e.target.checked; resize(); save() }
     $('#ambient').onchange = e => { state.ambient = e.target.checked; paint(); save() }
     $('#filmOpen').onchange = e => {
@@ -188,16 +247,40 @@ export function workspace(state, deck, save) {
     }
   }
   function settings() {
+    const label = player.classList.contains('focus') ? 'Show controls and tabs' : 'Focus on video'
     modal('Player layout',components() + '<div class="actions"><button data-act="layout" data-close>' +
-      icon('expand') + 'Focus on video</button><button class="primary" data-close>Done</button></div>')
+      icon('panel-right') + label + '</button><button class="primary" data-close>Done</button></div>')
     bind()
   }
+  function cancelConfirmation() {
+    clearTimeout(confirmPop)
+    confirmPop = null
+  }
   function togglePin() {
-    state.pinned = !state.pinned
-    if (state.pinned) window.scrollTo(0,0)
+    if (!desktop.matches) {
+      state.pinned = !state.pinned
+      if (state.pinned) window.scrollTo(0, 0)
+      toast(state.pinned ? 'Player pinned' : 'Player scrolls with the list')
+    } else if (confirmPop) {
+      cancelConfirmation()
+      state.desktopPlacement = 'floating'
+      toast('Player popped out')
+    } else if (state.desktopPlacement === 'floating') {
+      state.desktopPlacement = 'scroll'
+      toast('Player snapped above tabs')
+    } else if (state.desktopPlacement === 'scroll') {
+      state.desktopPlacement = 'pinned'
+      toast('Player pinned')
+    } else {
+      state.desktopPlacement = 'scroll'
+      confirmPop = setTimeout(() => {
+        cancelConfirmation()
+        resize()
+      }, 3300)
+      toast('Player unpinned. Tap ↗ again to pop out.')
+    }
     resize()
     save()
-    toast(state.pinned ? 'Player pinned' : 'Player scrolls with the list')
   }
   btn('film').addEventListener('timelinechange', () => {
     state.filmOpen = btn('film').getAttribute('aria-expanded') === 'true'
@@ -208,6 +291,7 @@ export function workspace(state, deck, save) {
   function init() {
     if (!Object.hasOwn(sizes, state.playerSize) && state.playerSize !== 'custom') state.playerSize = 'balanced'
     if (typeof state.pinned !== 'boolean') state.pinned = true
+    if (!['floating','pinned','scroll'].includes(state.desktopPlacement)) state.desktopPlacement = 'floating'
     if (!Number.isFinite(state.playerPercent)) state.playerPercent = 43
     state.playerPercent = clamp(state.playerPercent, 20, 85)
     paint()

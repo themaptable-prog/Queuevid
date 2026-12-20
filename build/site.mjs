@@ -13,7 +13,7 @@ const release = pkg.queuevidVersion
 if (npmVersion(release) !== pkg.version || desktop.queuevidVersion !== release || desktop.version !== pkg.version)
   throw Error('Web and desktop versions must match')
 await writeFile('js/version.js', '// Generated from package.json by build/site.mjs.\nexport const version = ' + JSON.stringify(release) + '\n')
-const css = await Promise.all(['style.css','js/audio.css','js/export.css','js/library.css','js/workspace.css']
+const css = await Promise.all(['style.css','js/audio.css','js/export.css','js/library.css','js/workspace.css','js/queue.css','js/tabs.css','js/touch-controls.css','js/focus.css']
   .map(name => readFile(name, 'utf8')))
 const result = await build({
   absWorkingDir: process.cwd(), entryPoints: ['js/app.js'], bundle: true, write: false, format: 'esm',

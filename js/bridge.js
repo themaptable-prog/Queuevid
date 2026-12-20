@@ -1,5 +1,5 @@
 // The companion is deliberately same-origin. GitHub Pages never receives files or passwords.
-const localOrigin = location.protocol === 'http:' && location.hostname === '127.0.0.1'
+const localOrigin = location.protocol === 'http:' && /^127(?:\.\d{1,3}){3}$/.test(location.hostname)
 const sources = new WeakMap()
 const originalLocations = new WeakMap()
 // Keep the playback route for recent local sources. Every open still asks
@@ -286,7 +286,12 @@ async function picker(remote, original, onFolder) {
     </form>
     <div role="status" class="qv-status"></div>
     <div class="qv-folder" hidden>
-      <button type="button" class="qv-import primary">Add this folder to library</button>
+      <div class="qv-row" style="flex-wrap:wrap">
+        <select aria-label="Folder destination" class="qv-target" style="width:auto;flex:1;margin:0">
+          <option value="queue">Queue</option><option value="library">Library</option><option value="review">Review</option>
+        </select>
+        <button type="button" class="qv-import primary">Play this folder</button>
+      </div>
       <label><input type="checkbox" class="qv-recursive"> Include subfolders</label>
     </div>
     <div class="qv-list" hidden></div>
@@ -357,6 +362,7 @@ async function picker(remote, original, onFolder) {
     const checks = list.querySelectorAll('input')
     all.checked = !!checks.length && selected.size === checks.length
     all.disabled = !checks.length || busy
+    find('.qv-target').disabled = busy
     find('.qv-import').disabled = busy || inputs.directory.value !== directory
     add.disabled = !selected.size || busy
     add.textContent = selected.size
@@ -436,7 +442,7 @@ async function picker(remote, original, onFolder) {
           ? 'No media or folders here.'
           : remote
             ? 'Selected files download to this device before playback.'
-            : 'Select files to add to your library.',
+            : 'Select files to open in the queue.',
     )
   }
 
@@ -473,12 +479,16 @@ async function picker(remote, original, onFolder) {
       await browse(inputs.directory.value)
     })
   }
+  const destination = find('.qv-target')
+  destination.onchange = () => {
+    find('.qv-import').textContent = destination.value === 'queue' ? 'Play this folder' : 'Add this folder'
+  }
   inputs.directory.oninput = refresh
   find('.qv-import').onclick = () => perform(async () => {
     report('Scanning folder…')
     const result = await scanFolder(directory, find('.qv-recursive').checked, signal)
     signal.throwIfAborted()
-    onFolder(result)
+    onFolder(result, destination.value)
     close()
   })
   up.onclick = () => perform(() => browse(parent))

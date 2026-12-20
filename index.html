@@ -2956,7 +2956,7 @@ dialog.qv-export {
   }
 }
 @media (max-width: 370px) {
-  #browse .head [data-act='sources'] {
+  #browse .head [data-act='manageList'] {
     font-size: 0;
     gap: 0;
   }
@@ -3375,6 +3375,371 @@ body:has(#player.pinned:not(.focus)) {
   #sharedTools .tools { flex: none }
   #sharedTools #posterControls { width: auto; border: 0; padding: 0 }
 }
+
+/* Scope floating geometry to the desktop frame. On a phone or tablet the
+   wrapper has no layout box, even after a resize or orientation change. */
+#player, #playerWindow, #stage, #sharedTools { min-width: 0 }
+#playerWindow { display: contents }
+#playerWindow .windowBar, #playerWindow .windowResize { display: none }
+#player:not(.focus) #stage:not(:fullscreen) { flex: none }
+#player.focus #stage, #stage:fullscreen { flex: none; height: 100dvh }
+#modal .layoutOptions { min-width: 0 }
+#modal .layoutOptions select { max-width: 100% }
+#player.floating:not(.focus) #playerWindow {
+  display: block;
+  position: fixed;
+  z-index: 14;
+  overflow: hidden;
+  background: #202229;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px #ffffff24, 0 13px 30px -9px #000c;
+  container: floating-player / inline-size;
+}
+#player.floating:not(.focus) #stage:not(:fullscreen) { border-radius: 0; height: var(--window-height) }
+#player.floating:not(.focus) #desk { border-radius: 10px }
+#player.floating:not(.focus) #workspace {
+  container: media-list / inline-size;
+  margin-inline: var(--list-start, 0) var(--list-end, 0);
+}
+#player.floating:not(.focus) #workspace::after {
+  content: '';
+  display: block;
+  height: var(--list-clearance, 0px);
+}
+#player.floating:not(.focus) .windowBar {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  gap: 4px;
+  padding-inline: 4px;
+  color: #c5c9d3;
+}
+.windowBar button { min-height: 28px; padding: 5px 8px }
+.windowBar button .ico { width: 17px; height: 17px }
+.windowBar button[aria-pressed=true] { color: var(--bright) }
+.paneBar [data-act=pin]:is([data-action=snap],[data-action=pop]) .ico,
+.windowBar .windowSnap .ico { transform: rotate(45deg); width: 19px; height: 19px }
+.paneBar [data-action=pop] { color: var(--bright) }
+.windowMove, .windowResize { touch-action: none; user-select: none }
+.windowMove {
+  cursor: grab;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 6px;
+  height: 100%;
+  font-size: 12px;
+  font-weight: 600;
+}
+.windowMove .ico { width: 16px; color: #9da3af }
+.windowMove:active { cursor: grabbing }
+#playerWindow :focus-visible { outline-offset: -2px }
+#player.floating:not(.focus) .windowResize {
+  display: block;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+  cursor: nwse-resize;
+  z-index: 1;
+}
+.windowResize::after {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: repeating-linear-gradient(135deg, transparent 0 3px, #fff9 3px 4.5px);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+@container floating-player (max-width: 860px) {
+  #topOverlay h1 { font-size: 17px }
+  #topOverlay button { padding: 6px; min-height: 32px }
+  #spec { font-size: 11px; margin-top: 3px }
+  #stage #topOverlay, #stage #bottomOverlay { padding-inline: 12px }
+  #stage:not(.bars):not(:fullscreen) #topOverlay { padding-block: 9px 26px }
+  #stage:not(.bars):not(:fullscreen) #bottomOverlay { padding-block: 25px 9px }
+  #transport { gap: 2px }
+  #transport button { padding: 5px }
+  #transport button .ico { width: 19px; height: 19px }
+  #transport .play { width: 36px; height: 36px; margin-right: 2px }
+  #transport .clock { font-size: 12px; margin-left: 2px; gap: 4px }
+  #transport #volume { width: 50px }
+}
+@container floating-player (max-width: 580px) {
+  #transport #volume { display: none }
+  #transport .clock { font-size: 11px }
+  #transport [data-act=speed] { min-width: 32px; font-size: 12px }
+}
+@container floating-player (max-width: 495px) {
+  #transport :is([data-act=prev],[data-act=next],[data-act=mixer]) { display: none }
+  #stage #topOverlay, #stage #bottomOverlay { padding-inline: 8px }
+}
+@container floating-player (max-width: 405px) {
+  #transport [data-act=speed] { display: none }
+}
+@container media-list (max-width: 1220px) {
+  #browse .fileTools, #browse .filters { flex-wrap: wrap; gap: 7px }
+  #browse .filters .search { max-width: none }
+  #browse .filters select { max-width: 135px }
+  #browse .head { width: 100%; order: 0; justify-content: flex-end }
+  #browse .head button { min-height: 32px }
+  #browse .lib-layout { order: -1; margin-right: auto }
+  #browse .lib-layout button { font-size: 12px; gap: 5px }
+}
+@container media-list (max-width: 780px) {
+  #side .qRow .info > .grow { display: block }
+  #side .qRow { padding-inline: 4px; gap: 7px }
+  #side .qMeta { margin-top: 4px }
+  #side #sidebottom { gap: 6px }
+  #side #sidebottom .flex { font-size: 11px }
+  #browse .filters .search { flex: 1 1 100% }
+  #browse .filters select { flex: 1; padding-inline: 6px }
+  #browse .head [data-act=sources] { padding-inline: 8px; font-size: 0; gap: 0 }
+  #browse[data-mode=detailed] { --lib-columns: 24px 70px minmax(0, 1fr) 68px 30px }
+  #browse[data-mode=detailed] .lib-columns :is([data-sort=created], [data-sort=watched]) { display: none }
+  #browse[data-mode=detailed] [data-lib=menu] { grid-area: 1/5 }
+  #browse[data-mode=detailed] .lib-row { gap: 6px 9px }
+  #browse[data-mode=detailed] .lib-dates { display: flex; flex-wrap: wrap; grid-column: 3/-1; gap: 4px 16px }
+  #browse[data-mode=detailed] .lib-date { font-size: 11px }
+  #browse[data-mode=detailed] .lib-date::before { content: attr(data-label) '  '; color: var(--muted) }
+}
+@container media-list (max-width: 600px) {
+  #browse .head [data-act=exportReview] { font-size: 0; gap: 0 }
+  #browse .lib-layout button { padding-inline: 5px }
+  #browse .lib-layout .ico { display: none }
+  #browse .lib-review-head { grid-template-columns: 82px minmax(0, 1fr) auto 34px; gap: 8px }
+  #browse .lib-review-head .lib-info { grid-column: 2/4; grid-row: 1 }
+  #browse .lib-review-head [data-lib=menu] { grid-area: 1/4 }
+  #browse .lib-review-head .lib-status { grid-column: 1/3; grid-row: 2; max-width: 148px }
+  #browse .lib-review-head [data-lib=reviewNext] { grid-column: 3/-1; grid-row: 2 }
+  #side #sidebottom .grow { display: none }
+  #side #sidebottom .add, #side #sidebottom button { font-size: 12px; padding-inline: 7px }
+}
+@media (max-width: 340px) {
+  /* Leave room for the extra browser fullscreen button at phone widths. */
+  #bar .brand { font-size: 0; gap: 0 }
+}
+
+#side .queueTools { container-type: inline-size }
+#side .queueActions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#side [data-act="endSession"] {
+  margin-left: 4px;
+  color: var(--muted);
+}
+#side [data-act="endSession"]:hover { color: var(--bright) }
+@container (max-width: 560px) {
+  #side [data-act="endSession"] span,
+  #side #sidebottom .grow { display: none }
+  #side #sidebottom .flex { justify-content: flex-end }
+}
+@container (max-width: 335px) {
+  #side #sidebottom .add .ico { display: none }
+  #side #sidebottom button, #side #sidebottom .add { padding-inline: 4px }
+  #side .queueTools #sidebottom { gap: 2px }
+}
+
+/* Keep the controls reachable when the player scrolls offscreen. */
+#player:not(.pinned):not(.focus) .paneBar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--bg);
+}
+#player:not(.pinned):not(.focus) #browse #selection { top: var(--tab-height) }
+#player.pinned .tabPlay { display: none }
+.paneBar .tabPlay {
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+  border-radius: 50%;
+}
+.paneBar .tabPlay svg { fill: currentColor; width: 17px; height: 17px }
+.paneBar .tabPlay[aria-label=Play] svg { margin-left: 2px }
+
+.paneBar nav { position: relative }
+.paneBar [role=tab] {
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.paneBar nav .dragTab {
+  z-index: 1;
+  cursor: grabbing;
+  border-radius: 8px;
+  background: #382622;
+  color: var(--bright);
+  box-shadow: 0 3px 12px #0008, inset 0 0 0 1px var(--coral);
+}
+.paneBar nav .dragTab:after { display: none }
+
+/* Size the tabs to the available pane, including compact desktop windows. */
+.paneBar { container: tabs / inline-size }
+@container tabs (max-width: 600px) {
+  .paneBar nav { gap: 6px }
+  .paneBar nav button { padding-inline: 3px; gap: 4px }
+}
+@container tabs (max-width: 505px) {
+  .paneBar nav { flex: 1; justify-content: space-between; gap: 2px }
+  .paneBar nav .ico, .paneBar .grow { display: none }
+  .paneBar nav button { font-size: 13px }
+}
+@container tabs (max-width: 380px) {
+  .paneBar #count { display: none }
+}
+@container tabs (max-width: 345px) {
+  .paneBar nav button { padding-inline: 1px; font-size: 12px }
+  .paneBar .tabPlay { width: 31px; height: 31px }
+}
+@container tabs (max-width: 292px) {
+  .paneBar nav button { font-size: 11px }
+}
+
+/* Size the hit areas against the player, including when it floats above the tabs. */
+#stage #surface #jumps {
+  inset: var(--jump-y) 0 auto;
+  height: calc(var(--jump-size) * 1.35);
+  transform: translateY(-50%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(var(--jump-size) * 1.35) minmax(0, 1fr);
+  grid-template-rows: 100%;
+  justify-items: center;
+  gap: var(--jump-gap);
+  padding-inline: var(--jump-gap);
+}
+#jumps > .bank {
+  grid-template-columns: repeat(var(--jump-cols), var(--jump-size));
+  gap: var(--jump-gap);
+  pointer-events: none;
+}
+#jumps > .bank:empty { width: 0 }
+#jumps > .bank:has(> button:only-child) { grid-template-columns: var(--jump-size) }
+#jumps button {
+  width: var(--jump-size);
+  height: var(--jump-size);
+  font-size: clamp(10px, calc(var(--jump-size) * .31), 48px);
+  border: 1px solid #ffffff35;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  font-variant-numeric: tabular-nums;
+}
+#jumps [data-act='play'] {
+  width: calc(var(--jump-size) * 1.35);
+  height: calc(var(--jump-size) * 1.35);
+  margin: 0;
+}
+#jumps .ico { width: 45%; height: 45% }
+#jumps button:is(:hover, :focus-visible) { background: #252834d9 }
+#jumps button:active { background: #833e33ed }
+#stage:has(#jumps[data-compact]:not([hidden])) #topOverlay { opacity: 0 }
+#stage:has(#jumps[data-compact]:not([hidden])) #topOverlay * { pointer-events: none }
+
+#modal .tap-options > label[for] {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 620;
+}
+.tap-options output {
+  color: var(--bright);
+  font-variant-numeric: tabular-nums;
+}
+#tap-result { display: block; margin: -4px 0 12px; font-size: 13px; font-weight: 620 }
+.tap-options input[type=range] { width: 100%; margin: 0; height: 36px }
+#modal .tap-options p { margin-top: 2px }
+#modal .tap-options .check { margin-bottom: 0 }
+.tap-row {
+  display: grid;
+  grid-template-columns: 1.65fr repeat(4, 1fr);
+  align-items: center;
+  font-size: 13px;
+  gap: 6px;
+  margin: 7px 0;
+}
+.tap-row label { position: relative; cursor: pointer }
+.tap-row input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer }
+.tap-row label span {
+  display: grid;
+  place-items: center;
+  border: 1px solid #ffffff24;
+  border-radius: 8px;
+  height: 42px;
+  background: #111319;
+}
+.tap-row input:checked + span {
+  background: #ff705821;
+  border-color: var(--coral);
+  color: var(--bright);
+  font-weight: 650;
+}
+.tap-row input:focus-visible + span { outline: 2px solid white }
+.tap-options .actions #tap-reset { margin-right: auto }
+
+#stage #preview { font-size: 15px }
+#stage #preview > img {
+  width: min(240px, var(--preview-width));
+  height: min(135px, var(--preview-height));
+  max-height: none;
+}
+#stage #preview .adjacent { max-width: var(--preview-width) }
+#stage #preview .adjacent img {
+  min-width: 0;
+  width: min(156px, calc(var(--preview-width) * .195));
+  height: min(89px, calc(var(--preview-width) * .11), var(--preview-height));
+}
+#stage #preview[data-small] > img {
+  width: min(158px, var(--preview-width));
+  height: min(83px, var(--preview-height));
+}
+
+#idleTools, #player:not(.focus) .focusOnly { display: none }
+#player.focus #blank:not([hidden]) + #idleTools {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 11;
+  display: flex;
+  gap: 6px;
+}
+#idleTools button {
+  background: #ffffff0e;
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+}
+#idleTools button:hover { background: #ffffff20 }
+#player.focus #blank {
+  background: radial-gradient(ellipse at 50% 45%, #291e22, #101116 65%);
+  padding: 60px 20px 25px;
+  justify-content: safe center;
+  gap: 16px;
+}
+#player.focus #blank h2 { font-size: clamp(21px, 5vw, 32px); letter-spacing:-.04em }
+#player.focus #blank h2.brandTitle { display:flex; gap:12px; align-items:center }
+#player.focus #blank h2 img { width: 52px; height: 52px; border-radius: 13px }
+#player:not(.focus) .brandTitle img { display:none }
+#player.focus #blank button { min-height: 42px }
+#player.focus #stage:not(.bars) #scrub { display:none }
+#player.focus #stage:not(.bars):is(.showSeek,:has(#preview:not([hidden]))) #scrub { display:flex }
+#player.focus #stage, #player.focus #playerWindow { max-height:100dvh }
+#player #transport [data-act="layout"] { display:flex; flex-shrink:0 }
+@media(max-width: 530px) {
+  #player.focus #topOverlay { gap: 6px }
+  #player.focus #topOverlay button { flex-shrink:0 }
+  #player .paneBar nav { min-width:0 }
+  #bar [data-act=appFull] { flex-shrink:0 }
+}
+
+#browse #results > .empty { grid-column:1/-1; width:100%; padding:clamp(24px,7vh,68px) 12px; }
+#results .empty .collect { display:flex; justify-content:center; gap:8px; flex-wrap:wrap }
 </style>
   </head>
   <body>
@@ -3382,6 +3747,7 @@ body:has(#player.pinned:not(.focus)) {
       <a class="brand" href="./" data-act="player"><img src="./assets/icon-96.png" alt="" />Queuevid</a>
       <div class="grow"></div>
       <button data-act="workspace" data-icon="panel-top" title="Player layout" aria-label="Player layout"><span>Layout</span></button>
+      <button data-act="appFull" data-icon="maximize" title="Hide browser bars" hidden></button>
       <div class="split">
         <button data-act="open" data-icon="folder-open">Open media</button>
         <button data-act="sources" data-icon="chevron-down" title="Open folders and locations"></button>
@@ -3390,7 +3756,7 @@ body:has(#player.pinned:not(.focus)) {
       <button data-act="settings" data-icon="settings" title="Settings"></button>
     </header>
     <main>
-      <section id="player">
+      <section id="player" class="focus">
         <div id="desk">
           <section id="stage" aria-label="Media player">
             <div id="ambience" aria-hidden="true"></div>
@@ -3398,7 +3764,12 @@ body:has(#player.pinned:not(.focus)) {
               <video playsinline preload="auto" id="video" poster="./assets/0.jpg"></video>
               <canvas id="softwareVideo" hidden aria-label="Software video output"></canvas>
               <div class="audioOnly" hidden><i data-icon="audio-lines"></i><strong></strong></div>
-              <div id="blank" hidden></div>
+              <div id="blank" hidden data-controls></div>
+              <div id="idleTools" data-controls>
+                <button data-act="appFull" data-icon="maximize" title="Hide browser bars" hidden></button>
+                <button data-act="settings" data-icon="settings" title="Settings"></button>
+                <button data-act="layout" data-icon="panel-right" title="Show controls and tabs"></button>
+              </div>
               <div id="jumps" hidden data-controls></div>
               <div id="feedback" hidden></div>
             </div>
@@ -3408,6 +3779,7 @@ body:has(#player.pinned:not(.focus)) {
                 <h1 id="title">Beyond the Ridge</h1>
                 <div id="spec"></div>
               </div>
+              <button class="focusOnly" data-act="sources" data-icon="folder-open" title="Open files and folders"></button>
               <button data-act="bookmark" data-icon="bookmark" title="Add timecoded note (B)"></button>
               <button data-act="more" data-icon="ellipsis" title="Playback options"></button>
             </div>
@@ -3493,23 +3865,23 @@ body:has(#player.pinned:not(.focus)) {
         </div>
         <div class="paneBar">
           <nav role="tablist" aria-label="Media lists">
-            <button id="libraryTab" data-act="library" data-icon="library" role="tab" aria-controls="browse" aria-selected="true" class="active">Library</button>
-            <button id="reviewTab" data-act="review" data-icon="list-checks" role="tab" aria-controls="browse" aria-selected="false" tabindex="-1">Review</button>
+            <button id="queueTab" data-act="queue" data-icon="list-video" role="tab" aria-controls="side" aria-selected="true" class="active">Queue <span id="count"></span></button>
             <button id="listsTab" data-act="lists" data-icon="list-music" role="tab" aria-controls="side" aria-selected="false" tabindex="-1">Playlists</button>
-            <button id="queueTab" data-act="queue" data-icon="list-video" role="tab" aria-controls="side" aria-selected="false" tabindex="-1">Queue <span id="count"></span></button>
+            <button id="libraryTab" data-act="library" data-icon="library" role="tab" aria-controls="browse" aria-selected="false" tabindex="-1">Library</button>
+            <button id="reviewTab" data-act="review" data-icon="list-checks" role="tab" aria-controls="browse" aria-selected="false" tabindex="-1">Review</button>
           </nav>
           <div class="grow"></div>
           <button data-act="pin" data-icon="pin" title="Pin player while browsing" aria-pressed="true"></button>
         </div>
         <div id="workspace">
-        <section id="side" role="tabpanel" aria-labelledby="queueTab" hidden>
+        <section id="side" role="tabpanel" aria-labelledby="queueTab">
           <div class="flex queueTools">
             <div id="sidebottom"></div>
             <button data-act="queueMenu" data-icon="ellipsis" title="Queue options"></button>
           </div>
           <div id="rows"></div>
         </section>
-        <section id="browse" role="tabpanel" aria-labelledby="libraryTab">
+        <section id="browse" role="tabpanel" aria-labelledby="libraryTab" hidden>
         <div class="fileTools">
         <div class="flex head">
           <h1 hidden></h1>
@@ -3521,7 +3893,7 @@ body:has(#player.pinned:not(.focus)) {
           >
             Export notes
           </button>
-          <button class="secondary" data-act="sources" data-icon="folder-plus">Locations</button>
+          <button class="secondary" data-act="manageList" data-icon="folder-plus" title="Add files or manage folders">Manage</button>
           <button data-act="filters" data-icon="settings-2" title="Search, sort and filter" aria-controls="filters" aria-expanded="false"></button>
           <div class="lib-layout" role="group" aria-label="Library view">
             <button data-layout="cards" data-icon="layout-grid" title="Cards">Cards</button>
@@ -23835,7 +24207,7 @@ Mediabunny was loaded twice. This will likely cause Mediabunny not to work corre
 });
 
 // js/version.js
-var version = "2026.21.12.1";
+var version = "2026.21.12.2";
 
 // js/web-update.js
 var webOrigin = /^https?:$/.test(location.protocol);
@@ -23881,9 +24253,9 @@ async function published() {
   if (!response.ok) throw Error(pending);
   const source = await response.text();
   const version2 = /^const version = '([a-f0-9]{12})'/m.exec(source)?.[1];
-  const release2 = /^const release = "(\d+(?:\.\d+){2,3})"/m.exec(source)?.[1];
-  if (!version2 || !release2) throw Error(pending);
-  return { version: version2, release: release2 };
+  const release = /^const release = "(\d+(?:\.\d+){2,3})"/m.exec(source)?.[1];
+  if (!version2 || !release) throw Error(pending);
+  return { version: version2, release };
 }
 function sameBuild(first, second) {
   return first?.version === second.version && first.release === second.release;
@@ -23945,7 +24317,7 @@ function applyWebUpdate() {
 // js/updates.js
 var desktop = location.protocol === "queuevid:";
 var folder = location.protocol === "file:";
-var local = ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
+var local = /^127(?:\.\d{1,3}){3}$/.test(location.hostname) || ["localhost", "[::1]"].includes(location.hostname);
 var view = new EventTarget();
 var pending2;
 var busy = false;
@@ -23958,7 +24330,7 @@ function updatePanel() {
 function bindUpdates(box, commit2) {
   const section = box.querySelector(".releaseBox");
   const check = section.querySelector("#checkUpdates");
-  const apply = section.querySelector("#applyUpdate");
+  const apply2 = section.querySelector("#applyUpdate");
   const info = section.querySelector("#updateStatus");
   if (folder) {
     check.hidden = true;
@@ -23969,10 +24341,10 @@ function bindUpdates(box, commit2) {
   const hint = local ? "Debian uses Git. Sync the repository, restart the local server, then check for changes here." : "";
   function reflect() {
     if (!section.isConnected) return;
-    check.disabled = apply.disabled = busy;
+    check.disabled = apply2.disabled = busy;
     check.textContent = local ? "Check local files" : "Check for updates";
-    apply.hidden = !pending2 || phase === "check";
-    apply.textContent = phase === "reload" ? "Restart Queuevid" : desktop ? "Update and restart" : "Download update";
+    apply2.hidden = !pending2 || phase === "check";
+    apply2.textContent = phase === "reload" ? "Restart Queuevid" : desktop ? "Update and restart" : "Download update";
     info.textContent = status || hint;
     info.hidden = !info.textContent;
   }
@@ -23994,17 +24366,17 @@ function bindUpdates(box, commit2) {
     status = "Checking " + channel + "\u2026";
     changed();
     if (desktop && !window.queuevidUpdates) throw Error("The desktop updater is unavailable. Reopen the complete Windows application.");
-    const release2 = desktop ? await window.queuevidUpdates.check() : await checkWebUpdate(version);
-    if (!release2.available) {
+    const release = desktop ? await window.queuevidUpdates.check() : await checkWebUpdate(version);
+    if (!release.available) {
       status = "Up to date \xB7 v" + version + (local ? " \xB7 Synced with the local server" : "");
       return;
     }
-    pending2 = release2;
-    phase = release2.ready && !desktop ? "reload" : "apply";
-    const source = desktop ? release2.kind === "portable" ? "portable Windows app" : "Windows installer" : "web player";
-    status = "v" + release2.version + " \xB7 " + source + (phase === "reload" ? " is ready. Restart when playback is finished." : desktop ? " is available. Updating will close and reopen Queuevid." : " is available. You can keep playing while it downloads.");
+    pending2 = release;
+    phase = release.ready && !desktop ? "reload" : "apply";
+    const source = desktop ? release.kind === "portable" ? "portable Windows app" : "Windows installer" : "web player";
+    status = "v" + release.version + " \xB7 " + source + (phase === "reload" ? " is ready. Restart when playback is finished." : desktop ? " is available. Updating will close and reopen Queuevid." : " is available. You can keep playing while it downloads.");
   });
-  apply.onclick = () => perform(async () => {
+  apply2.onclick = () => perform(async () => {
     if (!pending2) return;
     if (phase === "reload") {
       await commit2();
@@ -24263,7 +24635,7 @@ function confirmAction(title, message, label, action) {
 }
 
 // js/bridge.js
-var localOrigin = location.protocol === "http:" && location.hostname === "127.0.0.1";
+var localOrigin = location.protocol === "http:" && /^127(?:\.\d{1,3}){3}$/.test(location.hostname);
 var sources = /* @__PURE__ */ new WeakMap();
 var originalLocations = /* @__PURE__ */ new WeakMap();
 var localReferences = /* @__PURE__ */ new Map();
@@ -24293,6 +24665,7 @@ async function query(operation, data, signal) {
 }
 var setupStatus = () => query("setup/status", {});
 var installTools = (packages) => query("setup/install", { packages });
+var isLocal = () => localOrigin;
 async function available() {
   if (!localOrigin) return false;
   if (!statusPromise) {
@@ -24386,9 +24759,9 @@ function mediaSource(file, media) {
     dispose: () => controller.abort()
   });
 }
-async function openEntry(where, entry, session, signal) {
+async function openEntry(where, entry, session2, signal) {
   const mode = where.remote ? "remote" : "local";
-  const response = await call(mode + "/open", { session, path: entry.path, reference: !where.remote }, signal);
+  const response = await call(mode + "/open", { session: session2, path: entry.path, reference: !where.remote }, signal);
   let file, id2;
   if (!where.remote && response.headers.get("Content-Type")?.startsWith("application/json")) {
     const info = await response.json();
@@ -24524,7 +24897,12 @@ async function picker(remote, original, onFolder) {
     </form>
     <div role="status" class="qv-status"></div>
     <div class="qv-folder" hidden>
-      <button type="button" class="qv-import primary">Add this folder to library</button>
+      <div class="qv-row" style="flex-wrap:wrap">
+        <select aria-label="Folder destination" class="qv-target" style="width:auto;flex:1;margin:0">
+          <option value="queue">Queue</option><option value="library">Library</option><option value="review">Review</option>
+        </select>
+        <button type="button" class="qv-import primary">Play this folder</button>
+      </div>
       <label><input type="checkbox" class="qv-recursive"> Include subfolders</label>
     </div>
     <div class="qv-list" hidden></div>
@@ -24545,7 +24923,7 @@ async function picker(remote, original, onFolder) {
   const up2 = find(".qv-up");
   const controller = new AbortController();
   const signal = controller.signal;
-  let session, fingerprint, directory, parent, place, busy2 = false;
+  let session2, fingerprint, directory, parent, place, busy2 = false;
   let files2 = [];
   const selected = /* @__PURE__ */ new Set();
   const close = () => dialog.close();
@@ -24574,7 +24952,7 @@ async function picker(remote, original, onFolder) {
   function resetTrust() {
     fingerprint = "";
     find(".qv-key").hidden = true;
-    if (remote && !session) go2.textContent = "Connect";
+    if (remote && !session2) go2.textContent = "Connect";
   }
   find(".qv-auth").oninput = resetTrust;
   function report2(text, error = false) {
@@ -24585,6 +24963,7 @@ async function picker(remote, original, onFolder) {
     const checks = list2.querySelectorAll("input");
     all.checked = !!checks.length && selected.size === checks.length;
     all.disabled = !checks.length || busy2;
+    find(".qv-target").disabled = busy2;
     find(".qv-import").disabled = busy2 || inputs.directory.value !== directory;
     add.disabled = !selected.size || busy2;
     add.textContent = selected.size ? "Add " + selected.size + (selected.size === 1 ? " file" : " files") : "Add files";
@@ -24609,7 +24988,7 @@ async function picker(remote, original, onFolder) {
   }
   async function browse(path) {
     report2("Reading folder\u2026");
-    const result = await query(mode + "/list", { session, directory: path }, signal);
+    const result = await query(mode + "/list", { session: session2, directory: path }, signal);
     find(".qv-folder").hidden = !onFolder;
     directory = result.directory;
     parent = result.parent;
@@ -24652,13 +25031,13 @@ async function picker(remote, original, onFolder) {
     }
     if (target) target.scrollIntoView({ block: "center" });
     report2(
-      original ? original.path : !entries.length ? "No media or folders here." : remote ? "Selected files download to this device before playback." : "Select files to add to your library."
+      original ? original.path : !entries.length ? "No media or folders here." : remote ? "Selected files download to this device before playback." : "Select files to open in the queue."
     );
   }
   form.onsubmit = (event) => {
     event.preventDefault();
     perform(async () => {
-      if (remote && !session) {
+      if (remote && !session2) {
         report2("Connecting\u2026");
         place = {
           host: inputs.host.value.trim(),
@@ -24678,7 +25057,7 @@ async function picker(remote, original, onFolder) {
           report2("New server key for " + place.host);
           return;
         }
-        session = result.session;
+        session2 = result.session;
         inputs.password.value = "";
         recent2.hidden = true;
         find(".qv-auth").hidden = true;
@@ -24688,12 +25067,16 @@ async function picker(remote, original, onFolder) {
       await browse(inputs.directory.value);
     });
   };
+  const destination = find(".qv-target");
+  destination.onchange = () => {
+    find(".qv-import").textContent = destination.value === "queue" ? "Play this folder" : "Add this folder";
+  };
   inputs.directory.oninput = refresh;
   find(".qv-import").onclick = () => perform(async () => {
     report2("Scanning folder\u2026");
     const result = await scanFolder(directory, find(".qv-recursive").checked, signal);
     signal.throwIfAborted();
-    onFolder(result);
+    onFolder(result, destination.value);
     close();
   });
   up2.onclick = () => perform(() => browse(parent));
@@ -24710,7 +25093,7 @@ async function picker(remote, original, onFolder) {
       const entry = box.entry;
       if (!selected.has(entry)) continue;
       report2("Opening " + (result.length + 1) + " of " + selected.size + " \xB7 " + entry.name);
-      result.push(await openEntry(where, entry, session, signal));
+      result.push(await openEntry(where, entry, session2, signal));
     }
     remember(mode, where);
     files2 = result;
@@ -24727,7 +25110,7 @@ async function picker(remote, original, onFolder) {
   await closed;
   controller.abort();
   inputs.password.value = "";
-  if (session) query("remote/close", { session }).catch(() => {
+  if (session2) query("remote/close", { session: session2 }).catch(() => {
   });
   dialog.remove();
   return files2;
@@ -24737,6 +25120,8 @@ async function picker(remote, original, onFolder) {
 var scope = new URL("../", queuevidModuleURL).pathname;
 var fields = [
   "id",
+  "inLibrary",
+  "inReview",
   "name",
   "title",
   "folder",
@@ -24842,15 +25227,15 @@ async function transaction(names2, mode, start) {
     }
   });
 }
-function save(items2, session) {
+function save(items2, session2) {
   const records = items2.map((item) => {
     const record2 = {};
-    for (const key of fields) if (item[key] !== void 0) record2[key] = item[key];
+    for (const key2 of fields) if (item[key2] !== void 0) record2[key2] = item[key2];
     return record2;
   });
   const ids = new Set(records.map((record2) => record2.id));
   return transaction(["state", "copies"], "readwrite", (state2, copies) => {
-    state2.put({ items: records, session }, "current");
+    state2.put({ items: records, session: session2 }, "current");
     const keys = copies.getAllKeys();
     keys.onsuccess = () => {
       for (const id2 of keys.result) if (!ids.has(id2)) copies.delete(id2);
@@ -24988,13 +25373,13 @@ async function folderKey(handle) {
   }
 }
 async function forgetFolder(handle) {
-  const key = await folderKey(handle);
-  if (key !== void 0)
+  const key2 = await folderKey(handle);
+  if (key2 !== void 0)
     await transaction(["folders"], "readwrite", (folders) => {
-      folders.delete(key);
+      folders.delete(key2);
     });
 }
-async function pickFolder() {
+async function pickFolder(remember3 = false) {
   if (location.protocol === "queuevid:" || !window.showDirectoryPicker) return inputFiles(true);
   let handle;
   try {
@@ -25005,11 +25390,12 @@ async function pickFolder() {
     throw error;
   }
   const entries = await scanFolder2(handle);
+  if (!remember3) return entries;
   try {
-    const key = await folderKey(handle);
+    const key2 = await folderKey(handle);
     await transaction(["folders"], "readwrite", (folders) => {
-      if (key === void 0) folders.add(handle);
-      else folders.put(handle, key);
+      if (key2 === void 0) folders.add(handle);
+      else folders.put(handle, key2);
     });
   } catch {
   }
@@ -25456,29 +25842,30 @@ async function openExport({ item, ranges, video, audio, toast: toast2 }) {
     if (companion || canEncode) choices.push("browser");
     else choices.unshift("browser");
   }
-  for (const key of choices) mode.add(new Option(modes[key][0], key));
+  for (const key2 of choices) mode.add(new Option(modes[key2][0], key2));
   sync();
 }
 
 // js/downloads.js
-var release = "https://github.com/themaptable-prog/Queuevid/releases/download/v" + version;
+var repo = "https://github.com/themaptable-prog/Queuevid";
+var external = 'target="_blank" rel="noopener noreferrer"';
 function downloads(install2) {
-  const showDownloads = location.hostname !== "127.0.0.1";
+  const showDownloads = !isLocal();
   const box = modal("Install Queuevid", `
     <div class="qv-downloads">
       <button id="installWeb" class="option">${icon("download")}<span>Install from Chrome or Edge
-        <small>Use this player offline from your app list.</small></span></button>
-      ${showDownloads ? `<hr><h3>Windows 10 and 11 \xB7 64-bit</h3>
-      <a data-package="setup" class="option" target="_blank" rel="noopener noreferrer"
-         href="${release}/Queuevid-Setup-${version}-x64.exe">${icon("download")}<span>Download Windows installer
-        <small>Install for this account with a Start menu shortcut.</small></span></a>
-      <a data-package="portable" class="option" target="_blank" rel="noopener noreferrer"
-         href="${release}/Queuevid-Portable-${version}-x64.exe">${icon("download")}<span>Download portable EXE
-        <small>Open a single file without installing.</small></span></a>
-      <p role="status">Both Windows versions work offline.</p>
-      <hr><h3>Debian</h3>
-      <a class="option" href="https://github.com/themaptable-prog/Queuevid" target="_blank" rel="noopener noreferrer">${icon("folder-open")}<span>Open GitHub repository
-        <small>Sync with Git and run <code>sh q</code> in the Queuevid folder.</small></span></a>` : ""}
+        <small>Play offline from your app list.</small></span></button>
+      ${showDownloads ? `
+      <a class="option" href="${repo}" ${external}>${icon("folder-open")}<span>Run locally with Python
+        <small>Get the source on GitHub. On Debian, run <code>sh q</code> from the project folder.</small></span></a>
+      <p>For the web player alone, run this in the project folder<br><code>python3 -m http.server -b 127.0.0.1</code><br>Open <code>http://127.0.0.1:8000/</code>. Windows users can substitute <code>py</code> for <code>python3</code>.</p>
+      <hr>
+      <a class="option" href="${repo}/actions/workflows/windows-release.yml" ${external}>${icon("monitor")}<span>Windows builds on GitHub
+        <small>Sign in and check a run\u2019s Artifacts for the unsigned x64 installer and portable EXE.</small></span></a>
+      <p class="qv-setup">To build without write access,
+        <a href="${repo}/fork" ${external}>fork Queuevid</a> and run the workflow there.
+        <a href="${repo}/blob/HEAD/desktop/README.md" ${external}>Build instructions</a></p>
+      <p role="status" hidden></p>` : ""}
     </div>`);
   box.querySelector("#installWeb").onclick = () => {
     box.close();
@@ -25488,7 +25875,10 @@ function downloads(install2) {
   box.querySelector(".qv-downloads").addEventListener("click", (event) => {
     if (!event.target.closest("a") || navigator.onLine) return;
     event.preventDefault();
-    box.querySelector("[role=status]").textContent = "Connect to the internet to download a package, then try again.";
+    const status2 = box.querySelector("[role=status]");
+    status2.textContent = "Connect to the internet to open GitHub.";
+    status2.hidden = false;
+    status2.scrollIntoView({ block: "nearest" });
   });
 }
 
@@ -25891,36 +26281,36 @@ function audioHandoff(video, mixer) {
   };
 }
 function backgroundPlayback(deck2, queue2, settings2) {
-  const session = navigator.mediaSession;
+  const session2 = navigator.mediaSession;
   const handoff = deck2.background;
   handoff.configure(settings2.enabled);
   let lastTitle, lastFile;
   function sync() {
-    if (!session) return;
+    if (!session2) return;
     const media = deck2.media();
     const item = deck2.active();
     if (item !== lastFile || item?.title !== lastTitle) {
       lastFile = item;
       lastTitle = item?.title;
-      if (typeof MediaMetadata !== "undefined") session.metadata = item ? new MediaMetadata({
+      if (typeof MediaMetadata !== "undefined") session2.metadata = item ? new MediaMetadata({
         title: item.title,
         artist: "Queuevid",
         album: item.folder || "",
         artwork: ["queuevid:", "file:"].includes(location.protocol) ? [] : [{ src: new URL("../assets/icon-512.png", queuevidModuleURL).href, sizes: "512x512", type: "image/png" }]
       }) : null;
     }
-    session.playbackState = !item ? "none" : media.paused ? "paused" : "playing";
-    if (session.setPositionState) {
+    session2.playbackState = !item ? "none" : media.paused ? "paused" : "playing";
+    if (session2.setPositionState) {
       if (item && Number.isFinite(media.duration) && media.duration > 0) {
-        session.setPositionState({
+        session2.setPositionState({
           duration: media.duration,
           playbackRate: media.playbackRate,
           position: Math.min(media.duration, Math.max(0, media.currentTime))
         });
-      } else session.setPositionState();
+      } else session2.setPositionState();
     }
   }
-  if (session) {
+  if (session2) {
     const handlers = {
       play: () => deck2.play(),
       pause: () => deck2.pause(),
@@ -25933,7 +26323,7 @@ function backgroundPlayback(deck2, queue2, settings2) {
     };
     for (const [action, handler] of Object.entries(handlers)) {
       try {
-        session.setActionHandler(action, handler);
+        session2.setActionHandler(action, handler);
       } catch {
       }
     }
@@ -25966,7 +26356,7 @@ async function companionSetup(onReady) {
   const isOpen = () => box.open && panel.isConnected;
   function render() {
     if (!isOpen()) return;
-    panel.innerHTML = "<h3>Playback</h3><p>The player includes its own decoder. Debian tools are optional for export and SFTP.</p><hr><h3>Debian companion</h3>" + (native ? "<p>FFmpeg and ffprobe \xB7 " + (native.media ? "Ready" : "Missing") + "<br>SFTP \xB7 " + (native.sftp ? "Ready" : "Missing") + "</p>" + (native.canInstall && (!native.sftp || !native.media) ? "<p>Choose what to install from your Debian repositories. Debian verifies the packages and handles any system authorisation.</p>" + (!native.media ? '<button data-native="media">Install Debian FFmpeg</button>' : "") + (!native.sftp ? '<button data-native="sftp">Install SFTP support</button>' : "") : "") + (!native.canInstall && (!native.media || !native.sftp) ? "<p>Installing optional system tools needs a Debian administrator session or desktop authorisation agent. Built-in playback works without them.</p>" : "") + '<p role="status">' + esc(native.message) + "</p>" : '<p>Sync the Queuevid Git repository on Debian. Run <code>sh q</code> from its root and open the address shown in the menu.</p><a class="secondary" href="http://127.0.0.1:8765/">Open local player</a>') + '<p role="status" class="progress"></p><div class="actions">' + (typeof onReady === "function" ? '<button class="primary" data-retry>Play file</button>' : "") + "<button data-close>Done</button></div>";
+    panel.innerHTML = "<h3>Playback</h3><p>The player includes its own decoder. Debian tools are optional for export and SFTP.</p><hr><h3>Debian companion</h3>" + (native ? "<p>FFmpeg and ffprobe \xB7 " + (native.media ? "Ready" : "Missing") + "<br>SFTP \xB7 " + (native.sftp ? "Ready" : "Missing") + "</p>" + (native.canInstall && (!native.sftp || !native.media) ? "<p>Choose what to install from your Debian repositories. Debian verifies the packages and handles any system authorisation.</p>" + (!native.media ? '<button data-native="media">Install Debian FFmpeg</button>' : "") + (!native.sftp ? '<button data-native="sftp">Install SFTP support</button>' : "") : "") + (!native.canInstall && (!native.media || !native.sftp) ? "<p>Installing optional system tools needs a Debian administrator session or desktop authorisation agent. Built-in playback works without them.</p>" : "") + '<p role="status">' + esc(native.message) + "</p>" : '<p>Sync the Queuevid Git repository on Debian. Run <code>sh q</code> from its root and open the address shown in the menu.</p><a class="secondary" href="http://127.0.0.1:8765/">Open default local address</a>') + '<p role="status" class="progress"></p><div class="actions">' + (typeof onReady === "function" ? '<button class="primary" data-retry>Play file</button>' : "") + "<button data-close>Done</button></div>";
     panel.querySelector(".progress").textContent = feedback;
     for (const b2 of panel.querySelectorAll("[data-native]")) {
       b2.disabled = native.running;
@@ -26161,6 +26551,9 @@ function gestures(surface, video, actions) {
   for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
     surface.addEventListener(event, finish);
   }
+  surface.addEventListener("touchend", (event) => {
+    if (event.cancelable && !event.target.closest(controls)) event.preventDefault();
+  }, { passive: false });
   surface.addEventListener(
     "wheel",
     (event) => {
@@ -26174,6 +26567,176 @@ function gestures(surface, video, actions) {
   new ResizeObserver(render).observe(video);
   video.addEventListener("loadedmetadata", render);
   return { fit, zoom, reset, brightness, getZoom: () => scale, getBrightness: () => light };
+}
+
+// js/touch-controls.js
+var key = "queuevid.tapControls";
+var shifts = [-5, -10, -15, -30, 5, 10, 15, 30];
+var defaults = { ratio: 13, minimum: 76, centre: true, enabled: shifts };
+function read() {
+  try {
+    const data = JSON.parse(localStorage.getItem(key));
+    if (!data) return defaults;
+    return {
+      ratio: Number.isInteger(data.ratio) ? clamp(data.ratio, 8, 32) : defaults.ratio,
+      minimum: Number.isInteger(data.minimum) ? clamp(data.minimum, 32, 96) : defaults.minimum,
+      centre: data.centre !== false,
+      enabled: Array.isArray(data.enabled) ? shifts.filter((n) => data.enabled.includes(n)) : shifts
+    };
+  } catch {
+    return defaults;
+  }
+}
+var prefs = read();
+var changes = new EventTarget();
+function apply(value) {
+  prefs = value;
+  changes.dispatchEvent(new Event("change"));
+}
+window.addEventListener("storage", (e) => {
+  if (e.key === key || e.key === null) apply(read());
+});
+function tapSettings() {
+  const options3 = (direction, sign) => `<div class="tap-row" role="group" aria-label="${direction}">
+    <span>${direction}</span>${shifts.filter((n) => n * sign > 0).map(
+    (n) => `<label><input type="checkbox" value="${n}" name="jump" aria-label="${direction} ${Math.abs(n)} seconds"><span>${Math.abs(n)}s</span></label>`
+  ).join("")}</div>`;
+  const box = modal("Tap controls", `
+    <div class="tap-options">
+      <label for="tap-ratio">Button size <output for="tap-ratio"></output></label>
+      <input type="range" id="tap-ratio" min="8" max="32">
+      <label for="tap-minimum">Minimum size <output for="tap-minimum"></output></label>
+      <input type="range" id="tap-minimum" min="32" max="96" step="2">
+      <p>Size follows the shorter side of the player. Buttons can shrink below the minimum to fit.</p>
+      <output id="tap-result" for="tap-ratio tap-minimum tap-centre"></output>
+      <hr>
+      <label class="check"><input type="checkbox" id="tap-centre"> Show the centre play/pause button</label>
+      <p>Turn this off to tap the picture to play or pause. You can still use the skip buttons below.</p>
+      ${options3("Back", -1)}
+      ${options3("Forward", 1)}
+      <div class="actions"><button id="tap-reset">Reset to defaults</button><button class="primary" data-close>Done</button></div>
+    </div>`);
+  const root = box.querySelector(".tap-options");
+  const ratio = root.querySelector("#tap-ratio");
+  const minimum = root.querySelector("#tap-minimum");
+  const centre = root.querySelector("#tap-centre");
+  const checks = [...root.querySelectorAll("input[name=jump]")];
+  function show(value) {
+    ratio.value = value.ratio;
+    minimum.value = value.minimum;
+    centre.checked = value.centre;
+    for (const el2 of checks) el2.checked = value.enabled.includes(+el2.value);
+    root.querySelector("output[for=tap-ratio]").value = ratio.value + "%";
+    root.querySelector("output[for=tap-minimum]").value = minimum.value + " px";
+    ratio.setAttribute("aria-valuetext", ratio.value + " percent");
+    minimum.setAttribute("aria-valuetext", minimum.value + " pixels");
+  }
+  function save3(value) {
+    show(value);
+    apply(value);
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+    }
+  }
+  show(prefs);
+  changes.dispatchEvent(new Event("preview"));
+  root.oninput = () => save3({
+    ratio: +ratio.value,
+    minimum: +minimum.value,
+    centre: centre.checked,
+    enabled: checks.filter((el2) => el2.checked).map((el2) => +el2.value)
+  });
+  root.querySelector("#tap-reset").onclick = () => save3(defaults);
+}
+function tapOverlay(jumps) {
+  const surface = jumps.parentElement;
+  const stage = $("#stage");
+  const top = $("#topOverlay");
+  const scrub = $("#scrub");
+  const transport = $("#transport");
+  let label = "Play", longest = 0;
+  function fit() {
+    const result = $("#modal[open] #tap-result");
+    if (jumps.hidden && !result) return;
+    const { width, height, top: y } = surface.getBoundingClientRect();
+    if (!width || !height) return;
+    const bars = stage.classList.contains("bars");
+    const above = Math.max(0, ...Array.from(top.children, (el2) => el2.getBoundingClientRect().bottom - y));
+    const lowerBar = scrub.offsetHeight ? scrub : transport;
+    const below = lowerBar.getBoundingClientRect().top - y;
+    let start = bars ? 4 : above + 4;
+    const end = (bars || !lowerBar.offsetHeight ? height : Math.min(height, below)) - 4;
+    const requested = Math.max(prefs.minimum, Math.min(width, height) * prefs.ratio / 100);
+    const gap = clamp(width * 0.012, 4, 12);
+    function plan(columns2) {
+      const rows = Math.ceil(longest / columns2) || 1;
+      const side = (width - (2 * columns2 + 2) * gap) / (2 * columns2 + 1.35);
+      const vertical = (end - start - (rows - 1) * gap) / Math.max(rows, prefs.centre ? 1.35 : 1);
+      return { columns: columns2, size: Math.min(requested, side, vertical) };
+    }
+    function best() {
+      if (!longest) return { columns: 0, size: Math.min(requested, (width - 8) / 1.35, (end - start) / 1.35) };
+      return [plan(Math.ceil(longest / 2)), plan(longest), plan(1)].reduce((a, b2) => a.size >= b2.size ? a : b2);
+    }
+    let layout2 = best();
+    let compact = false;
+    if (!bars && layout2.size < Math.min(requested, 60)) {
+      const original = start;
+      start = 4;
+      const larger = best();
+      compact = larger.size > layout2.size + 2;
+      if (compact) layout2 = larger;
+      else start = original;
+    }
+    const size = Math.max(1, Math.floor(layout2.size));
+    if (result) {
+      const sizes2 = [];
+      if (longest) sizes2.push(`Skip ${size} px`);
+      if (prefs.centre) sizes2.push(`Play/pause ${Math.round(size * 1.35)} px`);
+      result.value = sizes2.join("  \xB7  ") || "All tap buttons hidden";
+    }
+    jumps.toggleAttribute("data-compact", compact);
+    jumps.style.setProperty("--jump-size", size + "px");
+    jumps.style.setProperty("--jump-gap", gap + "px");
+    jumps.style.setProperty("--jump-cols", Math.max(1, layout2.columns));
+    jumps.style.setProperty("--jump-y", (start + end) / 2 + "px");
+  }
+  function render() {
+    const back = prefs.enabled.filter((n) => n < 0);
+    const forward = prefs.enabled.filter((n) => n > 0);
+    longest = Math.max(back.length, forward.length);
+    const bank = (numbers) => '<div class="bank">' + numbers.map(
+      (n) => `<button data-skip="${n}" aria-label="${n < 0 ? "Back" : "Forward"} ${Math.abs(n)} seconds">${n < 0 ? "\u2212" : "+"}${Math.abs(n)}</button>`
+    ).join("") + "</div>";
+    const centre = prefs.centre ? `<button data-act="play" title="${label}" aria-label="${label}">${icon(label.toLowerCase())}</button>` : "<span></span>";
+    jumps.innerHTML = bank(back) + centre + bank(forward);
+    if (!prefs.centre && !longest) jumps.hidden = true;
+    fit();
+  }
+  changes.addEventListener("change", render);
+  changes.addEventListener("preview", fit);
+  const resize = new ResizeObserver(fit);
+  for (const el2 of [surface, top, $("#bottomOverlay")]) resize.observe(el2);
+  render();
+  return {
+    get centre() {
+      return prefs.centre;
+    },
+    setPlayback(next) {
+      if (label === next) return;
+      label = next;
+      const centre = jumps.querySelector("[data-act=play]");
+      if (!centre) return;
+      centre.title = label;
+      centre.setAttribute("aria-label", label);
+      centre.innerHTML = icon(label.toLowerCase());
+    },
+    show() {
+      jumps.hidden = !(prefs.centre || longest);
+      fit();
+    }
+  };
 }
 
 // js/audio.js
@@ -26263,7 +26826,7 @@ function buildGraph(context, source, destination, state2, meters) {
   const original = context.createGain();
   const processed = context.createGain();
   tail.connect(processed);
-  function apply(initial = false) {
+  function apply2(initial = false) {
     function set(param, value) {
       if (initial) param.value = value;
       else param.setTargetAtTime(value, context.currentTime, 7e-3);
@@ -26281,7 +26844,7 @@ function buildGraph(context, source, destination, state2, meters) {
     set(original.gain, state2.bypass ? 1 : 0);
     set(processed.gain, state2.bypass ? 0 : 1);
   }
-  apply(true);
+  apply2(true);
   source.connect(original);
   source.connect(input);
   original.connect(destination);
@@ -26292,7 +26855,7 @@ function buildGraph(context, source, destination, state2, meters) {
     original.disconnect();
     processed.disconnect();
   }
-  return { apply, disconnect, lines, filters };
+  return { apply: apply2, disconnect, lines, filters };
 }
 function renderDial(hz, index2) {
   const label = hz < 1e3 ? hz : hz / 1e3 + "k";
@@ -26361,13 +26924,13 @@ function dialogMarkup() {
   </div>`;
 }
 function createAudio(video) {
-  const key = "Queuevid:" + new URL(".", location.href).pathname + ":audio-v1";
+  const key2 = "Queuevid:" + new URL(".", location.href).pathname + ":audio-v1";
   const state2 = { ...routing(), preamp: 0, eq: [...curves.Flat], bypass: false, pin: false };
   let context, input, bus, capture, graph, dialog, meterFrame, responseTimer;
   const sources3 = /* @__PURE__ */ new WeakMap();
   let routeName = "Default";
   try {
-    const saved = JSON.parse(localStorage.getItem(key));
+    const saved = JSON.parse(localStorage.getItem(key2));
     if (saved && saved.eq?.length === bands.length && saved.eq.every((x) => Number.isInteger(x) && Math.abs(x) <= 12) && Number.isInteger(saved.preamp) && saved.preamp >= -24 && saved.preamp <= 6) {
       state2.eq = saved.eq;
       state2.preamp = saved.preamp;
@@ -26425,7 +26988,7 @@ function createAudio(video) {
   function save3() {
     const { preamp, eq, bypass } = state2;
     try {
-      localStorage.setItem(key, JSON.stringify({ preamp, eq, bypass }));
+      localStorage.setItem(key2, JSON.stringify({ preamp, eq, bypass }));
     } catch {
     }
   }
@@ -26863,17 +27426,17 @@ function openCache() {
     }
   });
 }
-async function cachedResult(key, result) {
+async function cachedResult(key2, result) {
   const db2 = await openCache();
   if (!db2) return;
   try {
     const store = db2.transaction("results", result ? "readwrite" : "readonly").objectStore("results");
     if (result) {
-      store.put(result, key);
+      store.put(result, key2);
       return;
     }
     return await new Promise((resolve) => {
-      const request2 = store.get(key);
+      const request2 = store.get(key2);
       request2.onsuccess = () => resolve(request2.result);
       request2.onerror = () => resolve();
     });
@@ -27177,8 +27740,8 @@ function timeline(video, actions) {
   const duration = () => item?.duration || 0;
   const pct = (t) => clamp(t / (duration() || 1), 0, 1) * 100 + "%";
   const fraction = (el2, x) => {
-    const box = el2.getBoundingClientRect();
-    return clamp((x - box.left) / box.width, 0, 1);
+    const box2 = el2.getBoundingClientRect();
+    return clamp((x - box2.left) / box2.width, 0, 1);
   };
   function measure() {
     const width = Math.floor(wave.getBoundingClientRect().width);
@@ -27263,9 +27826,9 @@ function timeline(video, actions) {
     $("#sharedTools .tools").hidden = !item;
     const total = duration();
     const tiles2 = item?.film || item?.thumbs || [];
-    const key = String(!!item?.film) + "-" + tiles2.length + "-" + Math.floor(track.clientWidth / 85) + "-" + total;
-    if (key !== stripKey) {
-      stripKey = key;
+    const key2 = String(!!item?.film) + "-" + tiles2.length + "-" + Math.floor(track.clientWidth / 85) + "-" + total;
+    if (key2 !== stripKey) {
+      stripKey = key2;
       strip.hidden = !expanded || !tiles2.length;
       const count = clamp(Math.floor(track.clientWidth / 82), 5, 20);
       const n = Math.min(tiles2.length, count);
@@ -27298,10 +27861,24 @@ function timeline(video, actions) {
     render();
     if (!item?.thumbs?.length && item?.file) actions.index(item);
   }
+  const box = $("#preview");
+  const stage = $("#stage");
+  function placePreview() {
+    if (hover == null || box.hidden) return;
+    const width = stage.clientWidth;
+    const top = scrub.getBoundingClientRect().top - stage.getBoundingClientRect().top;
+    box.toggleAttribute("data-small", width <= 740);
+    box.style.setProperty("--preview-width", Math.max(0, width - 22) + "px");
+    box.style.setProperty("--preview-height", Math.max(0, top - 48) + "px");
+    box.style.bottom = box.parentElement.clientHeight - scrub.offsetTop + 4 + "px";
+    const margin = Math.min(width / 2, box.offsetWidth / 2 + 5);
+    const x = scrub.offsetLeft + scrub.clientWidth * hover / (duration() || 1);
+    box.style.left = clamp(x, margin, width - margin) + "px";
+  }
+  new ResizeObserver(placePreview).observe(stage);
   function showPreview(time) {
     clearTimeout(fineTimer);
     fineJob?.abort();
-    const box = $("#preview");
     hover = time;
     update2();
     box.hidden = time == null;
@@ -27323,8 +27900,7 @@ function timeline(video, actions) {
       ).join("");
     }
     image.hidden = !adjacent.hidden || !tile?.url;
-    const margin = Math.min(0.5, (box.offsetWidth / 2 + 3) / Math.max(1, scrub.clientWidth));
-    box.style.left = clamp(time / (duration() || 1), margin, 1 - margin) * 100 + "%";
+    placePreview();
     if (!item?.file || !video.videoWidth || !adjacent.hidden) return;
     fineTimer = setTimeout(() => {
       fineJob = new AbortController();
@@ -27332,13 +27908,14 @@ function timeline(video, actions) {
         if (hover === time && url) {
           image.hidden = false;
           image.src = url;
+          placePreview();
         }
       }).catch(() => {
       });
     }, 120);
   }
   for (const el2 of [track, scrub]) {
-    let release2 = function(event) {
+    let release = function(event) {
       if (pointer?.id !== event.pointerId) return;
       const { marker, resume, current } = pointer;
       const target = hover;
@@ -27372,8 +27949,8 @@ function timeline(video, actions) {
       }
       if (!pointer.marker) showPreview(fraction(el2, e.clientX) * duration());
     });
-    el2.addEventListener("pointerup", release2);
-    el2.addEventListener("pointercancel", release2);
+    el2.addEventListener("pointerup", release);
+    el2.addEventListener("pointercancel", release);
     el2.addEventListener("keydown", (event) => {
       if (event.target.dataset.time && ["Enter", " "].includes(event.key)) {
         event.preventDefault();
@@ -27623,7 +28200,7 @@ function softwarePlayback({ file, demo, track, canvas, video, mixer, signal, at:
         }
       }
       const i17 = blockAt(time);
-      for (const key of blocks.keys()) if (key < i17 - 1 || key > i17 + 3) blocks.delete(key);
+      for (const key2 of blocks.keys()) if (key2 < i17 - 1 || key2 > i17 + 3) blocks.delete(key2);
       const part = blocks.get(i17);
       if (part) {
         paint(time, part);
@@ -27870,6 +28447,7 @@ async function streamFile({ video, file, track, position, signal, attach, failed
 // js/player.js
 function player(actions) {
   const stage = $("#stage"), video = $("#video"), jumps = $("#jumps"), blank = $("#blank");
+  const taps = tapOverlay(jumps);
   const audio = createAudio(video);
   const background = audioHandoff(video, audio);
   const { sound } = background;
@@ -27922,12 +28500,20 @@ function player(actions) {
         stage.classList.add("sleep");
     }, 2650);
   }
+  function hideJumps() {
+    clearTimeout(tapTimer);
+    jumps.hidden = true;
+    wake();
+  }
   function tapScreen() {
     if (!item || !blank.hidden) return;
+    actions.screen.onPlayerTap();
+    if (!taps.centre) playing() ? pause() : play();
+    if (!jumps.hidden) return hideJumps();
     wake();
-    jumps.hidden = !jumps.hidden;
+    taps.show();
     clearTimeout(tapTimer);
-    if (!jumps.hidden) tapTimer = setTimeout(() => jumps.hidden = true, 3500);
+    if (!jumps.hidden) tapTimer = setTimeout(hideJumps, 3500);
   }
   function controls2() {
     const label = playing() ? "Pause" : "Play";
@@ -27936,14 +28522,17 @@ function player(actions) {
     play2.setAttribute("aria-label", label);
     play2.classList.toggle("playing", playing());
     play2.innerHTML = icon(label.toLowerCase());
-    const bank = (sign) => '<div class="bank">' + [5, 10, 15, 30].map((n) => '<button data-skip="' + sign * n + '">' + (sign > 0 ? "+" : "\u2212") + n + "</button>").join("") + "</div>";
-    jumps.innerHTML = bank(-1) + '<button data-act="play" title="' + label + '">' + play2.innerHTML + "</button>" + bank(1);
+    taps.setPlayback(label);
     btn("undo").disabled = !history2.length;
     btn("ab").classList.toggle("on", loop);
     btn("speed").textContent = speed + "\xD7";
-    btn("layout").innerHTML = icon($("#player").classList.contains("focus") ? "shrink" : "panel-right");
-    btn("layout").title = $("#player").classList.contains("focus") ? "Show controls and tabs" : "Focus on video";
-    btn("full").innerHTML = icon(document.fullscreenElement ? "minimize" : "maximize");
+    const layout2 = $("#transport [data-act=layout]");
+    layout2.title = $("#player").classList.contains("focus") ? "Show controls and tabs" : "Focus on video";
+    layout2.setAttribute("aria-label", layout2.title);
+    const full = btn("full");
+    full.title = document.fullscreenElement ? "Leave fullscreen (F)" : "Fullscreen (F)";
+    full.setAttribute("aria-label", full.title);
+    full.innerHTML = icon(document.fullscreenElement ? "minimize" : "maximize");
     const meta = [];
     if (item) {
       if (method === "software") meta.push("Software playback");
@@ -27971,7 +28560,13 @@ function player(actions) {
   $("#volume").oninput = (e) => volume(+e.target.value);
   video.onvolumechange = volumeUI;
   function focus(force = !$("#player").classList.contains("focus")) {
+    if (!force && document.fullscreenElement === stage) document.exitFullscreen().catch(() => {
+    });
     $("#player").classList.toggle("focus", force);
+    if (force) {
+      stage.classList.remove("showSeek");
+      window.scrollTo(0, 0);
+    }
     controls2();
   }
   function mode(bars) {
@@ -27980,6 +28575,7 @@ function player(actions) {
   }
   async function fullscreen() {
     if (document.fullscreenElement) return document.exitFullscreen();
+    if ($("#player").classList.contains("focus") && actions.screen.supported()) return actions.screen.toggle();
     if (stage.requestFullscreen) {
       try {
         await stage.requestFullscreen();
@@ -28013,8 +28609,7 @@ function player(actions) {
     touch.reset();
   }
   function message(title, body, buttons) {
-    focus(false);
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {
+    if (document.fullscreenElement === stage) document.exitFullscreen().catch(() => {
     });
     blank.hidden = false;
     blank.innerHTML = "<h2>" + esc(title) + "</h2><p>" + esc(body) + '</p><div class="flex">' + buttons.map(
@@ -28030,9 +28625,23 @@ function player(actions) {
     line.render(null);
     controls2();
     $("#title").textContent = "";
-    message("Playback stopped", "Open a file or choose an item from your queue.", [
-      ["Open media", actions.open]
-    ]);
+    const count = actions.resumeCount();
+    const queued = actions.queued();
+    message(
+      queued ? "Playback stopped" : "Queuevid",
+      queued ? "Choose a recording or open another file." : count ? "Your previous queue is ready to resume." : "Open a file or folder to start watching.",
+      [
+        ...count ? [["Resume session (" + count + ")", actions.resumeSession]] : [],
+        ...queued ? [["Play queue", actions.restart]] : [],
+        ["Open media", actions.open],
+        ["Folders", actions.sources]
+      ]
+    );
+    if (!queued) {
+      const heading = blank.querySelector("h2");
+      heading.className = "brandTitle";
+      heading.insertAdjacentHTML("afterbegin", '<img src="./assets/icon-96.png" alt="">');
+    }
   }
   function load3(next, start = 0, autoplay = false, file = next.file) {
     prioritizePlayback(350);
@@ -28650,20 +29259,29 @@ function player(actions) {
     else if (item.frameDuration && video.videoHeight && !$("#spec").textContent.includes("fps"))
       $("#spec").textContent += "  \xB7  " + Number((1 / item.frameDuration).toFixed(2)) + " fps";
   }
-  stage.addEventListener("pointermove", wake);
+  const showSeek = () => {
+    stage.classList.add("showSeek");
+    wake();
+  };
+  stage.addEventListener("pointerdown", showSeek);
+  stage.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "mouse" && (e.movementX || e.movementY)) showSeek();
+    else wake();
+  });
+  stage.addEventListener("keydown", showSeek);
   document.addEventListener("fullscreenchange", controls2);
   const hidden = () => {
     if (software && !actions.background() && (document.hidden || document.documentElement.dataset.nativeHidden === "true")) pause();
   };
   document.addEventListener("visibilitychange", hidden);
   document.addEventListener("queuevid-visibilitychange", hidden);
-  $("#jumps").onclick = (e) => {
+  jumps.onclick = (e) => {
     const skipButton = e.target.closest("[data-skip]");
     if (skipButton) {
       skip(+skipButton.dataset.skip);
       clearTimeout(tapTimer);
-      tapTimer = setTimeout(() => jumps.hidden = true, 2800);
-    } else jumps.hidden = true;
+      tapTimer = setTimeout(hideJumps, 2800);
+    } else hideJumps();
   };
   volumeUI();
   return {
@@ -28713,7 +29331,336 @@ function player(actions) {
   };
 }
 
+// js/tabs.js
+function configureTabs({ state: state2, save: save3, deck: deck2 }) {
+  const bar = $(".paneBar");
+  const nav = bar.querySelector("[role=tablist]");
+  const tabs = () => [...nav.querySelectorAll("[role=tab]")];
+  const byName = new Map(tabs().map((button2) => [button2.dataset.act, button2]));
+  const saved = Array.isArray(state2.tabOrder) ? state2.tabOrder : [];
+  for (const name of /* @__PURE__ */ new Set([...saved, ...byName.keys()])) {
+    const button2 = byName.get(name);
+    if (!button2) continue;
+    nav.append(button2);
+    button2.title = "Hold and drag to reorder, or press Alt + Left or Right";
+    button2.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight");
+  }
+  function move(button2, index2) {
+    const list2 = tabs();
+    const from = list2.indexOf(button2);
+    if (index2 === from) return;
+    if (index2 < from) list2[index2].before(button2);
+    else list2[index2].after(button2);
+    button2.focus({ preventScroll: true });
+    state2.tabOrder = tabs().map((tab) => tab.dataset.act);
+    save3();
+    const name = button2.textContent.trim().replace(/\s+\d+$/, "");
+    toast(name + " moved to position " + (index2 + 1) + " of " + list2.length);
+  }
+  nav.addEventListener("keydown", (event) => {
+    if (event.metaKey || event.ctrlKey) return;
+    const list2 = tabs();
+    const index2 = list2.indexOf(event.target);
+    const next = { ArrowLeft: index2 - 1, ArrowRight: index2 + 1, Home: 0, End: list2.length - 1 }[event.key];
+    if (index2 < 0 || next == null) return;
+    event.preventDefault();
+    if (drag) return;
+    if (event.altKey) return move(event.target, clamp(next, 0, list2.length - 1));
+    const button2 = list2[(next + list2.length) % list2.length];
+    button2.focus({ preventScroll: true });
+    button2.click();
+  });
+  let drag;
+  let suppressClick = false;
+  nav.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0 || drag) return;
+    suppressClick = false;
+    const button2 = event.target.closest("[role=tab]");
+    if (!button2) return;
+    const { pointerId: id2, clientX: x, clientY: y } = event;
+    button2.setPointerCapture(id2);
+    const timer = setTimeout(() => {
+      if (!button2.hasPointerCapture(id2)) return finish();
+      suppressClick = true;
+      const list2 = tabs();
+      const centers = list2.map((tab) => tab.offsetLeft + tab.offsetWidth / 2);
+      const index2 = list2.indexOf(button2);
+      Object.assign(drag, { list: list2, centers, index: index2, start: centers[index2], left: button2.offsetLeft });
+      button2.classList.add("dragTab");
+    }, 350);
+    drag = { id: id2, x, y, timer, button: button2 };
+  });
+  nav.addEventListener("contextmenu", (event) => {
+    if (drag) event.preventDefault();
+  });
+  nav.addEventListener("click", (event) => {
+    if (suppressClick && event.detail) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  });
+  nav.addEventListener("pointermove", (event) => {
+    if (drag?.id !== event.pointerId) return;
+    const { x, y, list: list2, button: button2, centers, start, left } = drag;
+    const dx = event.clientX - x;
+    if (!list2) {
+      if (Math.hypot(dx, event.clientY - y) > 9) {
+        suppressClick = true;
+        finish();
+      }
+      return;
+    }
+    const center = start + dx;
+    const target = centers.reduce((best, value, i17) => Math.abs(value - center) < Math.abs(centers[best] - center) ? i17 : best, 0);
+    if (target !== drag.index) {
+      drag.index = target;
+      const order = list2.filter((tab) => tab !== button2);
+      order.splice(target, 0, button2);
+      order.forEach((tab, index2) => {
+        tab.style.order = index2;
+      });
+    }
+    const offset = clamp(left + dx, 0, nav.clientWidth - button2.offsetWidth) - button2.offsetLeft;
+    button2.style.transform = "translateX(" + offset + "px)";
+  });
+  function finish(commit2 = false) {
+    if (!drag) return;
+    const { timer, list: list2, button: button2, index: index2, id: id2 } = drag;
+    drag = null;
+    clearTimeout(timer);
+    if (button2.hasPointerCapture(id2)) button2.releasePointerCapture(id2);
+    if (!list2) return;
+    for (const tab of list2) tab.style.order = "";
+    button2.style.transform = "";
+    button2.classList.remove("dragTab");
+    if (commit2) move(button2, index2);
+  }
+  nav.addEventListener("pointerup", (event) => {
+    if (drag?.id !== event.pointerId) return;
+    const { button: button2, list: list2 } = drag;
+    finish(true);
+    if (!list2 && event.pointerType === "touch") {
+      suppressClick = true;
+      button2.click();
+    }
+  });
+  nav.addEventListener("pointercancel", (e) => {
+    if (drag?.id === e.pointerId) finish();
+  });
+  nav.addEventListener("lostpointercapture", (e) => {
+    if (drag?.id === e.pointerId) finish();
+  });
+  window.addEventListener("blur", () => finish());
+  window.addEventListener("keydown", (e) => {
+    if (drag && e.key === "Escape") {
+      e.preventDefault();
+      finish();
+    }
+  }, true);
+  const shortcut = document.createElement("button");
+  shortcut.type = "button";
+  shortcut.className = "play tabPlay";
+  shortcut.dataset.act = "play";
+  shortcut.hidden = true;
+  bar.prepend(shortcut);
+  function syncPlay() {
+    const label = deck2.playing() ? "Pause" : "Play";
+    if (shortcut.title === label) return;
+    shortcut.title = label;
+    shortcut.setAttribute("aria-label", label);
+    shortcut.innerHTML = icon(label.toLowerCase());
+  }
+  syncPlay();
+  new MutationObserver(syncPlay).observe($("#transport .play"), {
+    attributes: true,
+    attributeFilter: ["aria-label"]
+  });
+  new IntersectionObserver(([entry]) => {
+    shortcut.hidden = entry.boundingClientRect.bottom > 0 || !entry.boundingClientRect.height;
+  }).observe($("#stage"));
+  new ResizeObserver(() => {
+    $("#player").style.setProperty("--tab-height", bar.offsetHeight + "px");
+  }).observe(bar);
+}
+
+// js/screen.js
+function screenMode(state2) {
+  const root = document.documentElement;
+  const installed2 = ["standalone", "minimal-ui", "window-controls-overlay"].map(
+    (mode) => matchMedia("(display-mode: " + mode + ")")
+  );
+  const browser2 = () => location.protocol !== "queuevid:" && !navigator.standalone && !installed2.some((query2) => query2.matches);
+  const supported = () => browser2() && !!document.fullscreenEnabled && !!root.requestFullscreen;
+  const touch = matchMedia("(pointer: coarse)");
+  let offered = false;
+  function paint() {
+    const active2 = document.fullscreenElement === root;
+    for (const button2 of document.querySelectorAll('[data-act="appFull"]')) {
+      button2.hidden = !active2 && !supported();
+      button2.title = active2 ? "Show browser bars" : "Hide browser bars";
+      button2.setAttribute("aria-label", button2.title);
+      button2.innerHTML = icon(active2 ? "minimize" : "maximize");
+    }
+  }
+  async function toggle(silent = false) {
+    offered = true;
+    if (document.fullscreenElement) return document.exitFullscreen();
+    try {
+      await root.requestFullscreen({ navigationUI: "hide" });
+    } catch {
+      if (!silent) toast("This browser could not enter fullscreen. Try installing Queuevid.");
+    }
+  }
+  function onPlayerTap() {
+    if (offered || !state2.hideBrowser || !supported() || !touch.matches || document.fullscreenElement || !$("#blank").hidden) return;
+    toggle(true);
+  }
+  document.addEventListener("click", (event) => {
+    if (event.isTrusted && event.target.closest("#stage [data-act=play]")) onPlayerTap();
+  }, true);
+  document.addEventListener("fullscreenchange", () => {
+    offered = true;
+    paint();
+  });
+  for (const query2 of installed2) query2.addEventListener("change", paint);
+  function preferences() {
+    if (!supported()) return "";
+    return '<button class="option" data-close data-act="appFull"></button>' + (touch.matches ? '<label class="check"><input type="checkbox" id="autoFull" ' + (state2.hideBrowser ? "checked" : "") + "> Hide browser bars on the first player tap</label>" : "");
+  }
+  function bind(save3) {
+    paint();
+    const action = $("#modal [data-act=appFull]");
+    if (action) action.append(action.title);
+    const input = $("#autoFull");
+    if (input) input.onchange = () => {
+      state2.hideBrowser = input.checked;
+      if (input.checked) offered = false;
+      save3();
+    };
+  }
+  paint();
+  return { supported, toggle, preferences, bind, onPlayerTap };
+}
+
+// js/session.js
+function sessions(state2) {
+  let pending3 = null;
+  const tokenKey = "queuevid.tab:" + new URL(".", document.baseURI).pathname;
+  let token;
+  try {
+    token = sessionStorage.getItem(tokenKey) || crypto.randomUUID();
+    sessionStorage.setItem(tokenKey, token);
+  } catch {
+  }
+  function restore2(items2, saved) {
+    const legacy = !Object.hasOwn(saved, "savedSession");
+    Object.assign(state2, saved);
+    for (const item of items2) {
+      item.inLibrary ??= legacy;
+      item.inReview ??= legacy;
+    }
+    const snapshot2 = legacy ? { queue: state2.queue, index: state2.index, stopped: state2.stopped, repeat: state2.repeat } : saved.savedSession;
+    delete state2.savedSession;
+    reset();
+    if (!state2.rememberSession || !snapshot2?.queue?.length) return;
+    const known = new Set(items2.map((item) => item.id));
+    pending3 = { ...snapshot2, queue: snapshot2.queue.filter((id2) => known.has(id2)) };
+    if (!pending3.queue.length) return forget();
+    pending3.index = Math.max(0, Math.min(pending3.index || 0, pending3.queue.length - 1));
+    if (legacy || token && pending3.owner === token) resume();
+  }
+  function reset() {
+    state2.queue = [];
+    state2.index = -1;
+    state2.repeat = 0;
+    state2.stopped = true;
+    forget();
+  }
+  function forget() {
+    pending3 = null;
+  }
+  function count() {
+    return state2.rememberSession && !state2.queue.length ? pending3?.queue.length || 0 : 0;
+  }
+  function resume() {
+    if (!count()) return false;
+    const { queue: queue2, index: index2, stopped, repeat } = pending3;
+    Object.assign(state2, { queue: queue2, index: index2, stopped, repeat: repeat || 0 });
+    forget();
+    return true;
+  }
+  function exclude(ids) {
+    if (!pending3) return;
+    const before = pending3.queue.slice(0, pending3.index).filter((id2) => !ids.has(id2)).length;
+    pending3.queue = pending3.queue.filter((id2) => !ids.has(id2));
+    pending3.index = Math.min(before, pending3.queue.length - 1);
+    if (!pending3.queue.length) forget();
+  }
+  function snapshot(items2) {
+    if (state2.queue.length || !state2.rememberSession) forget();
+    const { queue: queue2, index: index2, repeat, stopped, ...settings2 } = state2;
+    const savedSession = !state2.rememberSession ? null : queue2.length ? { queue: [...queue2], index: index2, repeat, stopped, owner: token } : pending3;
+    const kept = new Set(savedSession?.queue);
+    for (const list2 of state2.playlists) for (const id2 of list2.ids) kept.add(id2);
+    return {
+      items: items2.filter((item) => item.inReview || item.inLibrary || kept.has(item.id)),
+      session: { ...settings2, queue: [], index: -1, repeat: 0, stopped: true, savedSession }
+    };
+  }
+  return { includes: (ids) => pending3?.queue.some((id2) => ids.has(id2)), restore: restore2, count, resume, reset, forget, exclude, snapshot };
+}
+
 // js/queue.js
+function folderPaths(folder3) {
+  const path = /^(?:[A-Za-z]:|\\\\)/.test(folder3) ? folder3.replace(/\\/g, "/") : folder3;
+  const root = path.match(/^(?:sftp:\/\/[^/]+|\/\/[^/]+\/[^/]+|[A-Za-z]:|\/)/)?.[0] || "";
+  const paths = root ? [root] : [];
+  let parent = root;
+  for (const part of path.slice(root.length).split("/")) {
+    if (!part) continue;
+    parent += (parent && parent !== "/" ? "/" : "") + part;
+    paths.push(parent);
+  }
+  return paths;
+}
+function chooseFolderRemoval(files2, scope3, remove2, initialMedia) {
+  const folders = /* @__PURE__ */ new Map();
+  const choices = /* @__PURE__ */ new Set();
+  for (const file of files2) {
+    if (!file?.folder || folders.has(file.id)) continue;
+    const paths2 = folderPaths(file.folder);
+    folders.set(file.id, paths2);
+    for (const path of paths2) choices.add(path);
+  }
+  if (!choices.size) return toast("No folder information available");
+  const paths = [...choices].sort((a, b2) => a.localeCompare(b2));
+  const box = modal(
+    "Remove folder from " + scope3,
+    '<div class="item"><label for="removeFolder">Folder</label><select id="removeFolder" style="max-width:100%">' + paths.map((path, i17) => '<option value="' + i17 + '">' + esc(path) + "</option>").join("") + '</select></div><label class="check"><input type="checkbox" checked>Include subfolders</label><p aria-live="polite"></p><p>Original files stay on disk.</p><div class="actions"><button data-close>Cancel</button><button class="primary">Remove</button></div>'
+  );
+  const picker2 = box.querySelector("select");
+  const recursive = box.querySelector("input");
+  const button2 = box.querySelector(".primary");
+  const initial = folders.get(initialMedia?.id) || folders.values().next().value;
+  picker2.selectedIndex = paths.indexOf(initial.at(-1));
+  let targets = [];
+  function update2() {
+    const path = paths[picker2.selectedIndex];
+    targets = files2.filter((file) => {
+      const parts = folders.get(file?.id);
+      return recursive.checked ? parts?.includes(path) : parts?.at(-1) === path;
+    });
+    const count = targets.length;
+    box.querySelector("p").textContent = "Remove " + count + (count === 1 ? " entry" : " entries") + " under \u201C" + path + "\u201D from " + scope3 + "?";
+    button2.disabled = !count;
+  }
+  picker2.onchange = recursive.onchange = update2;
+  update2();
+  button2.onclick = () => {
+    box.close();
+    run(() => remove2(targets));
+  };
+}
 function queue(state2, actions) {
   const rows = $("#rows"), bottom = $("#sidebottom");
   const names2 = [
@@ -28858,19 +29805,47 @@ function queue(state2, actions) {
     }
     persist();
   }
-  function removeAt(index2) {
-    const ids = entries();
-    ids.splice(index2, 1);
-    if (tab === "queue") {
-      if (index2 === state2.index) {
-        if (ids.length) goto(Math.min(index2, ids.length - 1), actions.playing());
-        else {
-          state2.index = -1;
-          actions.stop();
-        }
-      } else if (index2 < state2.index) state2.index--;
-    } else anchor = Math.max(0, Math.min(anchor, ids.length - 1));
+  function removeEntries(matches, playlist = selected, advance = true) {
+    const ids = playlist ? playlist.ids : state2.queue;
+    const cursor = playlist ? anchor : state2.index;
+    let next = cursor, removedCurrent = false;
+    const kept = ids.filter((id2, i17) => {
+      if (!matches(id2, i17)) return true;
+      if (i17 < cursor) next--;
+      if (i17 === cursor) removedCurrent = true;
+      return false;
+    });
+    if (ids.length === kept.length) return;
+    next = Math.min(next, kept.length - 1);
+    if (playlist) {
+      playlist.ids = kept;
+      anchor = Math.max(0, next);
+    } else {
+      state2.queue = kept;
+      state2.index = next;
+      if (removedCurrent) {
+        const current = actions.current();
+        const duplicate = current && current.id === ids[cursor] ? kept.indexOf(current.id) : -1;
+        if (duplicate >= 0) state2.index = duplicate;
+        else if (advance && kept.length && current) goto(next, actions.playing());
+        else actions.stop();
+      }
+    }
     persist();
+  }
+  function removeIds(ids) {
+    const removed = new Set(ids);
+    removeEntries((id2) => removed.has(id2), null, false);
+  }
+  function removeFolder2(media) {
+    const ids = entries();
+    const lookup = new Map(actions.items().map((file) => [file.id, file]));
+    const scope3 = selected ? "playlist \u201C" + selected.name + "\u201D" : "Queue";
+    chooseFolderRemoval(ids.map((id2) => lookup.get(id2)), scope3, (files2) => {
+      if (ids !== entries()) return toast("The list changed. Choose a folder again.");
+      const removed = new Set(files2.map((file) => file.id));
+      removeEntries((id2) => removed.has(id2));
+    }, media);
   }
   function updateItem(target) {
     const ids = entries();
@@ -28898,6 +29873,14 @@ function queue(state2, actions) {
     const status2 = media.demo != null ? media.demo === 0 ? "900p" : "540p" : !media.file && !media.offline && !media.linkedPath ? "Reconnect" : media.status;
     return '<article draggable="true" class="qRow ' + (current ? "current" : "") + '" data-pos="' + i17 + '"><span class="grip">' + icon("grip-vertical") + '</span><button class="info" title="' + esc(media.name) + '"><span class="poster">' + (poster2 ? '<img alt="" draggable="false" src="' + esc(poster2) + '">' : icon("audio-lines")) + (current && tab === "queue" ? "<em><b></b><b></b><b></b></em>" : "") + (media.duration ? "<time>" + fmt(media.duration) + "</time>" : "") + '</span><span class="grow"><span class="qTitle ellipsis">' + esc(media.title) + '</span><span class="qMeta ellipsis">' + esc(type) + " &nbsp;\xB7&nbsp; " + esc(status2) + '</span></span></button><button data-act="rowMenu" aria-label="Options for ' + esc(media.title) + '">' + icon("ellipsis-vertical") + "</button></article>";
   }
+  function emptyList() {
+    if (selected) {
+      return '<div class="empty">' + icon("list-music") + "This playlist is empty. Use Add to playlist on any file.</div>";
+    }
+    const count = actions.resumeCount?.() || 0;
+    const resume = count && actions.resumeSession ? '<button class="secondary" data-act="resumeSession">Resume session \xB7 ' + count + (count === 1 ? " file" : " files") + "</button>" : "";
+    return '<div class="empty">' + icon("list-video") + 'Your queue is empty.<div class="queueActions"><button class="primary" data-act="' + (actions.pick ? "pickQueueFiles" : "open") + '">Open files</button>' + resume + "</div></div>";
+  }
   function render() {
     btn("queueMenu").hidden = tab === "lists" && !selected;
     btn("queueMenu").title = tab === "lists" ? "Playlist options" : "Queue options";
@@ -28920,12 +29903,15 @@ function queue(state2, actions) {
       return row(media, i17);
     }).join("");
     const title = selected ? '<button data-act="backToLists" class="listName">' + icon("chevron-left") + '<span class="ellipsis">' + esc(selected.name) + "</span></button>" : "";
-    rows.innerHTML = title + (html || '<div class="empty">' + icon("list-video") + "Choose media from your library or open new files.</div>");
+    rows.innerHTML = title + (html || emptyList());
     for (const image of rows.querySelectorAll(".poster img")) {
       const pos = Number(image.closest("[data-pos]").dataset.pos);
       actions.thumbnails.watch(image, lookup.get(ids[pos]));
     }
-    bottom.innerHTML = selected ? '<button class="add" data-act="playList">' + icon("play") + 'Play from selected</button><button data-act="appendList">' + icon("list-end") + "Add all to queue</button>" : '<button class="add" data-act="addFiles">' + icon("plus") + 'Add to queue</button><div class="flex"><span class="grow">' + ids.length + " " + (ids.length === 1 ? "file" : "files") + " &nbsp;\xB7&nbsp; " + fmt(total) + '</span><button data-act="newList" title="Save queue as playlist">' + icon("list-plus") + '</button><button data-act="shuffle" title="Shuffle queue">' + icon("shuffle") + '</button><button class="' + (state2.repeat ? "on" : "") + '" data-act="repeat" title="' + names2[state2.repeat] + '">' + icon(state2.repeat === 1 || state2.repeat === 3 ? "repeat-1" : "repeat") + "</button></div>";
+    bottom.innerHTML = selected ? '<button class="add" data-act="playList">' + icon("play") + 'Play from selected</button><button data-act="appendList">' + icon("list-end") + "Add all to queue</button>" : '<button class="add" data-act="addFiles">' + icon("plus") + 'Add to queue</button><div class="flex"><span class="grow">' + ids.length + " " + (ids.length === 1 ? "file" : "files") + " &nbsp;\xB7&nbsp; " + fmt(total) + '</span><button data-act="newList" title="Save queue as playlist">' + icon("list-plus") + '</button><button data-act="shuffle" title="Shuffle queue">' + icon("shuffle") + '</button><button class="' + (state2.repeat ? "on" : "") + '" data-act="repeat" title="' + names2[state2.repeat] + '">' + icon(state2.repeat === 1 || state2.repeat === 3 ? "repeat-1" : "repeat") + "</button>" + (actions.endSession && (ids.length || actions.resumeCount?.()) ? '<button data-act="endSession" title="End session" aria-label="End session">' + icon("circle-x") + "<span>End session</span></button>" : "") + "</div>";
+    if (selected && !ids.length) {
+      for (const button2 of bottom.querySelectorAll("button")) button2.disabled = true;
+    }
   }
   rows.addEventListener("click", (e) => {
     const el2 = e.target.closest("[data-pos]");
@@ -28938,7 +29924,8 @@ function queue(state2, actions) {
       actions.menu(e, media, [
         i17 > 0 && ["move-up", "Move up", () => reorder(i17, i17 - 1)],
         i17 < entries().length - 1 && ["move-down", "Move down", () => reorder(i17, i17 + 1)],
-        ["x", selected ? "Remove from playlist" : "Remove from queue", () => removeAt(i17)]
+        ["x", selected ? "Remove from playlist" : "Remove from queue", () => removeEntries((_, index2) => index2 === i17)],
+        media.folder && ["folder", selected ? "Remove folder from playlist\u2026" : "Remove folder from queue\u2026", () => removeFolder2(media)]
       ]);
     } else if (selected) {
       anchor = i17;
@@ -28981,10 +29968,13 @@ function queue(state2, actions) {
     persist();
   }
   function queueMenu(el2) {
+    const ids = new Set(entries());
+    const folderAction = actions.items().some((file) => file.folder && ids.has(file.id)) && ["folder", "Remove a folder\u2026", () => removeFolder2()];
     popup(
       el2,
       selected ? [
-        ["play", "Play playlist", () => setQueue(selected.ids)],
+        selected.ids.length > 0 && ["play", "Play playlist", () => setQueue(selected.ids)],
+        folderAction,
         [
           "pencil",
           "Rename playlist",
@@ -28995,8 +29985,8 @@ function queue(state2, actions) {
         ],
         [
           "trash-2",
-          "Delete playlist",
-          () => confirmAction("Delete playlist?", selected.name, "Delete", () => {
+          "Remove playlist",
+          () => confirmAction("Remove playlist?", "Remove \u201C" + selected.name + "\u201D? Files and other lists stay unchanged.", "Remove", () => {
             state2.playlists.splice(state2.playlists.indexOf(selected), 1);
             selectList();
             persist();
@@ -29008,12 +29998,13 @@ function queue(state2, actions) {
         ["library", "Choose from library", actions.library],
         ["circle-check", "Mark reviewed and play next", () => actions.reviewNext(actions.current())],
         ["square", "Stop and close file", actions.stop],
-        [
+        folderAction,
+        ids.size > 0 && [
           "trash-2",
           "Clear queue",
           () => confirmAction(
             "Clear queue?",
-            "Keep all items in your library.",
+            "Files and other lists stay unchanged.",
             "Clear queue",
             () => setQueue([])
           ),
@@ -29029,6 +30020,7 @@ function queue(state2, actions) {
       else selectQueue();
     },
     updateItem,
+    removeIds,
     setQueue,
     move,
     open,
@@ -29037,6 +30029,9 @@ function queue(state2, actions) {
     repeat,
     repeatLabel: () => names2[state2.repeat],
     commands: {
+      pickQueueFiles: () => actions.pick?.(),
+      resumeSession: () => actions.resumeSession?.(),
+      endSession: () => actions.endSession?.(),
       backToLists: () => selectList(),
       newList: () => newList(),
       shuffle,
@@ -29065,8 +30060,8 @@ var isAudio = (item) => /^audio\//.test(item.type || item.file?.type) || /\.(mp3
 var disconnected = (item) => !item.file && !item.offline && !item.linkedPath && !item.demo && item.demo !== 0;
 var fileTitle = (item) => item.title || item.name;
 var lengthText = (item) => item.duration ? fmt(item.duration) : "\u2014";
-function button(key, glyph, label, text = "") {
-  return `<button data-lib="${key}" aria-label="${esc(label)}" title="${esc(label)}">${icon(glyph)}${esc(text)}</button>`;
+function button(key2, glyph, label, text = "") {
+  return `<button data-lib="${key2}" aria-label="${esc(label)}" title="${esc(label)}">${icon(glyph)}${esc(text)}</button>`;
 }
 function options2(values, selected) {
   return values.map((value) => `<option${value === selected ? " selected" : ""}>${esc(value)}</option>`).join("");
@@ -29085,9 +30080,9 @@ function fileDetails(item) {
     ["Filename", item.name],
     ["Folder", item.folder],
     ["Length", lengthText(item)],
-    ...["created", "modified", "opened", "watched"].map((key, index2) => [
+    ...["created", "modified", "opened", "watched"].map((key2, index2) => [
       ["Created", "Modified", "Last opened", "Last watched"][index2],
-      item[key] ? new Date(item[key]).toLocaleString() : null
+      item[key2] ? new Date(item[key2]).toLocaleString() : null
     ]),
     ["Review status", item.status],
     ["File size", item.size ? (item.size / 1048576).toFixed(2) + " MiB" : null]
@@ -29264,11 +30259,11 @@ function library(actions) {
         ...(item.ranges || []).map((range) => range.name)
       ].some((text) => text?.toLowerCase().includes(query2));
     });
-    const key = sort.value;
-    if (key === "order") return descending ? items2.reverse() : items2;
+    const key2 = sort.value;
+    if (key2 === "order") return descending ? items2.reverse() : items2;
     return items2.sort((a, b2) => {
-      if (!a[key] || !b2[key]) return Number(!!b2[key]) - Number(!!a[key]);
-      const delta = key === "name" || key === "folder" ? collator.compare(a[key], b2[key]) : a[key] - b2[key];
+      if (!a[key2] || !b2[key2]) return Number(!!b2[key2]) - Number(!!a[key2]);
+      const delta = key2 === "name" || key2 === "folder" ? collator.compare(a[key2], b2[key2]) : a[key2] - b2[key2];
       return descending ? -delta : delta;
     });
   }
@@ -29286,7 +30281,8 @@ function library(actions) {
       ${button("next", "list-start", "Play next", "Play next")}${button("last", "list-end", "Add to end", "Add to end")}
       ${button("playlist", "list-plus", "Add to playlist", "Add to playlist")}
       <select aria-label="Mark selected files"><option value="" disabled selected>Mark as\u2026</option>${options2(statuses)}</select>
-      ${button("remove", "trash-2", "Remove from library")}<div class="grow"></div>${button("cancel", "x", "Clear selection")}` : "";
+      ${button("share", review ? "library" : "list-checks", review ? "Add to Library" : "Add to Review", review ? "Add to Library" : "Add to Review")}
+      ${button("remove", "trash-2", review ? "Remove from Review" : "Remove from Library")}<div class="grow"></div>${button("cancel", "x", "Clear selection")}` : "";
   }
   function setSize() {
     const size = preferences.librarySize;
@@ -29377,7 +30373,7 @@ function library(actions) {
     const isList = mode === "compact" || mode === "detailed";
     const headers = Object.entries(columns).slice(0, mode === "compact" ? 2 : 4);
     const header = isList && visible.length ? `<div class="lib-columns">${headers.map(
-      ([key, label]) => `<button data-sort="${key}">${label}${sort.value === key ? direction.innerHTML : ""}</button>`
+      ([key2, label]) => `<button data-sort="${key2}">${label}${sort.value === key2 ? direction.innerHTML : ""}</button>`
     ).join("")}</div>` : "";
     results.innerHTML = header + visible.map((item, i17) => {
       const content = review ? reviewRow(item) : isList ? listRow(item, mode === "detailed") : card(item);
@@ -29395,8 +30391,8 @@ function library(actions) {
     if (previous && mode === "cards" && rows.has(previous.id)) expand(previous);
     if (!visible.length) {
       const empty = !actions.items().length;
-      results.innerHTML = `<div class="empty">${icon(empty ? "folder-open" : "search")}${empty ? "Open a video or audio file to begin." : "No files match these filters."}<br>
-        ${empty ? '<button class="secondary" data-act="sources">Open locations</button>' : '<button class="secondary" data-lib="clear">Clear filters</button>'}</div>`;
+      results.innerHTML = `<div class="empty">${icon(empty ? "folder-open" : "search")}${empty ? review ? "Add files here or save a review note or range." : "Choose which files to keep in your library." : "No files match these filters."}<br>
+        ${empty ? '<div class="collect"><button class="secondary" data-act="collectionFiles">Add files</button> <button class="secondary" data-act="collectionFolder">Add folder</button></div>' : '<button class="secondary" data-lib="clear">Clear filters</button>'}</div>`;
     }
     syncSelection();
   }
@@ -29432,7 +30428,6 @@ function library(actions) {
   }
   function locate3(item) {
     clearFilters();
-    review = false;
     folder3 = item.folder || "";
     highlighted = item.id;
     render();
@@ -29450,9 +30445,9 @@ function library(actions) {
     anchor = item.id;
     syncSelection();
   }
-  function orderBy(key) {
-    descending = sort.value === key ? !descending : recentFirst.includes(key);
-    sort.value = key;
+  function orderBy(key2) {
+    descending = sort.value === key2 ? !descending : recentFirst.includes(key2);
+    sort.value = key2;
     render();
   }
   sort.onchange = () => {
@@ -29495,10 +30490,11 @@ function library(actions) {
     render();
   };
   selection.onclick = (event) => {
-    const key = event.target.closest("[data-lib]")?.dataset.lib;
-    if (!key) return;
-    if (key === "remove") return actions.remove(selected());
-    if (key !== "cancel") actions.add(selected(), key);
+    const key2 = event.target.closest("[data-lib]")?.dataset.lib;
+    if (!key2) return;
+    if (key2 === "remove") return actions.remove(selected());
+    if (key2 === "share") return actions.share(selected(), review ? "library" : "review");
+    if (key2 !== "cancel") actions.add(selected(), key2);
     picked.clear();
     syncSelection();
   };
@@ -29545,8 +30541,8 @@ function library(actions) {
       return;
     }
     if (target.dataset.sort) return orderBy(target.dataset.sort);
-    const key = target.dataset.lib;
-    if (key === "clear") {
+    const key2 = target.dataset.lib;
+    if (key2 === "clear") {
       clearFilters();
       render();
       return;
@@ -29554,12 +30550,12 @@ function library(actions) {
     const row = target.closest("[data-row]");
     if (!row) return;
     const item = visible[row.dataset.row];
-    if (target.type === "checkbox" || picked.size && ["seek", "open", "wave", "expand", "resume"].includes(key)) {
+    if (target.type === "checkbox" || picked.size && ["seek", "open", "wave", "expand", "resume"].includes(key2)) {
       return toggle(item, event.shiftKey);
     }
     const note2 = item.notes?.[target.closest("[data-note]")?.dataset.note];
     const range = item.ranges?.[target.closest("[data-range]")?.dataset.range];
-    switch (key) {
+    switch (key2) {
       case "expand":
         expand(item);
         break;
@@ -29646,6 +30642,128 @@ function library(actions) {
   return { show, render, update: update2, selected, locate: locate3, current };
 }
 
+// js/player-window.js
+function playerWindow(player2, stage, paneBar, state2, save3, snap) {
+  const frame = document.createElement("div");
+  frame.id = "playerWindow";
+  frame.innerHTML = `
+    <div class="windowBar" data-controls>
+      <div class="windowMove" tabindex="0" role="group" aria-label="Move player with arrow keys" title="Drag or use arrow keys to move the player">
+        ${icon("grip-vertical")}Player
+      </div>
+      <button type="button" class="windowPip" hidden>${icon("picture-in-picture-2")}</button>
+      <button type="button" class="windowSnap" title="Snap player above tabs" aria-label="Snap player above tabs">${icon("arrow-down")}</button>
+    </div>
+    <div class="windowResize" tabindex="0" role="group" title="Drag or use arrow keys to resize" aria-label="Resize player with arrow keys" data-controls></div>`;
+  stage.before(frame);
+  const handle = frame.querySelector(".windowResize");
+  handle.before(stage);
+  const bar = frame.querySelector(".windowBar");
+  const pip = frame.querySelector(".windowPip");
+  const video = $("#video");
+  frame.querySelector(".windowSnap").onclick = snap;
+  function updatePip() {
+    const active2 = document.pictureInPictureElement === video;
+    pip.hidden = !document.pictureInPictureEnabled || !video.requestPictureInPicture || !video.videoWidth || video.disablePictureInPicture || ["software", "slides"].includes(stage.dataset.playback);
+    pip.setAttribute("aria-pressed", String(active2));
+    pip.title = active2 ? "Return video to Queuevid" : "Open in picture-in-picture";
+    pip.setAttribute("aria-label", pip.title);
+  }
+  pip.onclick = () => run(() => document.pictureInPictureElement === video ? document.exitPictureInPicture() : video.requestPictureInPicture());
+  for (const event of ["loadedmetadata", "resize", "emptied", "enterpictureinpicture", "leavepictureinpicture"]) {
+    video.addEventListener(event, updatePip);
+  }
+  new MutationObserver(updatePip).observe(stage, { attributes: true, attributeFilter: ["data-playback"] });
+  updatePip();
+  let bounds, current;
+  const ratio = 16 / 9;
+  const fraction = (value, fallback) => Number.isFinite(value) ? clamp(value, 0, 1) : fallback;
+  function position(point) {
+    const { left, top, width, height, preferred, controls: controls2 } = bounds;
+    const max = Math.min(width, Math.max(380, (height - controls2) * ratio));
+    const w = Math.round(clamp(fraction(point.width, preferred / width) * width, 380, max));
+    const h = Math.min(Math.round(w / ratio) + controls2, height);
+    const x = Math.round(fraction(point.x, 1) * (width - w));
+    const y = Math.round(fraction(point.y, 0) * (height - h));
+    current = { x, y, w, h };
+    frame.style.left = left + x + "px";
+    frame.style.top = top + y + "px";
+    frame.style.width = w + "px";
+    frame.style.setProperty("--window-height", h - bounds.toolbar + "px");
+    const start = width - x - w >= 470 ? x + w + 16 : 0;
+    const end = x >= 470 ? width - x + 16 : 0;
+    const right = end && (!start || end < start);
+    player2.style.setProperty("--list-start", (right ? 0 : start) + "px");
+    player2.style.setProperty("--list-end", (right ? end : 0) + "px");
+    player2.style.setProperty("--list-clearance", (!start && !end ? h + 16 : 0) + "px");
+  }
+  function place(height, preferred, barSpace) {
+    const rect = player2.getBoundingClientRect();
+    const top = Math.ceil(paneBar.getBoundingClientRect().bottom) + 10;
+    const width = Math.floor(rect.width);
+    const maxWidth = {
+      compact: Math.min(width * 0.36, width - 480),
+      balanced: Math.min(width * 0.49, width - 480),
+      large: width - 480,
+      custom: width
+    }[state2.playerSize];
+    bounds = {
+      left: rect.left,
+      top,
+      width,
+      height: Math.max(196, height - top - 10),
+      preferred: Math.min(preferred * ratio, maxWidth),
+      toolbar: bar.offsetHeight,
+      controls: bar.offsetHeight + barSpace
+    };
+    position(state2.floatingWindow ?? {});
+    player2.classList.toggle("short-player", current.h - bounds.controls < 156);
+  }
+  function adjust(from, dx, dy2, resize) {
+    const { width, height } = bounds;
+    const change = Math.abs(dx) > Math.abs(dy2 * ratio) ? dx : dy2 * ratio;
+    const w = resize ? clamp(from.w + change, 380, width) : from.w;
+    const h = Math.round(w / ratio) + bounds.controls;
+    const point = {
+      width: w / width,
+      x: (from.x + (resize ? 0 : dx)) / Math.max(1, width - w),
+      y: (from.y + (resize ? 0 : dy2)) / Math.max(1, height - h)
+    };
+    position(point);
+    state2.floatingWindow = {
+      width: current.w / width,
+      x: current.x / Math.max(1, width - current.w),
+      y: current.y / Math.max(1, height - current.h)
+    };
+  }
+  for (const grip of [frame.querySelector(".windowMove"), handle]) {
+    const resize = grip === handle;
+    let drag;
+    grip.onpointerdown = (event) => {
+      if (!event.isPrimary || event.button !== 0) return;
+      grip.setPointerCapture(event.pointerId);
+      drag = { from: current, x: event.clientX, y: event.clientY, id: event.pointerId };
+    };
+    grip.onpointermove = (event) => {
+      if (event.pointerId !== drag?.id) return;
+      adjust(drag.from, event.clientX - drag.x, event.clientY - drag.y, resize);
+    };
+    grip.onlostpointercapture = () => {
+      drag = null;
+      save3();
+    };
+    grip.onkeydown = (event) => {
+      const step = event.shiftKey ? 48 : 12;
+      const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
+      if (!delta) return;
+      event.preventDefault();
+      adjust(current, ...delta, resize);
+      save3();
+    };
+  }
+  return { place };
+}
+
 // js/workspace.js
 function workspace(state2, deck2, save3) {
   const player2 = $("#player");
@@ -29659,20 +30777,30 @@ function workspace(state2, deck2, save3) {
   const desk = $("#desk");
   const paneBar = $(".paneBar");
   const header = $("#bar");
+  const desktop4 = matchMedia("(min-width: 960px) and (min-height: 480px) and (hover: hover) and (pointer: fine)");
+  const floatingPlayer = playerWindow(player2, stage, paneBar, state2, save3, togglePin);
+  let confirmPop;
   const blank = $("#blank");
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   blank.setAttribute("data-controls", "");
   let revealTimeline = false;
   function resize() {
-    const focused = player2.classList.contains("focus") || !!document.fullscreenElement;
-    const pinned = state2.pinned !== false;
+    const focused = player2.classList.contains("focus") || document.fullscreenElement === stage;
+    const floating = !focused && desktop4.matches && state2.desktopPlacement === "floating";
+    const pinned = desktop4.matches ? state2.desktopPlacement !== "scroll" : state2.pinned !== false;
+    player2.classList.toggle("floating", floating);
+    player2.classList.toggle("pinned", pinned);
+    if (focused || !desktop4.matches) cancelConfirmation();
+    updatePin(floating, pinned);
     const viewport = window.visualViewport;
     const height = viewport && viewport.scale === 1 && viewport.height > 265 ? Math.floor(Math.min(innerHeight, viewport.height)) : innerHeight;
     const available2 = height - header.offsetHeight - parseFloat(getComputedStyle(player2.parentElement).paddingTop);
     const budget = available2 - $("#sharedTools").offsetHeight - paneBar.offsetHeight;
-    const bars = state2.bars && (focused || !pinned || budget >= 338);
+    const bars = !!state2.bars && (focused || !pinned || budget >= (floating ? 400 : 338));
     if (stage.classList.contains("bars") !== bars) deck2.mode(bars);
     if (focused) return;
+    player2.style.setProperty("--room", available2 + "px");
+    if (pinned && window.scrollY && (!viewport || viewport.scale === 1)) window.scrollTo(0, 0);
     const barSpace = bars ? $("#topOverlay").offsetHeight + $("#bottomOverlay").offsetHeight : 0;
     const minimum = Math.max(
       100,
@@ -29687,22 +30815,35 @@ function workspace(state2, deck2, save3) {
     if (state2.playerSize === "compact") picture = Math.min(Math.round(fullWidth * 0.74), picture);
     const reserve = clamp(Math.floor(budget * 0.42), 96, 184);
     const strip = timeline2.offsetHeight;
-    const inList = pinned && !timeline2.hidden && budget - strip < minimum + reserve;
+    const inList = pinned && !timeline2.hidden && budget - strip < (floating ? 280 + barSpace : minimum + reserve);
     if (inList && timeline2.parentNode !== workspace2) workspace2.prepend(timeline2);
     else if (!inList && timeline2.parentNode !== desk) desk.append(timeline2);
     if (inList && revealTimeline) workspace2.scrollTop = 0;
     revealTimeline = false;
+    if (floating) {
+      player2.classList.remove("short-list");
+      floatingPlayer.place(height, picture, barSpace);
+      return;
+    }
     const limit = budget - (inList ? 0 : strip) - reserve;
     const stageHeight = Math.max(minimum, Math.min(picture + barSpace, pinned ? limit : Infinity));
     player2.style.setProperty("--stage-height", stageHeight + "px");
-    player2.style.setProperty("--room", available2 + "px");
-    player2.classList.toggle("pinned", pinned);
     player2.classList.toggle("short-player", pinned && stageHeight < 156);
     player2.classList.toggle("short-list", pinned && budget - stageHeight - (inList ? 0 : strip) < 200);
-    if (pinned && window.scrollY && (!viewport || viewport.scale === 1)) window.scrollTo(0, 0);
-    pin.classList.toggle("on", pinned);
-    pin.setAttribute("aria-pressed", String(pinned));
-    pin.title = pinned ? "Unpin player while browsing" : "Pin player at the top";
+  }
+  function updatePin(floating, pinned) {
+    const action = floating ? "snap" : confirmPop ? "pop" : pinned ? "unpin" : "pin";
+    if (pin.dataset.action === action) return;
+    pin.dataset.action = action;
+    pin.innerHTML = icon(floating ? "arrow-down" : confirmPop ? "arrow-up" : "pin");
+    pin.classList.toggle("on", !floating && pinned);
+    pin.setAttribute("aria-pressed", String(!floating && pinned));
+    pin.title = {
+      snap: "Snap player above tabs",
+      pop: "Tap again to pop out the player",
+      unpin: "Unpin player while browsing",
+      pin: "Pin player at the top"
+    }[action];
     pin.setAttribute("aria-label", pin.title);
   }
   let pending3;
@@ -29712,7 +30853,17 @@ function workspace(state2, deck2, save3) {
   }
   const observer = new ResizeObserver(schedule);
   for (const el2 of [$("#bar"), $("#sharedTools"), $("#timeline"), $("#topOverlay"), $("#bottomOverlay"), $(".paneBar")]) observer.observe(el2);
-  new MutationObserver(schedule).observe(player2, { attributes: true, attributeFilter: ["class"] });
+  let focusMode = player2.classList.contains("focus");
+  new MutationObserver(() => {
+    if (focusMode === player2.classList.contains("focus")) return;
+    focusMode = !focusMode;
+    resize();
+  }).observe(player2, { attributes: true, attributeFilter: ["class"] });
+  desktop4.addEventListener("change", () => {
+    if ($("#placement")) syncPlacement();
+    schedule();
+  });
+  $("#modal").addEventListener("close", schedule);
   new MutationObserver(schedule).observe($("#blank"), { attributes: true, attributeFilter: ["hidden"] });
   window.addEventListener("resize", schedule);
   window.addEventListener("pageshow", schedule);
@@ -29753,16 +30904,6 @@ function workspace(state2, deck2, save3) {
       workspace2.scrollTop = offsets.get(name) || 0;
     };
   }
-  $(".paneBar nav").onkeydown = (event) => {
-    const index2 = tabs.indexOf(event.target);
-    const next = { ArrowLeft: index2 - 1, ArrowRight: index2 + 1, Home: 0, End: tabs.length - 1 }[event.key];
-    if (index2 < 0 || next == null) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const tab = tabs[(next + tabs.length) % tabs.length];
-    tab.focus({ preventScroll: true });
-    tab.click();
-  };
   function components() {
     return `<div class="layoutOptions">
       <div class="item"><label for="sizing">Player size</label>
@@ -29773,12 +30914,27 @@ function workspace(state2, deck2, save3) {
         <input id="pictureHeight" type="range" min="20" max="85" step="1">
       </div>
       <div class="item"><label for="mode">Player controls</label><select id="mode"><option value="overlay">Video overlay</option><option value="bars">Menu bars</option></select></div>
+      <div class="item"><label for="placement">Player position</label>
+        <select id="placement">
+          <option value="floating">Floating</option>
+          <option value="scroll">Scroll with list</option>
+          <option value="pinned">Pinned above tabs</option>
+        </select>
+      </div>
       <label class="check"><input id="pinned" type="checkbox"> Pin player at the top</label>
       <label class="check"><input id="ambient" type="checkbox"> Soft background beside video</label>
       <label class="check"><input id="filmOpen" type="checkbox"> Show timeline and waveform</label>
-      <p>On short screens the timeline can scroll with the list. Player controls may overlay the video to keep the tabs visible.</p>
+      <p id="layoutHint"></p>
+      <button type="button" id="tapSettings" class="option">${icon("sliders-vertical")}Tap controls</button>
       <button type="button" id="resetLayout" class="secondary">${icon("rotate-ccw")}Reset layout</button>
     </div>`;
+  }
+  function syncPlacement() {
+    $("#placement").parentElement.hidden = !desktop4.matches;
+    $("#placement").value = state2.desktopPlacement;
+    $("#pinned").parentElement.hidden = desktop4.matches;
+    $("#pinned").checked = state2.pinned;
+    $("#layoutHint").textContent = desktop4.matches ? "Drag the player by its top bar. Drag the lower right corner to resize it." : "On short screens the timeline can scroll with the list. Controls may overlay the video to keep the tabs visible.";
   }
   function bind() {
     const field = $("#sizing");
@@ -29789,7 +30945,7 @@ function workspace(state2, deck2, save3) {
       height.value = state2.playerPercent;
       $("#customHeight output").value = state2.playerPercent + "%";
       $("#mode").value = state2.bars ? "bars" : "overlay";
-      $("#pinned").checked = state2.pinned;
+      syncPlacement();
       $("#ambient").checked = state2.ambient;
       $("#filmOpen").checked = state2.filmOpen;
     }
@@ -29797,6 +30953,9 @@ function workspace(state2, deck2, save3) {
     $("#resetLayout").onclick = () => {
       if (state2.filmOpen) deck2.commands.film();
       Object.assign(state2, { playerSize: "balanced", playerPercent: 43, bars: false, pinned: true, ambient: true });
+      cancelConfirmation();
+      state2.desktopPlacement = "floating";
+      state2.floatingWindow = null;
       offsets.clear();
       workspace2.scrollTop = 0;
       window.scrollTo(0, 0);
@@ -29804,16 +30963,18 @@ function workspace(state2, deck2, save3) {
       paint();
       save3();
       $("#modal").close();
-      toast("Layout reset \xB7 Player pinned at the top");
+      toast("Layout reset");
     };
     field.onchange = () => {
       state2.playerSize = field.value;
+      state2.floatingWindow = null;
       sync();
       resize();
       save3();
     };
     height.oninput = () => {
       state2.playerPercent = clamp(+height.value, 20, 85);
+      state2.floatingWindow = null;
       sync();
       resize();
       save3();
@@ -29821,6 +30982,14 @@ function workspace(state2, deck2, save3) {
     $("#mode").onchange = (e) => {
       state2.bars = e.target.value === "bars";
       paint();
+      save3();
+    };
+    $("#tapSettings").onclick = () => tapSettings();
+    $("#placement").onchange = (event) => {
+      cancelConfirmation();
+      state2.desktopPlacement = event.target.value;
+      window.scrollTo(0, 0);
+      resize();
       save3();
     };
     $("#pinned").onchange = (e) => {
@@ -29838,15 +31007,39 @@ function workspace(state2, deck2, save3) {
     };
   }
   function settings2() {
-    modal("Player layout", components() + '<div class="actions"><button data-act="layout" data-close>' + icon("expand") + 'Focus on video</button><button class="primary" data-close>Done</button></div>');
+    const label = player2.classList.contains("focus") ? "Show controls and tabs" : "Focus on video";
+    modal("Player layout", components() + '<div class="actions"><button data-act="layout" data-close>' + icon("panel-right") + label + '</button><button class="primary" data-close>Done</button></div>');
     bind();
   }
+  function cancelConfirmation() {
+    clearTimeout(confirmPop);
+    confirmPop = null;
+  }
   function togglePin() {
-    state2.pinned = !state2.pinned;
-    if (state2.pinned) window.scrollTo(0, 0);
+    if (!desktop4.matches) {
+      state2.pinned = !state2.pinned;
+      if (state2.pinned) window.scrollTo(0, 0);
+      toast(state2.pinned ? "Player pinned" : "Player scrolls with the list");
+    } else if (confirmPop) {
+      cancelConfirmation();
+      state2.desktopPlacement = "floating";
+      toast("Player popped out");
+    } else if (state2.desktopPlacement === "floating") {
+      state2.desktopPlacement = "scroll";
+      toast("Player snapped above tabs");
+    } else if (state2.desktopPlacement === "scroll") {
+      state2.desktopPlacement = "pinned";
+      toast("Player pinned");
+    } else {
+      state2.desktopPlacement = "scroll";
+      confirmPop = setTimeout(() => {
+        cancelConfirmation();
+        resize();
+      }, 3300);
+      toast("Player unpinned. Tap \u2197 again to pop out.");
+    }
     resize();
     save3();
-    toast(state2.pinned ? "Player pinned" : "Player scrolls with the list");
   }
   btn("film").addEventListener("timelinechange", () => {
     state2.filmOpen = btn("film").getAttribute("aria-expanded") === "true";
@@ -29857,6 +31050,7 @@ function workspace(state2, deck2, save3) {
   function init() {
     if (!Object.hasOwn(sizes2, state2.playerSize) && state2.playerSize !== "custom") state2.playerSize = "balanced";
     if (typeof state2.pinned !== "boolean") state2.pinned = true;
+    if (!["floating", "pinned", "scroll"].includes(state2.desktopPlacement)) state2.desktopPlacement = "floating";
     if (!Number.isFinite(state2.playerPercent)) state2.playerPercent = 43;
     state2.playerPercent = clamp(state2.playerPercent, 20, 85);
     paint();
@@ -30021,8 +31215,8 @@ function previews(getActive) {
     refresh();
     return changed3;
   }
-  const observer = new IntersectionObserver((changes) => {
-    for (const { target, isIntersecting } of changes) {
+  const observer = new IntersectionObserver((changes2) => {
+    for (const { target, isIntersecting } of changes2) {
       const entry = watched.get(target);
       if (!entry) continue;
       if (isIntersecting && target.isConnected) visible.add(entry);
@@ -30057,9 +31251,9 @@ function previews(getActive) {
     visible.delete(entry);
     if (rotating === entry) rotating = null;
   }
-  const removals = new MutationObserver((changes) => {
+  const removals = new MutationObserver((changes2) => {
     const count = visible.size;
-    for (const change of changes) {
+    for (const change of changes2) {
       for (const node of change.removedNodes) {
         if (node.nodeType !== Node.ELEMENT_NODE || node.isConnected) continue;
         if (node.tagName === "IMG") unwatch(node);
@@ -31631,7 +32825,7 @@ function indexer(update2) {
 // js/app.js
 var desktop3 = location.protocol === "queuevid:";
 var temporary = new URLSearchParams(location.search).has("temporary");
-btn("downloads").hidden = desktop3 || location.hostname === "127.0.0.1";
+btn("downloads").hidden = desktop3 || isLocal();
 decorate();
 async function within(operation, milliseconds, fallback) {
   let timer;
@@ -31677,12 +32871,16 @@ var state = {
   software: false,
   ambient: true,
   filmOpen: false,
-  tab: "library",
+  tab: "queue",
+  hideBrowser: true,
+  rememberSession: true,
   bars: false,
   rate: 1,
   level: 0.8,
   restore: true
 };
+var session = sessions(state);
+var screen = screenMode(state);
 var active = () => deck.active();
 var thumbnails = previews(active);
 var previewPaused = false;
@@ -31707,6 +32905,11 @@ var index = indexer((item, mode) => {
 });
 var deck = player({
   save: save2,
+  screen,
+  sources: sources2,
+  resumeCount: session.count,
+  resumeSession,
+  queued: () => state.queue.length,
   software: () => !!state.software,
   background: () => state.background,
   watched(item) {
@@ -31734,6 +32937,10 @@ var deck = player({
 var layout = workspace(state, deck, save2);
 var browsing = () => page === "library" || page === "review";
 var list = queue(state, {
+  resumeCount: session.count,
+  resumeSession,
+  endSession,
+  pick: () => pick(),
   openLists: () => view2("lists"),
   openQueue: () => {
     if (page === "lists") view2("queue");
@@ -31759,13 +32966,15 @@ function backgroundSetting(enabled) {
   document.documentElement.dataset.backgroundPlayback = String(enabled);
   deck.background.preferenceChanged();
 }
+var collection = () => items.filter((item) => page === "review" ? item.inReview : item.inLibrary);
 var browser = library({
   preferences: state,
   save: save2,
   thumbnails,
-  items: () => items,
+  items: collection,
   current: active,
   menu,
+  share,
   change: changed2,
   reviewNext,
   exportRanges,
@@ -31790,7 +32999,12 @@ function commit() {
   state.rate = deck.getSpeed();
   state.level = deck.video.volume;
   state.stopped = !active();
-  return save(items, state).catch(() => {
+  const saved = session.snapshot(items);
+  if (saved.items.length !== items.length) {
+    const keep2 = /* @__PURE__ */ new Set([...state.queue, ...saved.items.map((item) => item.id)]);
+    items = items.filter((item) => keep2.has(item.id) || item === active());
+  }
+  return save(saved.items, saved.session).catch(() => {
     unavailable = true;
     toast("Session storage is unavailable. Changes will last for this tab.");
   });
@@ -31811,7 +33025,7 @@ function view2(name) {
     return;
   }
   if (page === name) return;
-  if (!["library", "review", "queue", "lists"].includes(name)) name = "library";
+  if (!["library", "review", "queue", "lists"].includes(name)) name = "queue";
   const restoreScroll = layout.select(name, page);
   page = state.tab = name;
   if (browsing()) browser.show(name);
@@ -31819,6 +33033,20 @@ function view2(name) {
   restoreScroll();
   thumbnails.refresh();
   save2();
+}
+function resumeSession() {
+  if (!session.resume()) return;
+  const current = items.find((item) => item.id === state.queue[state.index]);
+  if (current) run(() => load2(current, state.restore ? current.position : 0, true));
+  changed2();
+}
+function endSession() {
+  confirmAction("End session?", "Clear the queue and its saved session. Your library, reviews, playlists and original files stay in place.", "End session", () => {
+    session.reset();
+    stop();
+    view2("queue");
+    commit();
+  });
 }
 function revealCurrent() {
   if (page !== "queue") return;
@@ -31833,6 +33061,7 @@ function revealCurrent() {
 }
 async function load2(item, start = 0, autoplay = true) {
   const seq = ++request;
+  if (state.queue.length) session.forget();
   if (deck.active() !== item) deck.pause();
   if (item.demo != null && !item.file && location.protocol !== "file:") {
     try {
@@ -31884,6 +33113,8 @@ function fromFile(entry) {
   const item = {
     id: id2,
     name: file.name,
+    inLibrary: false,
+    inReview: false,
     title: file.name.replace(/\.[^.]+$/, "") || file.name,
     folder: folder3,
     size: file.size,
@@ -31903,46 +33134,54 @@ function fromFile(entry) {
   items.push(item);
   return item;
 }
-function importFolder(result) {
+function importFolder(result, target = "library") {
+  if (!result.entries.length) return toast("No supported media found in this folder.");
   const known = new Map(items.map((item) => [item.id, item]));
-  let added = 0;
+  const matched = [];
   for (const entry of result.entries) {
     const id2 = fileIdentity({ name: entry.name, size: entry.size, lastModified: entry.modified }, entry.folder);
-    const prior = known.get(id2);
-    if (prior) {
-      prior.linkedPath = true;
-      prior.sourcePath = entry.path;
-      continue;
+    let item = known.get(id2);
+    if (!item) {
+      item = {
+        id: id2,
+        inLibrary: false,
+        inReview: false,
+        name: entry.name,
+        title: entry.name.replace(/\.[^.]+$/, "") || entry.name,
+        folder: entry.folder,
+        size: entry.size,
+        type: entry.type,
+        modified: entry.modified,
+        created: entry.created,
+        opened: 0,
+        position: 0,
+        notes: [],
+        ranges: [],
+        status: "Unreviewed"
+      };
+      items.push(item);
+      known.set(id2, item);
     }
-    const item = {
-      id: id2,
-      name: entry.name,
-      title: entry.name.replace(/\.[^.]+$/, "") || entry.name,
-      folder: entry.folder,
-      size: entry.size,
-      type: entry.type,
-      modified: entry.modified,
-      created: entry.created,
-      sourcePath: entry.path,
-      linkedPath: true,
-      opened: 0,
-      position: 0,
-      notes: [],
-      ranges: [],
-      status: "Unreviewed"
-    };
-    items.push(item);
-    known.set(id2, item);
-    added++;
+    item.sourcePath = entry.path;
+    item.linkedPath = true;
+    matched.push(item);
   }
-  state.pathFolders = [
-    ...state.pathFolders.filter((f) => f.directory !== result.directory),
-    { directory: result.directory, recursive: result.recursive }
-  ];
-  view2("library");
-  browser.render();
+  if (target === "queue") {
+    list.setQueue(matched.map((item) => item.id));
+    if (!$("#player").classList.contains("focus")) view2("queue");
+  } else {
+    if (target === "library") {
+      state.pathFolders = [
+        ...state.pathFolders.filter((f) => f.directory !== result.directory),
+        { directory: result.directory, recursive: result.recursive }
+      ];
+    }
+    share(matched, target);
+    deck.focus(false);
+    view2(target);
+  }
+  if (result.skipped) toast(matched.length + " files \xB7 " + result.skipped + " inaccessible entries");
   changed2();
-  toast(added + " new files \xB7 " + result.entries.length + " found" + (result.skipped ? " \xB7 " + result.skipped + " inaccessible entries" : ""));
 }
 function ingest(entries, mode = "open") {
   const valid = entries.filter((entry) => isMedia(entry.file));
@@ -31954,9 +33193,10 @@ function ingest(entries, mode = "open") {
   if (mode === "open") {
     list.setQueue(added.map((x) => x.id));
     if (!$("#player").classList.contains("pinned")) window.scrollTo(0, 0);
-  } else if (mode === "library") {
-    view2("library");
-    toast(added.length + " files added to the library");
+  } else if (mode === "library" || mode === "review") {
+    share(added, mode);
+    deck.focus(false);
+    view2(mode);
   } else {
     if (!state.queue.length)
       list.setQueue(
@@ -31971,7 +33211,7 @@ function ingest(entries, mode = "open") {
   save2();
 }
 async function pick(mode = "open", folder3 = false) {
-  const entries = await (folder3 ? pickFolder() : pickFiles());
+  const entries = await (folder3 ? pickFolder(mode === "library" && !temporary) : pickFiles());
   ingest(entries, mode);
 }
 async function connect(item) {
@@ -31992,7 +33232,7 @@ async function connect(item) {
 }
 function exportReview() {
   const picked = browser.selected();
-  const entries = picked.length ? picked : items.filter((entry) => entry.notes.length || entry.ranges.length);
+  const entries = picked.length ? picked : collection().filter((entry) => entry.notes.length || entry.ranges.length);
   if (!entries.length) return toast("Select files or add notes and ranges first.");
   const records = entries.map((item) => ({
     file: item.name,
@@ -32016,7 +33256,8 @@ async function sources2() {
   const choices = [
     ["files", "Open files", () => pick()],
     ["folder-open", "Open folder", () => pick("open", true)],
-    ["folder-plus", "Add folder to library", () => pick("library", true)],
+    ["folder-plus", "Add folder to Library", () => pick("library", true)],
+    ["library", "Add files to Library", () => pick("library")],
     [
       "hard-drive",
       "Browse by full path",
@@ -32029,12 +33270,12 @@ async function sources2() {
     ]
   ];
   const parts = choices.map(
-    ([glyph, label], i17) => '<button class="option" data-choice="' + i17 + '">' + icon(glyph) + esc(label) + (i17 >= 3 && !local3 ? '<small style="color:var(--muted)">Local companion</small>' : "") + "</button>"
+    ([glyph, label], i17) => '<button class="option" data-choice="' + i17 + '">' + icon(glyph) + esc(label) + (i17 >= 4 && !local3 ? '<small style="color:var(--muted)">Local companion</small>' : "") + "</button>"
   );
   const paths = local3 ? state.pathFolders : [];
-  if (paths.length) parts.push("<hr><p>Saved full-path folders \xB7 tap to rescan</p>");
+  if (paths.length) parts.push("<hr><p>Saved full-path folders \xB7 tap to add to Library</p>");
   paths.forEach((folder3, i17) => parts.push('<div class="item"><button class="option" style="width:auto" data-path="' + i17 + '">' + icon("folder") + esc(folder3.directory) + (folder3.recursive ? " (subfolders)" : "") + '</button><button title="Forget folder" data-forget-path="' + i17 + '">' + icon("x") + "</button></div>"));
-  if (folders.length) parts.push("<hr><p>Saved folders</p>");
+  if (folders.length) parts.push("<hr><p>Saved folders \xB7 tap to add to Library</p>");
   folders.forEach(
     (handle, i17) => parts.push(
       '<div class="item"><button class="option" style="width:auto" data-folder="' + i17 + '">' + icon("folder") + esc(handle.name) + '</button><button title="Forget folder" data-forget="' + i17 + '">' + icon("x") + "</button></div>"
@@ -32076,6 +33317,7 @@ function note(item, existing = null) {
   ask(existing ? "Edit note" : "Add note", "Note at " + fmt(time, true), existing?.text || "", (text) => {
     if (existing) existing.text = text;
     else item.notes.push({ time, text });
+    item.inReview = true;
     item.notes.sort((a, b2) => a.time - b2.time);
     deck.refresh();
     if (browsing()) browser.render();
@@ -32093,6 +33335,7 @@ function saveRange() {
     "Range name",
     "Clip " + (item.ranges.length + 1),
     (name) => {
+      item.inReview = true;
       item.ranges.push({ start, end, name });
       save2();
       if (page === "review") browser.render();
@@ -32125,7 +33368,7 @@ function reviewNext(item) {
   if (!item) return;
   item.status = "Reviewed";
   if (browsing()) browser.render();
-  const following = items.slice(items.indexOf(item) + 1).find((x) => x.status !== "Reviewed");
+  const following = items.slice(items.indexOf(item) + 1).find((x) => x.inReview && x.status !== "Reviewed");
   const indexInQueue = item === active() ? state.index : state.queue.indexOf(item.id);
   if (indexInQueue >= 0 && indexInQueue < state.queue.length - 1) list.goto(indexInQueue + 1);
   else if (following && page === "review") list.open(following);
@@ -32135,30 +33378,68 @@ function reviewNext(item) {
   }
   changed2();
 }
+var collectionName = (dest = page) => dest === "review" ? "Review" : "Library";
+function share(targets, dest) {
+  if (!targets.length) return;
+  for (const item of targets) item[dest === "review" ? "inReview" : "inLibrary"] = true;
+  if (browsing()) browser.render();
+  save2();
+  toast(targets.length + " added to " + collectionName(dest));
+}
+function removeFolder(initial) {
+  chooseFolderRemoval(collection(), collectionName(), remove, initial);
+}
+function manageList(button2) {
+  popup(button2, [
+    ["files", "Add files to " + collectionName(), () => pick(page)],
+    ["folder-plus", "Add folder to " + collectionName(), () => pick(page, true)],
+    state.queue.length && ["list-video", "Add current queue to " + collectionName(), () => {
+      const ids = new Set(state.queue);
+      share(items.filter((item) => ids.has(item.id)), page);
+    }],
+    collection().some((item) => item.folder) && ["folder", "Remove folder from " + collectionName(), () => removeFolder()],
+    ["server", "Locations and saved folders", sources2]
+  ]);
+}
 function remove(targets) {
   if (!targets.length) return;
-  confirmAction(
-    "Remove from library?",
-    "Remove " + targets.length + " item(s), their notes, playlist entries and offline copies from Queuevid. Original files stay on disk.",
-    "Remove",
-    () => {
-      const ids = new Set(targets.map((target) => target.id));
-      const keep2 = (id2) => !ids.has(id2);
-      const before = state.queue.slice(0, state.index).filter(keep2).length;
-      state.queue = state.queue.filter(keep2);
-      items = items.filter((item) => keep2(item.id));
-      for (const saved of state.playlists) saved.ids = saved.ids.filter(keep2);
-      state.index = Math.min(before, state.queue.length - 1);
-      if (ids.has(active()?.id)) stop();
-      changed2();
-      browser.render();
-      commit();
+  const ids = new Set(targets.map((item) => item.id));
+  const library2 = page === "library";
+  const choices = [];
+  if (library2) {
+    if (state.queue.some((id2) => ids.has(id2)))
+      choices.push(["Queue", () => list.removeIds(ids)]);
+    if (session.count() && session.includes(ids))
+      choices.push(["Saved session", () => session.exclude(ids)]);
+    if (targets.some((item) => item.inReview))
+      choices.push(["Review", () => {
+        for (const item of targets) item.inReview = false;
+      }]);
+    for (const saved of state.playlists) if (saved.ids.some((id2) => ids.has(id2))) {
+      choices.push(["Playlist \xB7 " + saved.name, () => {
+        saved.ids = saved.ids.filter((id2) => !ids.has(id2));
+      }]);
     }
+  }
+  const box = modal(
+    "Remove from " + collectionName() + "?",
+    "<p>" + (targets.length === 1 ? esc(targets[0].name) : targets.length + " files") + " will leave " + collectionName() + ". Original files stay on disk.</p>" + (choices.length ? "<p>Also remove from</p>" + choices.map(([name], i17) => '<label class="check"><input type="checkbox" value="' + i17 + '"> ' + esc(name) + "</label>").join("") : "") + '<p>Notes and offline copies stay while a list or saved session still uses the file.</p><div class="actions"><button data-close>Cancel</button><button class="primary">Remove</button></div>'
   );
+  box.querySelector(".primary").onclick = () => {
+    box.close();
+    for (const item of targets) item[library2 ? "inLibrary" : "inReview"] = false;
+    for (const check of box.querySelectorAll("input:checked")) choices[+check.value][1]();
+    if (!active() && !state.queue.length) deck.stop();
+    changed2();
+    browser.render();
+    commit();
+    toast("Removed from " + collectionName());
+  };
 }
 async function locate2(item) {
   if (item.sourcePath && await locate(item)) return;
-  view2("library");
+  if (!item.inLibrary && !item.inReview) return fileDetails(item);
+  view2(item.inLibrary ? "library" : "review");
   browser.locate(item);
 }
 async function offline2(item) {
@@ -32168,6 +33449,7 @@ async function offline2(item) {
   if (!item.file) return connect(item);
   if (!item.offline) toast("Saving a copy on this device\u2026");
   await keep(item, !item.offline);
+  if (item.offline && !item.inReview && !state.playlists.some((list2) => list2.ids.includes(item.id))) item.inLibrary = true;
   commit();
   if (browsing()) browser.render();
   toast(item.offline ? "Available offline" : "Offline copy removed");
@@ -32175,6 +33457,7 @@ async function offline2(item) {
 function menu(e, item, extra = []) {
   const changeStatus = (status2) => {
     item.status = status2;
+    if (status2 === "Flagged") item.inReview = true;
     changed2();
     if (browsing()) browser.render();
   };
@@ -32185,11 +33468,15 @@ function menu(e, item, extra = []) {
     ["list-end", "Add to end of queue", () => list.add([item], "last")],
     ["list-plus", "Add to playlist", () => list.add([item], "playlist")],
     "-",
+    !item.inLibrary && ["library", "Add to Library", () => share([item], "library")],
+    !item.inReview && ["list-checks", "Add to Review", () => share([item], "review")],
+    browsing() && ["x", "Remove from " + collectionName(), () => remove([item])],
+    browsing() && item.folder && ["folder", "Remove folder from " + collectionName(), () => removeFolder(item)],
     ["folder-search", "Locate file", () => locate2(item)],
     ["info", "File details", () => fileDetails(item)],
     item.demo == null && [
       item.offline ? "cloud-download" : "download",
-      item.offline ? "Remove offline copy" : item.file || item.linkedPath ? "Keep offline" : "Reconnect file",
+      item.offline ? "Remove offline copy" : item.file || item.linkedPath ? item.inLibrary || item.inReview || state.playlists.some((list2) => list2.ids.includes(item.id)) ? "Keep offline" : "Keep offline in Library" : "Reconnect file",
       () => offline2(item)
     ],
     [
@@ -32231,7 +33518,7 @@ function shortcuts() {
   ];
   modal(
     "Keyboard shortcuts",
-    pairs.map(([key, text]) => '<div class="item"><span>' + text + "</span><kbd>" + key + "</kbd></div>").join("")
+    pairs.map(([key2, text]) => '<div class="item"><span>' + text + "</span><kbd>" + key2 + "</kbd></div>").join("")
   );
 }
 function previewControls() {
@@ -32309,9 +33596,23 @@ deck.video.addEventListener("backgroundstatus", showBackgroundStatus);
 function settings() {
   const box = modal(
     "Settings",
-    updatePanel() + '<button class="option" data-act="workspace">' + icon("panel-top") + 'Player layout</button><label class="check"><input type="checkbox" id="remember" ' + (state.restore ? "checked" : "") + '> Restore the last position on launch</label><label class="check"><input id="background" type="checkbox" ' + (state.background ? "checked" : "") + '> Continue playing in the background</label><p id="backgroundStatus" role="status"></p><button class="secondary" id="prepareAudio" hidden>Prepare background audio</button><hr><label class="check"><input id="softwarePlayback" type="checkbox" ' + (state.software ? "checked" : "") + "> Software playback</label><p>If even the samples fail, try this on your device. It plays audio and draws video up to 480 \xD7 270 at 12 fps.</p><hr>" + previewControls() + '<hr><button class="option" id="install">' + icon("download") + 'Install or download Queuevid</button><button class="option" id="keys">' + icon("keyboard") + 'Keyboard shortcuts</button><button class="option" id="samples">' + icon("film") + 'Load sample queue</button><button class="option" id="guide">' + icon("server") + "Playback and Debian tools</button>"
+    updatePanel() + screen.preferences() + '<button class="option" data-act="workspace">' + icon("panel-top") + 'Player layout</button><button class="option" data-act="tapSettings">' + icon("settings-2") + 'Tap controls</button><hr><label class="check"><input id="rememberSession" type="checkbox" ' + (state.rememberSession ? "checked" : "") + "> Remember current session</label><p>Offer to resume this queue next time. Turning this off clears the saved session.</p>" + (state.queue.length || session.count() ? '<button class="secondary" id="finishSession">End session</button>' : "") + '<label class="check"><input type="checkbox" id="remember" ' + (state.restore ? "checked" : "") + '> Restore the last position when resuming</label><label class="check"><input id="background" type="checkbox" ' + (state.background ? "checked" : "") + '> Continue playing in the background</label><p id="backgroundStatus" role="status"></p><button class="secondary" id="prepareAudio" hidden>Prepare background audio</button><hr><label class="check"><input id="softwarePlayback" type="checkbox" ' + (state.software ? "checked" : "") + "> Software playback</label><p>If even the samples fail, try this on your device. It plays audio and draws video up to 480 \xD7 270 at 12 fps.</p><hr>" + previewControls() + '<hr><button class="option" id="install">' + icon("download") + 'Install or download Queuevid</button><button class="option" id="keys">' + icon("keyboard") + 'Keyboard shortcuts</button><button class="option" id="samples">' + icon("film") + 'Load sample queue</button><button class="option" id="guide">' + icon("server") + "Playback and Debian tools</button>"
   );
   bindPreviews(box);
+  screen.bind(save2);
+  if ($("#finishSession")) $("#finishSession").onclick = endSession;
+  $("#rememberSession").onchange = (e) => {
+    state.rememberSession = e.target.checked;
+    if (!state.rememberSession) {
+      session.forget();
+      if (!state.queue.length && !active()) {
+        deck.stop();
+        list.render();
+        if ($("#finishSession")) $("#finishSession").hidden = true;
+      }
+    }
+    commit();
+  };
   $("#remember").onchange = (e) => {
     state.restore = e.target.checked;
     save2();
@@ -32368,6 +33669,11 @@ var commands = {
   lists: () => view2("lists"),
   queue: () => view2("queue"),
   pin: layout.togglePin,
+  tapSettings,
+  manageList,
+  collectionFiles: () => pick(page),
+  collectionFolder: () => pick(page, true),
+  appFull: () => screen.toggle(),
   workspace: layout.settings,
   filters(button2) {
     const expanded = $("#browse").classList.toggle("showFilters");
@@ -32471,13 +33777,16 @@ async function boot() {
     state.queue = items.map((item) => item.id);
     state.index = 0;
   } else {
-    Object.assign(state, stored.session);
+    session.restore(items, stored.session);
     if (stored.session.previewFade == null && Number.isFinite(stored.session.previewSeconds)) {
       state.previewSeconds = Math.min(10, Math.max(0.5, stored.session.previewSeconds * 2));
     }
   }
   backgroundSetting(state.background);
+  state.filmOpen = false;
+  if (!Object.hasOwn(stored.session, "savedSession")) state.tab = "queue";
   layout.init();
+  configureTabs({ state, save: save2, deck });
   applyPreviewSettings();
   list.render();
   deck.volume(state.level);
@@ -32489,8 +33798,11 @@ async function boot() {
   const current = items.find((item) => item.id === state.queue[state.index]);
   if (current && !state.stopped) await load2(current, state.restore ? current.position : 0, false);
   else stop();
-  for (let offset = 0; offset < items.length; offset += 8) {
-    await Promise.all(items.slice(offset, offset + 8).map(async (item) => {
+  const visibleIDs = new Set(state.queue);
+  for (const list2 of state.playlists) for (const id2 of list2.ids) visibleIDs.add(id2);
+  const visible = items.filter((item) => item.inReview || item.inLibrary || visibleIDs.has(item.id));
+  for (let offset = 0; offset < visible.length; offset += 8) {
+    await Promise.all(visible.slice(offset, offset + 8).map(async (item) => {
       if (item.linkedPath || item.demo != null) return;
       if (item.handle && !item.offline && !item.file) {
         await restore(item);
