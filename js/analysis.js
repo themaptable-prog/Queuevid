@@ -1,3 +1,4 @@
+import { folderThumbs } from './bridge.js'
 import { frameTimes } from './frame-times.js'
 import { difference } from './scene-worker.js'
 import { waveform } from './waveform.js'
@@ -149,7 +150,7 @@ function thumbnailer(video, maxWidth, maxHeight) {
 }
 
 export function preview(item, time, signal) {
-  return withMedia(item.file, signal, async (video) => {
+  return withMedia(item.playbackFile || item.file, signal, async (video) => {
     if (!video.videoWidth) return ''
     await seek(video, time, signal)
     return thumbnailer(video, 360, 216)()
@@ -341,7 +342,7 @@ async function details(video, file, signal, emit) {
 
 export async function analyze(item, { signal, onUpdate, mode = 'thumbs' } = {}) {
   signal?.throwIfAborted()
-  const file = item.file
+  const file = item.playbackFile || item.file
   const saved = await readAnalysis(item, mode)
   signal?.throwIfAborted()
   if (saved) {
@@ -355,6 +356,11 @@ export async function analyze(item, { signal, onUpdate, mode = 'thumbs' } = {}) 
     signal?.throwIfAborted()
     Object.assign(result, patch)
     onUpdate?.(patch)
+  }
+  if (!file && item.linkedPath && mode === 'thumbs') {
+    await folderThumbs(item, signal, emit)
+    await cachedResult(cacheKey(item, mode), result)
+    return result
   }
   await withMedia(file, signal, async (video) => {
     emit({ duration: video.duration, progress: 0 })

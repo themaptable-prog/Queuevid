@@ -1,4 +1,4 @@
-const version = '63fbf3c48f'
+const version = '74bf7929a4'
 const assets = [
   "./app.webmanifest",
   "./assets/0.jpg",
@@ -33,7 +33,10 @@ const assets = [
   "./js/app.js",
   "./js/audio.css",
   "./js/audio.js",
+  "./js/background.js",
   "./js/bridge.js",
+  "./js/codec-worker.js",
+  "./js/codecs.js",
   "./js/export.css",
   "./js/export.js",
   "./js/frame-times.js",
@@ -48,6 +51,7 @@ const assets = [
   "./js/queue.js",
   "./js/samples.js",
   "./js/scene-worker.js",
+  "./js/setup.js",
   "./js/storage.js",
   "./js/timeline.js",
   "./js/ui.js",

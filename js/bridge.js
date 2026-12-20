@@ -29,6 +29,10 @@ async function query(operation, data, signal) {
   return (await call(operation, data, signal)).json()
 }
 
+export const setupStatus = () => query('setup/status', {})
+export const installTools = packages => query('setup/install', {packages})
+export const isLocal = () => localOrigin
+
 export async function available() {
   if (!localOrigin) return false
   if (!statusPromise) {
@@ -73,8 +77,8 @@ export function exportClip(item, { start, end, fast = false, signal, audioTrack 
   return render(item, { start, end, fast, signal, audioTrack }, '-clip')
 }
 
-export async function transcode(item, signal) {
-  const file = await render(item, { signal }, '-compatible')
+export async function transcode(item, signal, webm = false) {
+  const file = await render(item, { signal, webm, audioTrack: item.track || 0 }, '-compatible')
   const original = originalLocations.get(item.file)
   if (original) {
     originalLocations.set(file, original)
@@ -133,8 +137,8 @@ async function openEntry(where, entry, session, signal) {
 export function pickSFTP() {
   return picker(true)
 }
-export function pickLocal() {
-  return picker(false)
+export function pickLocal(onFolder) {
+  return picker(false, null, onFolder)
 }
 
 function formatSize(bytes) {
@@ -166,7 +170,25 @@ function remember(mode, place) {
   }
 }
 
-async function picker(remote, original) {
+export function scanFolder(directory, recursive, signal) {
+  return query('local/scan', {directory, recursive}, signal)
+}
+
+export async function folderThumbs(item, signal, update) {
+  let start = 0
+  const thumbs = []
+  while (true) {
+    const result = await query('local/thumbs', {
+      path:item.sourcePath, size:item.size, modified:item.modified, start
+    }, signal)
+    thumbs.push(...result.thumbs)
+    update({duration:result.duration, thumbs:thumbs.slice()})
+    if (!result.more) return
+    start += 8
+  }
+}
+
+async function picker(remote, original, onFolder) {
   if (!(await available())) throw new Error('Start the Queuevid companion and open its local URL.')
   const mode = remote ? 'remote' : 'local'
   const saved = remembered(mode)
@@ -218,6 +240,10 @@ async function picker(remote, original) {
       </div>
     </form>
     <div role="status" class="qv-status"></div>
+    <div class="qv-folder" hidden>
+      <button type="button" class="qv-import primary">Add this folder to library</button>
+      <label><input type="checkbox" class="qv-recursive"> Include subfolders</label>
+    </div>
     <div class="qv-list" hidden></div>
     <div class="qv-row qv-actions" hidden>
       <label><input type="checkbox" class="qv-all"> All files</label>
@@ -286,6 +312,7 @@ async function picker(remote, original) {
     const checks = list.querySelectorAll('input')
     all.checked = !!checks.length && selected.size === checks.length
     all.disabled = !checks.length || busy
+    find('.qv-import').disabled = busy || inputs.directory.value !== directory
     add.disabled = !selected.size || busy
     add.textContent = selected.size
       ? 'Add ' + selected.size + (selected.size === 1 ? ' file' : ' files')
@@ -314,6 +341,7 @@ async function picker(remote, original) {
   async function browse(path) {
     report('Reading folder…')
     const result = await query(mode + '/list', { session, directory: path }, signal)
+    find('.qv-folder').hidden = !onFolder
     directory = result.directory
     parent = result.parent
     inputs.directory.value = directory
@@ -400,6 +428,14 @@ async function picker(remote, original) {
       await browse(inputs.directory.value)
     })
   }
+  inputs.directory.oninput = refresh
+  find('.qv-import').onclick = () => perform(async () => {
+    report('Scanning folder…')
+    const result = await scanFolder(directory, find('.qv-recursive').checked, signal)
+    signal.throwIfAborted()
+    onFolder(result)
+    close()
+  })
   up.onclick = () => perform(() => browse(parent))
   all.onchange = () => {
     selected.clear()

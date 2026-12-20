@@ -1,6 +1,6 @@
 # Queuevid local companion
 
-Extract the full archive. Keep this folder beside the site's `index.html` or beside a `queuevid` folder containing the site. The companion runs a local copy of Queuevid on the same device as your files. Use the address it opens for SFTP, desktop file location, FFmpeg clipping and conversion. The GitHub Pages address and the local address have separate browser storage.
+Use the single-file launcher described below or extract the full archive. Keep this folder beside the site's `index.html` or beside a `queuevid` folder containing the site. The companion runs a local copy of Queuevid on the same device as your files. Use the address it opens for SFTP, desktop file location, FFmpeg clipping and conversion. The GitHub Pages address and the local address have separate browser storage.
 
 ## Windows
 
@@ -17,15 +17,19 @@ pkg install python ffmpeg
 termux-setup-storage
 ```
 
-For SFTP on Android, the simplest setup is to run the companion in your existing Debian environment inside Termux. At the Debian prompt install the tools and Paramiko in a virtual environment once. Run the following commands from your Debian account. The package installation step requires the Debian package manager's usual privileges.
+## Debian, including Debian in Termux
+
+Download `Queuevid.pyz`. From the folder containing it run:
 
 ```sh
-apt install python3 python3-venv ffmpeg
-python3 -m venv ~/.queuevid-env
-~/.queuevid-env/bin/python -m pip install "paramiko>=3.3"
+python3 Queuevid.pyz
 ```
 
-From the extracted site directory run `~/.queuevid-env/bin/python companion/serve.py` in Debian or `sh companion/queuevid.sh` directly in Termux. If the browser does not launch automatically, open the printed address on this device. In the local location dialog, enter a complete shared folder path such as `/storage/emulated/0/Movies`. The app can access folders your environment has permission to read.
+Python 3.10 or later is required. The launcher unpacks Queuevid under `$XDG_DATA_HOME/queuevid/releases` (normally `~/.local/share/queuevid/releases`) and starts the local player. If you already extracted the development ZIP, run `python3 companion/serve.py` from the site directory instead. If no browser opens, visit the URL printed in the terminal.
+
+Open **Settings → Playback codecs & companion setup**. Choose **Install FFmpeg** for media tools and **Install SFTP support** if needed. The companion asks Debian to install only the chosen package and its dependencies. A Debian root session can proceed directly. A desktop with PolicyKit can present a system authorisation dialog. In a headless, unprivileged Debian session, an administrator must install the requested package or start the companion with the necessary permissions. No credentials are entered into a web form for this installation.
+
+In **Locations → Browse by full path**, enter a directory visible to Debian (for example `/storage/emulated/0/Movies` when shared storage is mounted). Choose **Add this folder to library**. **Include subfolders** also indexes media in nested directories. You can rescan the saved directory from Locations. The companion can also run directly in Termux via `sh companion/queuevid.sh`; the in-app APT installer is for Debian.
 
 ## Linux and macOS
 

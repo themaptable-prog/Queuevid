@@ -25,7 +25,7 @@ def executable(name):
     bundled = Path(__file__).parent / "bin" / (name + suffix)
     path = str(bundled) if bundled.is_file() else shutil.which(name)
     if not path:
-        raise ValueError(f"Install {name} on this computer, then restart Queuevid.")
+        raise ValueError(f"Missing {name}. On Debian, install the ffmpeg package (apt install ffmpeg) and retry.")
     return path
 
 
@@ -118,6 +118,13 @@ def frame_at(path, seconds, direction):
     return times[min(len(times) - 1, max(0, current + direction))]
 
 
+def thumbnail(path, seconds, connection):
+    return run([executable("ffmpeg"), "-nostdin", "-v", "error", "-ss", str(seconds), *_INPUT,
+                "-threads", "1", "-i", str(path), "-map", "0:V:0", "-frames:v", "1",
+                "-vf", "scale=184:112:force_original_aspect_ratio=decrease", "-threads", "1",
+                "-f", "image2pipe", "-c:v", "mjpeg", "pipe:1"], connection)
+
+
 def render(path, settings, target, connection=None):
     video, audio, _, _ = inspect(path, path.stat().st_mtime_ns)
     track = int(settings.get("audioTrack", 0))
@@ -141,6 +148,14 @@ def render(path, settings, target, connection=None):
     if fast:
         result = target.with_suffix(".mkv" if video else ".mka")
         command.extend(["-c", "copy", "-avoid_negative_ts", "make_zero"])
+    elif settings.get("webm") is True:
+        result = target.with_suffix(".webm")
+        if video:
+            command.extend(["-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "7",
+                            "-row-mt", "1", "-threads", "3", "-crf", "30", "-b:v", "0",
+                            "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-pix_fmt", "yuv420p"])
+        if audio:
+            command.extend(["-c:a", "libopus", "-b:a", "128k", "-ar", "48000"])
     else:
         result = target.with_suffix(".mp4" if video else ".m4a")
         if video:

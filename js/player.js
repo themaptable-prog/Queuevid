@@ -4,6 +4,7 @@ import { createAudio } from './audio.js'
 import { timeline } from './timeline.js'
 import { frameTimes, prioritizePlayback } from './analysis.js'
 import * as bridge from './bridge.js'
+import {installed, decode} from './codecs.js'
 import { listen, tracks } from './listen.js'
 
 export function player(actions) {
@@ -30,6 +31,7 @@ export function player(actions) {
     loop = false,
     speed = 1,
     proxy = false
+  let resumeOnReady = false
   let sleeping,
     feedbackTimer,
     tick,
@@ -89,6 +91,7 @@ export function player(actions) {
     const meta = []
     if (item) {
       if (proxy) meta.push('Listen only')
+      else if (item.playbackFile) meta.push(item.name.split('.').pop().toUpperCase()+' · FFmpeg')
       else meta.push(item.name.split('.').pop().toUpperCase())
       if (video.videoHeight) meta.push(video.videoHeight + 'p')
       if (video.videoHeight && item.frameDuration) meta.push(+(1 / item.frameDuration).toFixed(2) + ' fps')
@@ -174,12 +177,17 @@ export function player(actions) {
       ['Open media', actions.open],
     ])
   }
-  function load(next, start = 0, autoplay = false, file = next.file) {
+  function load(next, start = 0, autoplay = false, file = next.playbackFile || next.file) {
     prioritizePlayback(350)
     const same = next === item
     closeSource()
+    if (!same && item) {
+      delete item.playbackFile
+      if (item.linkedPath && !item.offline) item.file = null
+    }
     item = next
-    proxy = file !== next.file
+    resumeOnReady = autoplay
+    proxy = file !== next.file && file !== next.playbackFile
     if (!same) {
       history = []
       loop = false
@@ -198,6 +206,10 @@ export function player(actions) {
       ])
       return
     }
+    if (!next.playbackFile && !proxy && /\.(wmv|wma|asf|rm(?:vb)?|vob|divx)$/i.test(next.name)) {
+      run(() => preparePlayback(start, autoplay))
+      return
+    }
     source = URL.createObjectURL(file)
     video.src = source
     video.playbackRate = speed
@@ -207,6 +219,7 @@ export function player(actions) {
   }
   function play() {
     if (!item) return actions.restart()
+    if (!source && item.file) return
     if (!source) return actions.connect(item)
     audio.activate()
     if (loop && outside(video.currentTime)) video.currentTime = item.markIn || 0
@@ -316,22 +329,55 @@ export function player(actions) {
     }
     actions.ended()
   }
+  async function preparePlayback(at, resume, forceWebm = false) {
+    const current = generation
+    const hasNative = await bridge.available() && (await bridge.setupStatus().catch(()=>({media:true}))).media
+    if (!hasNative && !await installed().catch(()=>false)) {
+      if(current===generation)message('Install playback codecs', 'Queuevid needs FFmpeg to decode this file.', [
+        ['Set up codecs', () => actions.companionInfo(()=>{if(current===generation)run(()=>preparePlayback(at,resume))})],
+        ['Listen only', () => swapAudio()]
+      ])
+      return
+    }
+    if (current !== generation || !item?.file) return
+    job?.abort()
+    const controller = new AbortController()
+    job = controller
+    video.pause()
+    const retry = () => preparePlayback(at, resume, forceWebm)
+    message('Preparing '+item.title, 'FFmpeg is creating a playback copy on this device.', [
+      ['Cancel', () => controller.abort()]
+    ])
+    const webm = forceWebm || !video.canPlayType('video/mp4; codecs="avc1.42E01E, mp4a.40.2"')
+    try {
+      const compatible = await (hasNative ? bridge.transcode(item, controller.signal, webm) : decode(item, controller.signal, webm))
+      if (current !== generation || controller.signal.aborted) return
+      item.playbackFile = compatible
+      item.detailDone = item.thumbsDone = false
+      load(item, at, resume, compatible)
+    } catch (error) {
+      if (current !== generation) return
+      const reason = controller.signal.aborted ? 'Preparation cancelled.' : error.message
+      message('FFmpeg playback', reason, [['Try again', retry], ['Open media', actions.open]])
+    }
+  }
   video.onerror = () => {
     if (!source || video.src !== source || !item) return
-    message(
-      'This format needs another decoder',
-      'Try the audio track or use the local companion to create a compatible copy.',
-      [
-        ['Listen only', () => swapAudio()],
-        ['Convert', () => actions.convert(item)],
-      ],
-    )
+    const at = video.currentTime || position || 0
+    if (!proxy && !item.playbackFile) {
+      run(() => preparePlayback(at, resumeOnReady))
+      return
+    }
+    message('This format needs another decoder', 'Choose another playback method.', [
+      ['FFmpeg playback', () => preparePlayback(at, true, !!item.playbackFile)],
+      ['Listen only', () => swapAudio()]
+    ])
   }
   async function frameAt(time, dir) {
     const target = item
     if (!target?.file) return time
     if (!video.videoWidth && !proxy) return clamp(time + dir * 0.01, 0, item.duration)
-    const stamps = await frameTimes(target.file)
+    const stamps = await frameTimes(target.playbackFile || target.file)
     if (stamps.length) {
       let low = 0,
         high = stamps.length
@@ -388,7 +434,7 @@ export function player(actions) {
     job?.abort()
     job = new AbortController()
     toast('Preparing the audio track…')
-    const file = await listen({ ...target, track: selected }, job.signal)
+    const file = await listen({ ...target, file: target.playbackFile || target.file, track: target.playbackFile ? 0 : selected }, job.signal)
     if (id !== generation) return
     target.track = selected
     load(target, requested ?? video.currentTime, resume ?? playing(), file)
@@ -396,7 +442,7 @@ export function player(actions) {
   }
   async function chooseTrack() {
     if (!item?.file) return
-    const list = await tracks(item)
+    const list = await tracks(item.playbackFile ? {...item,file:item.playbackFile} : item)
     const native = video.audioTracks?.length === list.length
     const box = modal(
       'Audio tracks',
@@ -473,6 +519,7 @@ export function player(actions) {
       ['sliders-vertical', 'EQ & channel mixer', () => audio.open()],
       [proxy ? 'film' : 'audio-lines', proxy ? 'Return to video' : 'Listen only', swapAudio],
       ['list-music', 'Audio tracks', chooseTrack],
+      item?.file && ['film', 'Use FFmpeg playback', () => preparePlayback(video.currentTime,playing())],
       '-',
       ['zoom-in', 'Zoom in', () => touch.zoom(0.25)],
       ['zoom-out', 'Zoom out', () => touch.zoom(-0.25)],

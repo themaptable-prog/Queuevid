@@ -14,7 +14,7 @@ const columns = {
 const isAudio = (item) =>
   /^audio\//.test(item.type || item.file?.type) ||
   /\.(mp3|m4a|ogg|aac|wav|flac|opus|weba|aif|aiff|wma)$/i.test(item.name)
-const disconnected = (item) => !item.file && !item.demo && item.demo !== 0
+const disconnected = (item) => !item.file && !item.linkedPath && !item.demo && item.demo !== 0
 const fileTitle = (item) => item.title || item.name
 const lengthText = (item) => (item.duration ? fmt(item.duration) : '—')
 

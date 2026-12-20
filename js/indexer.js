@@ -86,7 +86,7 @@ export function indexer(update) {
       update(item, mode)
     }
     try {
-      if (item.file) await analyze(item, { mode, signal: controller.signal, onUpdate: accept })
+      if (item.file || (item.linkedPath && mode === 'thumbs')) await analyze(item, { mode, signal: controller.signal, onUpdate: accept })
       else accept(await readAnalysis(item, mode))
       item[mode + 'Done'] = true
     } catch (error) {

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from contextlib import closing, contextmanager, suppress
 from pathlib import Path
+import inspect
+import shutil
 import secrets
 import socket
 import sqlite3
@@ -199,7 +201,13 @@ def download(session: str, path: str, destination: Path) -> None:
         try:
             with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as output:
                 temporary = Path(output.name)
-                count = client.getfo(path, output, max_concurrent_prefetch_requests=32)
+                if "max_concurrent_prefetch_requests" in inspect.signature(client.getfo).parameters:
+                    count = client.getfo(path, output, max_concurrent_prefetch_requests=32)
+                else:
+                    # Older Debian releases ship Paramiko without a bounded prefetch option.
+                    with client.open(path, "rb") as src:
+                        shutil.copyfileobj(src, output, 256 * 1024)
+                    count = output.tell()
                 if metadata.st_size is not None and count != metadata.st_size:
                     raise _RemoteError("The file changed or the transfer was incomplete. Retry the download.")
             temporary.replace(destination)

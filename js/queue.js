@@ -198,7 +198,7 @@ export function queue(state, actions) {
     const poster = media.poster || media.thumbs?.[0]?.url
     const type = media.name.split('.').pop().toUpperCase()
     const status =
-      media.demo != null ? (media.demo === 0 ? '900p' : '540p') : !media.file ? 'Reconnect' : media.status
+      media.demo != null ? (media.demo === 0 ? '900p' : '540p') : !media.file && !media.linkedPath ? 'Reconnect' : media.status
     return (
       '<article draggable="true" class="qRow ' +
       (current ? 'current' : '') +

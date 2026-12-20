@@ -21,6 +21,7 @@ const fields = [
   'offline',
   'handle',
   'sourcePath',
+  'linkedPath',
   'frameDuration',
   'markIn',
   'markOut',
@@ -62,6 +63,7 @@ const extensions = [
   'dts',
   'amr',
   'caf',
+  ...'asf divx rm rmvb mka wv ape au m2v m1v m2t m2a mp2 f4v 3gpp 3gpp2 avc h264 h265 ivf w64 voc tta dsf mpv eac3 asf'.split(' '),
 ]
 
 export function isMedia(file) {

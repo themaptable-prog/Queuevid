@@ -1,9 +1,11 @@
 """Local-only Queuevid web player and media services."""
 import argparse
+import base64
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import importlib.util
 import json
+import math
 import mimetypes
 import os
 from pathlib import Path
@@ -20,11 +22,13 @@ import webbrowser
 sys.dont_write_bytecode = True
 import media
 import remote
+import dependencies
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "queuevid" if (ROOT / "queuevid" / "index.html").exists() else ROOT
 MEDIA = set((
     "3g2 3gp aac ac3 aif aiff amr ape asf au avi caf dts eac3 flac flv m2ts m4a m4v "
+    "rmvb divx m2v m1v m2t m2a mp2 f4v 3gpp 3gpp2 ts avc h264 h265 ivf w64 voc tta dsf mpv oga " 
     "hevc m4b mka mkv mov mp3 mp4 mpeg mpg mts mxf oga ogg ogv opus rm ts vob wav weba webm wma wmv wv"
 ).split())
 MIMES = {
@@ -84,6 +88,40 @@ def list_local(directory):
     return {"directory": str(path), "parent": str(path.parent), "entries": rows}
 
 
+def scan_folder(directory, recursive):
+    root = Path(directory).expanduser()
+    if not root.is_absolute() or not root.is_dir():
+        raise ValueError("Enter an accessible absolute folder path.")
+    root = root.resolve()
+    rows = []
+    skipped = 0
+    pending = [root]
+    while pending:
+        folder = pending.pop()
+        try:
+            with os.scandir(folder) as children:
+                for child in children:
+                    if child.name.startswith("."):
+                        continue
+                    try:
+                        if child.is_dir(follow_symlinks=False):
+                            if recursive and child.path not in ("/dev", "/proc", "/sys"):
+                                pending.append(Path(child.path))
+                        elif suffix(child.name) in MEDIA and child.is_file():
+                            stat = child.stat()
+                            rows.append({"name": child.name, "path": child.path, "folder": str(folder),
+                                         "size": stat.st_size, "modified": int(stat.st_mtime * 1000),
+                                         "created": birth_ms(stat), "type": known_type(Path(child.path))})
+                    except OSError:
+                        skipped += 1
+        except OSError:
+            if folder == root:
+                raise
+            skipped += 1
+    rows.sort(key=lambda row: (row["folder"].casefold(), row["name"].casefold()))
+    return {"directory": str(root), "recursive": recursive, "entries": rows, "skipped": skipped}
+
+
 def reveal(path):
     if os.name == "nt":
         subprocess.Popen(["explorer.exe", "/select,", str(path)])
@@ -98,7 +136,8 @@ def reveal(path):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = False
-    allow_reuse_address = False
+    # POSIX permits a prompt restart after closed connections enter TIME_WAIT.
+    allow_reuse_address = os.name == "posix"
 
     def __init__(self, port, temporary):
         super().__init__(("127.0.0.1", port), Handler)
@@ -239,8 +278,34 @@ class Handler(BaseHTTPRequestHandler):
         api = self.path
         if api == "/api/status":
             self.respond({"app": "Queuevid", "version": 1, "sftp": bool(importlib.util.find_spec("paramiko"))})
+        elif api == "/api/setup/status":
+            self.respond(dependencies.status())
+        elif api == "/api/setup/install":
+            self.respond(dependencies.install(data.get("packages")))
         elif api == "/api/local/list":
             self.respond(list_local(data.get("directory", "")))
+        elif api == "/api/local/scan":
+            self.respond(scan_folder(data["directory"], data.get("recursive") is True))
+        elif api == "/api/local/thumbs":
+            path = Path(data["path"])
+            if not path.is_absolute() or suffix(path.name) not in MEDIA or not path.is_file():
+                raise ValueError("Choose a local media file.")
+            stat = path.stat()
+            if stat.st_size != data["size"] or int(stat.st_mtime * 1000) != data["modified"]:
+                raise ValueError("Source changed. Rescan the folder.")
+            start = max(0, int(data["start"]))
+            with WORKERS:
+                video, _, _, duration = media.inspect(path, stat.st_mtime_ns)
+                thumbs = []
+                if video:
+                    for index in range(start, min(start + 8, max(1, math.ceil(duration / 15)))):
+                        seconds = index * 15
+                        jpeg = media.thumbnail(path, seconds, self.connection)
+                        if jpeg:
+                            thumbs.append({"time": seconds, "url": "data:image/jpeg;base64," +
+                                           base64.b64encode(jpeg).decode("ascii")})
+                self.respond({"thumbs": thumbs, "duration": duration,
+                              "more": video and (start + 8) * 15 < duration})
         elif api == "/api/remote/connect":
             self.respond(remote.connect(data["host"], int(data["port"]), data["username"],
                                         data["password"], data.get("fingerprint", "")))

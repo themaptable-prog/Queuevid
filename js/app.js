@@ -16,6 +16,8 @@ import {
 import * as store from './storage.js'
 import * as bridge from './bridge.js'
 import { openExport } from './export.js'
+import {backgroundPlayback} from './background.js'
+import {companionSetup as companionInfo} from './setup.js'
 import { player } from './player.js'
 import { queue } from './queue.js'
 import { library } from './library.js'
@@ -33,6 +35,8 @@ const state = {
   index: -1,
   repeat: 0,
   playlists: [],
+  pathFolders: [],
+  background: true,
   bars: false,
   rate: 1,
   level: 0.8,
@@ -52,7 +56,7 @@ const deck = player({
   },
   changed,
   connect,
-  convert,
+  companionInfo,
   ended: () => list.move(1, true),
   stop,
   settings,
@@ -78,6 +82,7 @@ const list = queue(state, {
     deck.play()
   },
 })
+backgroundPlayback(deck,list,{stop,enabled:()=>state.background})
 const browser = library({
   items: () => items,
   current: active,
@@ -138,6 +143,7 @@ function view(name) {
 }
 async function load(item, start = 0, autoplay = true) {
   const seq = ++request
+  if (deck.active() !== item) deck.video.pause()
   if (page !== 'player') view('player')
   if (item.demo != null && !item.file) {
     try {
@@ -145,6 +151,11 @@ async function load(item, start = 0, autoplay = true) {
     } catch (error) {
       report(error)
     }
+  }
+  if (!item.file && item.linkedPath) {
+    const file = await bridge.reconnect(item)
+    if (seq !== request) return
+    item.file = file
   }
   if (seq !== request) return
   if (autoplay && item.file) item.opened = Date.now()
@@ -199,6 +210,31 @@ function fromFile(entry) {
   items.push(item)
   return item
 }
+function importFolder(result) {
+  const known = new Map(items.map(item => [item.id, item]))
+  let added = 0
+  for (const entry of result.entries) {
+    const id = fileIdentity({name:entry.name, size:entry.size, lastModified:entry.modified}, entry.folder)
+    const prior = known.get(id)
+    if (prior) {
+      prior.linkedPath = true
+      prior.sourcePath = entry.path
+      continue
+    }
+    const item = {id, name:entry.name, title:entry.name.replace(/\.[^.]+$/, '') || entry.name,
+      folder:entry.folder, size:entry.size, type:entry.type, modified:entry.modified, created:entry.created,
+      sourcePath:entry.path, linkedPath:true, opened:0, position:0, notes:[], ranges:[], status:'Unreviewed'}
+    items.push(item)
+    known.set(id,item)
+    added++
+  }
+  state.pathFolders = [...state.pathFolders.filter(f => f.directory !== result.directory),
+    {directory:result.directory, recursive:result.recursive}]
+  view('library')
+  changed()
+  toast(added+' new files · '+result.entries.length+' found'+(result.skipped?' · '+result.skipped+' inaccessible entries':''))
+}
+
 function ingest(entries, mode = 'open') {
   const valid = entries.filter((entry) => store.isMedia(entry.file))
   if (!valid.length) {
@@ -264,27 +300,6 @@ function exportReview() {
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 60000)
 }
-function companionInfo() {
-  modal(
-    'Local companion',
-    '<p>Use the local edition for SFTP, full file paths and FFmpeg conversion. Extract the Queuevid package and open the companion folder.</p><p>On Windows, run <b>Queuevid.cmd</b> with Python installed. In Termux, run <b>sh companion/queuevid.sh</b> from the site directory. Open the local address shown by the launcher.</p><p>The companion guide includes the FFmpeg and Paramiko setup steps.</p><div class="actions"><button data-close>Close</button><a class="secondary" style="padding:10px;border-radius:8px" href="./assets/Companion-Setup.txt" download>Setup guide</a></div>',
-  )
-}
-async function convert(item) {
-  if (!(await bridge.available())) return companionInfo()
-  const controller = new AbortController()
-  const box = modal(
-    'Converting media',
-    '<p>Creating a compatible copy on this device…</p><div class="actions"><button data-close>Cancel</button></div>',
-  )
-  box.addEventListener('close', () => controller.abort(), { once: true })
-  try {
-    const file = await bridge.transcode(item, controller.signal)
-    ingest([{ file }])
-  } finally {
-    box.close()
-  }
-}
 async function sources() {
   const folders = await store.getFolders().catch(() => [])
   const local = await bridge.available()
@@ -295,7 +310,7 @@ async function sources() {
     [
       'hard-drive',
       'Browse by full path',
-      local ? async () => ingest((await bridge.pickLocal()).map((file) => ({ file }))) : companionInfo,
+      local ? async () => ingest((await bridge.pickLocal(importFolder)).map((file) => ({ file }))) : companionInfo,
     ],
     [
       'server',
@@ -313,6 +328,10 @@ async function sources() {
       (i >= 3 && !local ? '<small style="color:var(--muted)">Local companion</small>' : '') +
       '</button>',
   )
+  const paths = local ? state.pathFolders : []
+  if (paths.length) parts.push('<hr><p>Saved full-path folders · tap to rescan</p>')
+  paths.forEach((folder,i)=>parts.push('<div class="item"><button class="option" style="width:auto" data-path="'+i+'">'+
+    icon('folder')+esc(folder.directory)+(folder.recursive?' (subfolders)':'')+'</button><button title="Forget folder" data-forget-path="'+i+'">'+icon('x')+'</button></div>'))
   if (folders.length) parts.push('<hr><p>Saved folders</p>')
   folders.forEach((handle, i) =>
     parts.push(
@@ -329,6 +348,16 @@ async function sources() {
     ),
   )
   const box = modal('Open media', parts.join(''))
+  box.querySelectorAll('[data-path]').forEach(b => b.onclick = () => {
+    const folder = paths[+b.dataset.path]
+    box.close()
+    run(async()=>importFolder(await bridge.scanFolder(folder.directory,folder.recursive)))
+  })
+  box.querySelectorAll('[data-forget-path]').forEach(b => b.onclick = () => {
+    state.pathFolders = state.pathFolders.filter(folder=>folder!==paths[+b.dataset.forgetPath])
+    save()
+    run(sources)
+  })
   box.querySelectorAll('[data-choice]').forEach(
     (b) =>
       (b.onclick = () => {
@@ -386,6 +415,7 @@ function saveRange() {
 async function exportRanges(item, ranges) {
   if (!item) return toast('Open a file first.')
   if (item.demo != null) await sampleFile(item)
+  if (!item.file && item.linkedPath) item.file = await bridge.reconnect(item)
   if (!item.file) return toast('Reconnect this file to export it.')
   return openExport({ item, ranges, video: item === active() ? deck.video : null, audio: deck.audio, toast })
 }
@@ -442,6 +472,7 @@ async function locate(item) {
   browser.locate(item)
 }
 async function offline(item) {
+  if (!item.file && item.linkedPath) item.file = await bridge.reconnect(item)
   if (!item.file) return connect(item)
   if (!item.offline) toast('Saving a copy on this device…')
   await store.keep(item, !item.offline)
@@ -465,7 +496,7 @@ function menu(e, item, extra = []) {
     ['folder-search', 'Locate file', () => locate(item)],
     item.demo == null && [
       item.offline ? 'cloud-download' : 'download',
-      item.offline ? 'Remove offline copy' : item.file ? 'Keep offline' : 'Reconnect file',
+      item.offline ? 'Remove offline copy' : item.file || item.linkedPath ? 'Keep offline' : 'Reconnect file',
       () => offline(item),
     ],
     [
@@ -516,7 +547,7 @@ function settings() {
     'Settings',
     '<img alt="Queuevid" src="./assets/cover.jpg" class="cover"><div class="item"><span>Player controls</span><select id="mode" aria-label="Player controls"><option value="overlay">Video overlay</option><option value="bars">Menu bars</option></select></div><label class="check"><input type="checkbox" id="remember" ' +
       (state.restore ? 'checked' : '') +
-      '> Restore the last position on launch</label><hr><button class="option" id="install">' +
+      '> Restore the last position on launch</label><label class="check"><input id="background" type="checkbox" '+(state.background?'checked':'')+'> Continue playing in the background</label><hr><button class="option" id="install">' +
       icon('download') +
       'Install Queuevid</button><button class="option" id="keys">' +
       icon('keyboard') +
@@ -524,7 +555,7 @@ function settings() {
       icon('film') +
       'Load sample queue</button><button class="option" id="guide">' +
       icon('server') +
-      'Local companion</button><p id="offlineStatus">Checking offline availability…</p>',
+      'Playback codecs &amp; companion setup</button><p id="offlineStatus">Checking offline availability…</p>',
   )
   $('#mode').value = state.bars ? 'bars' : 'overlay'
   $('#mode').onchange = (e) => {
@@ -541,7 +572,8 @@ function settings() {
     install()
   }
   $('#keys').onclick = shortcuts
-  $('#guide').onclick = companionInfo
+  $('#background').onchange = e => {state.background=e.target.checked; save()}
+  $('#guide').onclick = ()=>run(()=>companionInfo())
   $('#samples').onclick = () => {
     box.close()
     const samples = sampleItems()
@@ -557,7 +589,7 @@ function settings() {
     )
   }
   const info = $('#offlineStatus')
-  const offlineReady = () => (info.textContent = 'Queuevid 1.0 · App cached for offline use')
+  const offlineReady = () => (info.textContent = 'Queuevid 1.1 · App cached for offline use')
   if (navigator.serviceWorker?.controller) offlineReady()
   else if (navigator.serviceWorker) navigator.serviceWorker.ready.then(offlineReady)
   else info.textContent = 'App caching requires HTTPS or localhost.'
@@ -667,7 +699,7 @@ async function boot() {
   const current = items.find((item) => item.id === state.queue[state.index])
   if (current && !state.stopped) await load(current, state.restore ? current.position : 0, false)
   else stop()
-  for (const item of items) index.schedule(item)
+  for (const item of items) if (!item.linkedPath) index.schedule(item)
 }
 boot().catch(report)
 if ('serviceWorker' in navigator)
