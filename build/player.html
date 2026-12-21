@@ -62,18 +62,19 @@
                 <button data-act="advanced" data-icon="settings-2" aria-expanded="false" title="Advanced player controls">Advanced</button>
                 <button data-act="showTabs" data-icon="panel-right" title="Show controls and tabs"></button>
               </div>
-              <div id="jumps" hidden data-controls></div>
               <div id="playerMeters" aria-hidden="true">
-                <div class="levelGauge" id="brightnessGauge"><span>Brightness <b>100%</b></span><i></i></div>
-                <div class="levelGauge" id="volumeGauge"><span>Volume <b>80%</b></span><i></i></div>
+                <div class="levelGauge" hidden id="brightnessGauge"><span>Brightness <b>100%</b></span><i></i></div>
+                <div class="levelGauge" hidden id="volumeGauge"><span>Volume <b>80%</b></span><i></i></div>
+                <div id="skipTrail"></div>
+                <span id="nextSkip" hidden></span>
+                <div id="feedback" hidden></div>
               </div>
-              <div id="feedback" hidden></div>
             </div>
             <div id="openingMedia" hidden data-controls><span role="status"></span><button data-icon="x" title="Cancel" aria-label="Cancel opening media"></button></div>
             <div id="topOverlay" class="flex" data-controls>
               <div class="grow ellipsis">
                 <h1 id="title">Beyond the Ridge</h1>
-                <div id="spec"></div><small id="zoomReadout" hidden></small>
+                <div id="spec"></div>
               </div>
               <button class="focusOnly" data-act="sources" data-icon="folder-open" title="Open files and folders"></button>
               <button data-act="bookmark" data-icon="bookmark" title="Add timecoded note (B)"></button>

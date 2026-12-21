@@ -1270,7 +1270,7 @@ async function boot() {
   configureTabs({state,save,deck})
   applyPreviewSettings()
   list.render()
-  deck.volume(state.level)
+  deck.volume(state.level, false)
   deck.setSpeed(state.rate)
   view(state.tab)
   ready = true
@@ -1290,7 +1290,7 @@ async function boot() {
     if(host.preset?.name) host.label=host.preset.name
   }
   if (handover) {
-    deck.volume(handover.level)
+    deck.volume(handover.level, false)
     deck.video.muted = handover.muted
     deck.setSpeed(handover.speed)
     if (handover.item) await load(handover.item,handover.time,handover.play,false,handover.picture)

@@ -131,7 +131,7 @@ export function playerWindows(local, state, callbacks) {
     catalog.peers.delete(old)
     state.desktopPlacement = placement
     try {
-      local.volume(source.video.volume)
+      local.volume(source.video.volume, false)
       local.video.muted = source.video.muted
       local.setSpeed(source.getSpeed())
     } catch {}

@@ -1,6 +1,5 @@
 import { $, btn, icon, esc, fmt, toast, clamp, run, popup, modal, report } from './ui.js'
 import { gestures } from './gestures.js'
-import { tapOverlay } from './touch-controls.js'
 import { createAudio } from './audio.js'
 import { audioHandoff } from './background.js'
 import { timeline } from './timeline.js'
@@ -13,11 +12,10 @@ import { listen, tracks } from './listen.js'
 export function player(actions) {
   const stage = $('#stage'),
     video = $('#video'),
-    jumps = $('#jumps'),
     blank = $('#blank')
   const advancedPanel = $('#advancedPanel')
   new ResizeObserver(() => stage.style.setProperty('--advanced-height',advancedPanel.offsetHeight+'px')).observe(advancedPanel)
-  const taps = tapOverlay(jumps)
+  const trail = $('#skipTrail'), nextSkip = $('#nextSkip')
   const audio = createAudio(video)
   const background = audioHandoff(video, audio)
   const { sound } = background
@@ -34,7 +32,8 @@ export function player(actions) {
     wake,
     preview: line.showPreview,
     hint,
-    immediate: actions.playerInstance, tap: tapScreen, onPlayerTap:actions.screen.onPlayerTap,
+    available: () => !!item && blank.hidden,
+    tap: tapScreen, jump: gestureSkip, clearSkips,
   })
   let item = null,
     source = '',
@@ -66,27 +65,25 @@ export function player(actions) {
     feedbackTimer,
     tick,
     job,
-    tapTimer,
     frameRequest = Promise.resolve()
   const playing = () => !media().paused
-  function hint(text) {
+  function hint(text, duration = 1000) {
     $('#feedback').textContent = text
     $('#feedback').hidden = false
     clearTimeout(feedbackTimer)
-    feedbackTimer = setTimeout(() => ($('#feedback').hidden = true), 1000)
+    feedbackTimer = setTimeout(() => ($('#feedback').hidden = true), duration)
   }
-  let levelTimer
+  const gaugeTimers = new Map()
   function level(name, value, maximum) {
     const gauge = document.getElementById(name + 'Gauge')
     gauge.style.setProperty('--fill', (100 * value / maximum) + '%')
     gauge.querySelector('b').textContent = Math.round(100 * value) + '%'
   }
-  function revealLevel() {
-    stage.classList.remove('resumeTap')
-    stage.classList.add('levelChange')
-    wake()
-    clearTimeout(levelTimer)
-    levelTimer = setTimeout(() => stage.classList.remove('levelChange'), 1200)
+  function revealLevel(name) {
+    const gauge = document.getElementById(name + 'Gauge')
+    gauge.hidden = false
+    clearTimeout(gaugeTimers.get(name))
+    gaugeTimers.set(name, setTimeout(() => { gauge.hidden = true }, 600))
   }
   function wake() {
     stage.classList.remove('sleep')
@@ -95,33 +92,40 @@ export function player(actions) {
       if (
         item &&
         !stage.classList.contains('bars') &&
-        jumps.hidden &&
         !document.querySelector('dialog[open],:popover-open')
       )
         stage.classList.add('sleep')
     }, 2650)
   }
-  function hideJumps() {
-    clearTimeout(tapTimer)
-    jumps.hidden = true
-    wake()
+  function clearSkips() {
+    nextSkip.hidden = true
+    trail.replaceChildren()
+  }
+  function gestureSkip(seconds, next) {
+    if (!item || !source || !blank.hidden) return
+    const side = seconds < 0 ? 'left' : 'right'
+    if (nextSkip.dataset.side !== side) clearSkips()
+    seek(media().currentTime + seconds)
+    const signed = n => (n < 0 ? '−' : '+') + Math.abs(n) + ' s'
+    const used = document.createElement('span')
+    used.className = 'usedSkip'
+    used.dataset.side = side
+    used.textContent = signed(seconds)
+    trail.append(used)
+    used.addEventListener('animationend', () => used.remove(), {once:true})
+    nextSkip.dataset.side = side
+    nextSkip.textContent = 'Next ' + signed(next)
+    nextSkip.hidden = false
+  }
+  function togglePlayback() {
+    touch.cancelInput()
+    if (item && blank.hidden) hint(playing() ? 'Paused' : 'Play', 400)
+    return playing() ? pause() : play()
   }
   function tapScreen() {
     if (!item || !blank.hidden) return
     actions.screen.onPlayerTap()
-    if (!playing()) {
-      stage.classList.add('resumeTap')
-      jumps.hidden = true
-      play()
-      stage.classList.add('sleep')
-      return
-    }
-    if (!taps.centre) pause()
-    if (!jumps.hidden) return hideJumps()
-    wake()
-    taps.show()
-    clearTimeout(tapTimer)
-    if (!jumps.hidden) tapTimer = setTimeout(hideJumps, 3500)
+    togglePlayback()
   }
   function controls() {
     stage.classList.toggle('isPlaying', playing())
@@ -132,7 +136,6 @@ export function player(actions) {
     play.setAttribute('aria-label', label)
     play.classList.toggle('playing', playing())
     play.innerHTML = icon(label.toLowerCase())
-    taps.setPlayback(label)
     btn('undo').disabled = !history.length
     btn('ab').classList.toggle('on', loop)
     btn('speed').textContent = speed + '×'
@@ -156,8 +159,8 @@ export function player(actions) {
     $('#spec').textContent = meta.join('  ·  ')
     wake()
   }
-  function volume(value) {
-    if (item) revealLevel()
+  function volume(value, show = true) {
+    if (item && show) revealLevel('volume')
     video.volume = clamp(value, 0, 1)
     video.muted = !value
     volumeUI()
@@ -216,7 +219,12 @@ export function player(actions) {
     audio.resetSource()
     $('.audioOnly').hidden = true
     $('#buffer').style.width = '0%'
-    jumps.hidden = true
+    clearTimeout(feedbackTimer)
+    $('#feedback').hidden = true
+    for (const [name,timer] of gaugeTimers) {
+      clearTimeout(timer)
+      document.getElementById(name + 'Gauge').hidden = true
+    }
     touch.reset()
   }
   function message(title, body, buttons) {
@@ -862,7 +870,7 @@ export function player(actions) {
       '-',
       ['zoom-in', 'Zoom in', () => touch.zoom(0.25)],
       ['zoom-out', 'Zoom out', () => touch.zoom(-0.25)],
-      ['expand', 'Fit picture', touch.fit],
+      ['expand', 'Fit picture', () => { touch.fit(); hint('Zoom 100%', 600) }],
       [
         'sun',
         'Brightness',
@@ -873,7 +881,7 @@ export function player(actions) {
               touch.getBrightness() +
               '">',
           )
-          box.querySelector('input').oninput = (e) => { touch.brightness(+e.target.value); revealLevel() }
+          box.querySelector('input').oninput = (e) => { touch.brightness(+e.target.value); revealLevel('brightness') }
         },
       ],
       document.pictureInPictureEnabled && video.videoWidth
@@ -901,17 +909,13 @@ export function player(actions) {
     else if (item.frameDuration && video.videoHeight && !$('#spec').textContent.includes('fps'))
       $('#spec').textContent += '  ·  ' + Number((1 / item.frameDuration).toFixed(2)) + ' fps'
   }
-  const showSeek = () => { stage.classList.remove('resumeTap'); stage.classList.add('showSeek'); wake() }
-  stage.addEventListener('pointerdown', showSeek)
+  const showSeek = () => { stage.classList.add('showSeek'); wake() }
+  stage.addEventListener('pointerdown', e => {
+    if (e.target.closest('button,input,[data-controls]')) touch.cancelInput()
+    showSeek()
+  })
   stage.addEventListener('pointermove', e => {
-    if (e.pointerType === 'mouse') {
-      showSeek()
-      if (!e.buttons && item && blank.hidden && e.target.closest('#surface')) {
-        if(jumps.hidden) taps.show()
-        clearTimeout(tapTimer)
-        tapTimer = setTimeout(hideJumps,2650)
-      }
-    }
+    if (e.pointerType === 'mouse') showSeek()
     else wake()
   })
   stage.addEventListener('pointerenter', e => { if(e.pointerType === 'mouse') showSeek() })
@@ -922,14 +926,6 @@ export function player(actions) {
   }
   document.addEventListener('visibilitychange',hidden)
   document.addEventListener('queuevid-visibilitychange',hidden)
-  jumps.onclick = (e) => {
-    const skipButton = e.target.closest('[data-skip]')
-    if (skipButton) {
-      skip(+skipButton.dataset.skip)
-      clearTimeout(tapTimer)
-      tapTimer = setTimeout(hideJumps, 2800)
-    } else hideJumps()
-  }
   function advanced(open = advancedPanel.hidden) {
     advancedPanel.hidden = !open
     for (const button of document.querySelectorAll('[data-act=advanced]')) {
@@ -971,13 +967,13 @@ export function player(actions) {
     getSpeed: () => speed,
     setSpeed,
     commands: {
-      play: () => (playing() ? pause() : play()),
+      play: togglePlayback,
       back: () => skip(-10),
       forward: () => skip(10),
       full: fullscreen,
       layout: () => focus(),
       mixer: () => audio.open(),
-      mute: () => (video.muted = !video.muted),
+      mute: () => { video.muted = !video.muted; volumeUI(); revealLevel('volume') },
       speed: speedMenu,
       more,
       frameBack: () => step(-1),

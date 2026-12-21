@@ -269,8 +269,7 @@ main {
 #surface,
 #surface video,
 #blank,
-.audioOnly,
-#jumps {
+.audioOnly {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -285,8 +284,7 @@ main {
   display: block;
 }
 #surface .audioOnly,
-#blank,
-#jumps {
+#blank {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -496,35 +494,6 @@ time,
   width: 11px;
   height: 11px;
 }
-#jumps {
-  gap: 2%;
-  background: #0003;
-  inset: 18% 0 25%;
-  height: auto;
-  background: none;
-}
-#jumps button {
-  min-width: 44px;
-  min-height: 42px;
-  background: #080b0faa;
-  color: white;
-  backdrop-filter: blur(8px);
-  border-radius: 50px;
-  font-weight: 620;
-}
-#jumps .bank {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-#jumps [data-act='play'] {
-  height: 64px;
-  width: 64px;
-  margin-inline: 7%;
-}
-#jumps .ico {
-  fill: white;
-}
 #feedback,
 #preview,
 #toast {
@@ -625,9 +594,6 @@ body:has(#player.focus:not([hidden])) main {
 }
 #stage.bars #preview {
   bottom: 100%;
-}
-#stage.bars #jumps {
-  inset-block: 0;
 }
 #timeline {
   padding: 10px 17px 14px;
@@ -1335,20 +1301,6 @@ dialog::backdrop {
   #bottomOverlay {
     padding: 32px 10px 9px;
   }
-  #jumps [data-act='play'] {
-    margin: 0 2%;
-    height: 43px;
-    width: 43px;
-  }
-  #jumps button {
-    min-height: 33px;
-    min-width: 38px;
-    padding: 6px;
-    font-size: 12px;
-  }
-  #jumps {
-    inset-block: 23% 33%;
-  }
   #preview img {
     width: 105px;
     max-height: 55px;
@@ -1469,9 +1421,6 @@ dialog::backdrop {
   .tools .sectionTitle {
     display: none;
   }
-  #jumps button {
-    min-width: 32px;
-  }
   #spec {
     display: none;
   }
@@ -1511,15 +1460,6 @@ dialog::backdrop {
 }
 #stage:fullscreen.bars {
   height: 100dvh;
-}
-#jumps > .bank {
-  pointer-events: auto;
-}
-#jumps {
-  pointer-events: none;
-}
-#jumps button {
-  pointer-events: auto;
 }
 #stage:has(#blank:not([hidden])) {
   min-height: 200px;

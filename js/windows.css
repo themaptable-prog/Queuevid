@@ -59,8 +59,6 @@
 .playerQueue li {cursor:grab}
 [data-child-player] #volume,[data-child-player] #sharedTools,[data-child-player] .paneBar,[data-child-player] #workspace {display:none!important}
 .archiveActions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:12px}
-#stage.resumeTap :is(#topOverlay,#bottomOverlay,#playerMeters) {opacity:0;pointer-events:none}
-#stage.resumeTap :is(#topOverlay,#bottomOverlay) * {pointer-events:none}
 .pinnedQueue {padding:12px}
 .pinnedQueue .option {display:block;width:100%;text-align:left;padding:12px}
 #player #transport :is([data-act=prev],[data-act=next]) {display:inline-flex;flex-shrink:0}
@@ -70,9 +68,7 @@
   #remoteSeek {order:5;flex:1 0 90%}
 }
 #picture { position:absolute; inset:0; pointer-events:none; transform-origin:center }
-#playerMeters { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .14s }
-#stage.hasMedia.isPlaying:not(.sleep):not(.resumeTap) #playerMeters,
-#stage.hasMedia.levelChange #playerMeters { opacity:1 }
+#playerMeters { position:absolute; inset:0; pointer-events:none; overflow:hidden }
 .levelGauge {
   position:absolute; top:50%; transform:translateY(-50%); height:clamp(40px,32%,210px);
   width:clamp(20px,4%,40px); border-radius:7px; background:rgb(75 75 75 / .45);
@@ -86,7 +82,6 @@
 #browse[data-mode=review] [data-act=libraryMedia] {display:none}
 @media(max-width:640px){#browse .head [data-act=libraryMedia]{font-size:0;gap:0}}
 #player #transport #volume {display:none}
-#zoomReadout {color:#eee;font-size:12px;text-shadow:0 1px 3px black}
 #advancedPanel { position:absolute; bottom:0; left:0; right:0; background:#17191e; z-index:8; max-height:50%;overflow:auto }
 #player #advancedPanel #sharedTools {display:flex!important; padding:4px;overflow:auto}
 #player #advancedPanel .tools {display:flex;flex:none;flex-wrap:nowrap;justify-content:start}

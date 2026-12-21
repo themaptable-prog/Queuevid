@@ -1,3 +1,6 @@
+import { tapSequence } from './tap-sequence.mjs'
+import { tapTiming } from './touch-controls.js'
+
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 const controls = 'button, input, select, textarea, a, [data-controls]'
 
@@ -9,7 +12,7 @@ export function gestures(surface, video, actions) {
   let panX = 0
   let panY = 0
   let drag = null
-  let clickTimer = null
+  const taps = tapSequence({ settings: tapTiming, toggle: actions.tap, jump: actions.jump, clear: actions.clearSkips })
 
   function render() {
     // Clamp to the actual picture, so portrait videos in a wide viewport
@@ -24,9 +27,6 @@ export function gestures(surface, video, actions) {
       panX = clamp(panX, -overflowX / 2, overflowX / 2)
       panY = clamp(panY, -overflowY / 2, overflowY / 2)
     }
-    const readout = document.getElementById('zoomReadout')
-    readout.hidden = scale === 1
-    readout.textContent = 'Zoom ' + Math.round(scale * 100) + '%'
     picture.style.transform = scale === 1 ? '' : 'translate(' + panX + 'px,' + panY + 'px) scale(' + scale + ')'
     surface.style.cursor = scale > 1 ? 'grab' : ''
   }
@@ -42,7 +42,7 @@ export function gestures(surface, video, actions) {
     panX = anchor.x - (start.x - start.panX) * ratio
     panY = anchor.y - (start.y - start.panY) * ratio
     render()
-    actions.hint('Zoom ' + Math.round(scale * 100) + '%')
+    actions.hint('Zoom ' + Math.round(scale * 100) + '%', 600)
   }
 
   function zoom(delta, anchor = { x: 0, y: 0 }) {
@@ -61,12 +61,15 @@ export function gestures(surface, video, actions) {
     render()
   }
 
-  function reset() {
-    clearTimeout(clickTimer)
-    clickTimer = null
+  function cancelInput() {
+    taps.reset()
     if (drag?.kind === 'seek') actions.preview(null)
     drag = null
     pointers.clear()
+  }
+
+  function reset() {
+    cancelInput()
     fit()
     brightness(1)
   }
@@ -93,14 +96,14 @@ export function gestures(surface, video, actions) {
   }
 
   surface.addEventListener('pointerdown', (event) => {
-    const transportButton = event.target.closest('#jumps button')
-    if (event.button !== 0 || (event.target.closest(controls) && !transportButton) || pointers.size >= 2) return
-    if (!transportButton) surface.setPointerCapture(event.pointerId)
+    if (event.button !== 0 || event.target.closest(controls) || pointers.size >= 2 || !actions.available()) return
+    surface.setPointerCapture(event.pointerId)
     pointers.set(event.pointerId, event)
     if (pointers.size === 1) {
       startDrag(event, 'tap')
-      drag.button = transportButton
+      taps.down(centre(event).x < 0 ? -1 : 1)
     } else {
+      taps.reset()
       if (drag.kind === 'seek') actions.preview(null)
       for (const id of pointers.keys()) surface.setPointerCapture(id)
       drag = { ...pinch(), kind: 'pinch', scale, panX, panY }
@@ -124,7 +127,7 @@ export function gestures(surface, video, actions) {
     const box = surface.getBoundingClientRect()
     if (drag.kind === 'tap') {
       if (Math.hypot(dx, dy) < 8) return
-      if (drag.button) surface.setPointerCapture(event.pointerId)
+      taps.reset()
       const side = (drag.x - box.left) / box.width
       if (Math.abs(dy) > Math.abs(dx) && (side < .20 || side > .80)) drag.kind = side < .5 ? 'brightness' : 'volume'
       else if (scale > 1) drag.kind = 'pan'
@@ -142,11 +145,10 @@ export function gestures(surface, video, actions) {
       actions.preview(drag.position)
     } else if (drag.kind === 'brightness') {
       brightness(drag.light + (dy / box.height) * 1.75)
-      actions.revealLevel()
+      actions.revealLevel('brightness')
     } else if (drag.kind === 'volume') {
       const volume = clamp(drag.volume + dy / box.height, 0, 1)
       actions.volume(volume)
-      actions.revealLevel()
     }
   })
 
@@ -162,30 +164,14 @@ export function gestures(surface, video, actions) {
     const ended = drag
     drag = null
     if (ended.kind === 'seek') actions.preview(null)
-    if (event.type !== 'pointerup') return
+    if (event.type !== 'pointerup') return taps.reset()
     if (ended.kind === 'seek' && ended.position !== undefined) actions.seek(ended.position)
-    if (ended.kind !== 'tap') return
-    if (ended.button) {
-      if (event.pointerType === 'touch') {
-        if (ended.button.dataset.act === 'play') actions.onPlayerTap()
-        ended.button.click()
-      }
-      return
-    }
-    if (actions.immediate || event.pointerType !== 'mouse') {
-      actions.tap()
-    } else if (clickTimer) {
-      clearTimeout(clickTimer)
-      clickTimer = null
-      actions.fullscreen()
-    } else {
-      clickTimer = setTimeout(() => {
-        clickTimer = null
-        actions.tap()
-      }, 240)
-    }
+    if (ended.kind === 'tap') taps.up()
   }
 
+  window.addEventListener('blur', cancelInput)
+  window.addEventListener('pagehide', cancelInput)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cancelInput() })
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     surface.addEventListener(event, finish)
   }
@@ -193,12 +179,12 @@ export function gestures(surface, video, actions) {
   // on the button that just appeared under the finger. Actual controls still
   // receive their normal click when the touch started on a button.
   surface.addEventListener('touchend', (event) => {
-    if (event.cancelable && (!event.target.closest(controls) || event.target.closest('#jumps button'))) event.preventDefault()
+    if (event.cancelable && !event.target.closest(controls)) event.preventDefault()
   }, { passive: false })
   surface.addEventListener(
     'wheel',
     (event) => {
-      if ((event.target.closest(controls) && !event.target.closest('#jumps')) || !event.deltaY) return
+      if (event.target.closest(controls) || !event.deltaY) return
       event.preventDefault()
       actions.wake()
       zoom(event.deltaY > 0 ? -0.25 : 0.25, centre(event))
@@ -218,5 +204,5 @@ export function gestures(surface, video, actions) {
     brightness(view.light)
     render()
   }
-  return { fit, zoom, reset, brightness, snapshot, restore, getZoom: () => scale, getBrightness: () => light }
+  return { fit, zoom, reset, cancelInput, brightness, snapshot, restore, getZoom: () => scale, getBrightness: () => light }
 }
